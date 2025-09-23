@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
+import { Link, useLocation } from "wouter";
 import HBARLogo from "../assets/hbar-logo.svg";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { formatAccountId } from "../utils/hedera";
@@ -8,6 +9,7 @@ import { WalletSelectionDialog } from "./WalletSelectionDialog";
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const { accountId, walletInterface } = useWalletInterface();
+  const [location] = useLocation();
 
   const handleConnect = async () => {
     if (accountId) {
@@ -26,13 +28,37 @@ export default function Navbar() {
   return (
     <nav className="bg-primary text-primary-foreground">
       <div className="flex items-center justify-between px-6 py-4">
-        <div className="flex items-center gap-3">
-          <img 
-            src={HBARLogo} 
-            alt="An upper case H with a line through the top" 
-            className="w-8 h-8" 
-          />
-          <h1 className="text-xl font-semibold">Happy Building</h1>
+        <div className="flex items-center gap-8">
+          <div className="flex items-center gap-3">
+            <img 
+              src={HBARLogo} 
+              alt="An upper case H with a line through the top" 
+              className="w-8 h-8" 
+            />
+            <h1 className="text-xl font-semibold">Hedera DApp</h1>
+          </div>
+          
+          {/* Navigation Links */}
+          <nav className="hidden md:flex items-center gap-6">
+            <Link 
+              href="/" 
+              className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                location === "/" ? "text-primary-foreground" : "text-primary-foreground/60"
+              }`}
+              data-testid="link-home"
+            >
+              Transfer HBAR
+            </Link>
+            <Link 
+              href="/tokens" 
+              className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                location === "/tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
+              }`}
+              data-testid="link-tokens"
+            >
+              MGA Token
+            </Link>
+          </nav>
         </div>
         <Button
           variant="secondary"
