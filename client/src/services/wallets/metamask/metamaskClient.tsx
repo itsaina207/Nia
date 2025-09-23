@@ -80,7 +80,14 @@ export const connectToMetamask = async () => {
 
     try {
       console.log("🔄 Requesting account access...");
-      accounts = await provider.send("eth_requestAccounts", []);
+      
+      // Add timeout to prevent hanging
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error("Connection timeout - MetaMask took too long to respond")), 30000)
+      );
+      
+      const accountsPromise = provider.send("eth_requestAccounts", []);
+      accounts = await Promise.race([accountsPromise, timeoutPromise]) as string[];
       console.log("✅ Accounts received:", accounts.length);
       
       console.log("🔄 Switching to Hedera network...");
@@ -94,7 +101,9 @@ export const connectToMetamask = async () => {
       } else if (error.code === -32002) {
         throw new Error("MetaMask is already processing a connection request. Please check MetaMask.");
       } else if (error.code === -32603) {
-        throw new Error("MetaMask internal error. Please unlock your wallet and try again.");
+        throw new Error("MetaMask internal error. Please unlock your wallet, refresh the page, and try again.");
+      } else if (error.message && error.message.includes("timeout")) {
+        throw new Error("Connection timeout. Please check MetaMask is unlocked and try again.");
       } else {
         console.error("MetaMask connection error:", error);
         throw new Error(`Failed to connect to MetaMask: ${error.message || "Unknown error"}`);
