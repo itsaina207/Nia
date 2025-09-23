@@ -1,19 +1,20 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Plus, Minus, ExternalLink, Eye } from "lucide-react";
+import { Coins, Plus, Minus, ExternalLink, Eye, RefreshCw } from "lucide-react";
 
 export default function TokenManagement() {
   const { toast } = useToast();
   
   // Token state - locked to specific MGA token
   const [tokenId] = useState("0.0.6887879"); // MGA token ID
-  const [tokenSupply, setTokenSupply] = useState("998000"); // Current supply after mint/burn operations
+  const [tokenSupply, setTokenSupply] = useState("0"); // Will be loaded from API
   const [isCreated] = useState(true); // Token already exists
+  const [isLoadingSupply, setIsLoadingSupply] = useState(true);
   
   // Form states
   const [mintAmount, setMintAmount] = useState(1000);
@@ -22,6 +23,38 @@ export default function TokenManagement() {
   // Loading states
   const [isMinting, setIsMinting] = useState(false);
   const [isBurning, setIsBurning] = useState(false);
+
+  // Function to get real token supply from Hedera API
+  const fetchTokenSupply = async () => {
+    setIsLoadingSupply(true);
+    try {
+      const response = await fetch("/api/account/balance");
+      if (!response.ok) {
+        throw new Error("Failed to fetch balance");
+      }
+      const result = await response.json();
+      
+      if (result.tokens && result.tokens[tokenId]) {
+        const supply = result.tokens[tokenId].low || 0;
+        setTokenSupply(supply.toString());
+      } else {
+        setTokenSupply("0");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Erreur",
+        description: "Impossible de récupérer le supply réel",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingSupply(false);
+    }
+  };
+
+  // Load supply on component mount
+  useEffect(() => {
+    fetchTokenSupply();
+  }, []);
 
 
   const mintTokens = async () => {
@@ -53,8 +86,8 @@ export default function TokenManagement() {
       const result = await response.json();
       
       if (result && result.success) {
-        const newSupply = parseInt(tokenSupply) + mintAmount;
-        setTokenSupply(newSupply.toString());
+        // Refresh supply from API instead of calculating locally
+        await fetchTokenSupply();
         
         toast({
           title: "Tokens Minted Successfully!",
@@ -112,8 +145,8 @@ export default function TokenManagement() {
       const result = await response.json();
       
       if (result && result.success) {
-        const newSupply = parseInt(tokenSupply) - burnAmount;
-        setTokenSupply(newSupply.toString());
+        // Refresh supply from API instead of calculating locally
+        await fetchTokenSupply();
         
         toast({
           title: "Tokens Burned Successfully!",
@@ -154,9 +187,20 @@ export default function TokenManagement() {
         {/* Token Status */}
         <Card className="w-full max-w-2xl">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Coins className="w-5 h-5" />
-              MGA Token Status
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Coins className="w-5 h-5" />
+                MGA Token Status
+              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={fetchTokenSupply}
+                disabled={isLoadingSupply}
+                data-testid="button-refresh-supply"
+              >
+                <RefreshCw className={`w-4 h-4 ${isLoadingSupply ? 'animate-spin' : ''}`} />
+              </Button>
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -178,9 +222,13 @@ export default function TokenManagement() {
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="font-medium">Current Supply:</span>
-                  <Badge variant="secondary" data-testid="text-supply">
-                    {parseInt(tokenSupply).toLocaleString()} MGA
-                  </Badge>
+                  {isLoadingSupply ? (
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                  ) : (
+                    <Badge variant="secondary" data-testid="text-supply">
+                      {parseInt(tokenSupply).toLocaleString()} MGA
+                    </Badge>
+                  )}
                 </div>
                 <div className="flex items-center justify-between">
                   <span className="font-medium">SDK Account:</span>
