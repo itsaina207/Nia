@@ -8,4 +8,9 @@ export interface WalletInterface {
   transferFungibleToken: (toAddress: AccountId, tokenId: TokenId, amount: number) => Promise<TransactionId | string | null>;
   transferNonFungibleToken: (toAddress: AccountId, tokenId: TokenId, serialNumber: number) => Promise<TransactionId | string | null>;
   associateToken: (tokenId: TokenId) => Promise<TransactionId | string | null>;
+  
+  // Token Management
+  createToken: (name: string, symbol: string, initialSupply: number) => Promise<TransactionId | string | null>;
+  mintToken: (tokenId: TokenId, amount: number) => Promise<TransactionId | string | null>;
+  burnToken: (tokenId: TokenId, amount: number) => Promise<TransactionId | string | null>;
 }

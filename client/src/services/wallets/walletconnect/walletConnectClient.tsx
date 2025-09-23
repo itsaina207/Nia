@@ -1,7 +1,7 @@
 import { WalletConnectContext } from "../../../contexts/WalletConnectContext";
 import { useCallback, useContext, useEffect } from 'react';
 import { WalletInterface } from "../walletInterface";
-import { AccountId, ContractExecuteTransaction, ContractId, LedgerId, TokenAssociateTransaction, TokenId, Transaction, TransactionId, TransferTransaction, Client, Hbar } from "@hashgraph/sdk";
+import { AccountId, ContractExecuteTransaction, ContractId, LedgerId, TokenAssociateTransaction, TokenId, Transaction, TransactionId, TransferTransaction, Client, Hbar, TokenCreateTransaction, TokenMintTransaction, TokenBurnTransaction, TokenSupplyType, TokenType, PrivateKey } from "@hashgraph/sdk";
 import { ContractFunctionParameterBuilder } from "../contractFunctionParameterBuilder";
 import { appConfig } from "../../../config";
 import { SignClientTypes } from "@walletconnect/types";
@@ -104,6 +104,53 @@ class WalletConnectWallet implements WalletInterface {
     const signer = this.getSigner();
     await associateTokenTransaction.freezeWithSigner(signer);
     const txResult = await associateTokenTransaction.executeWithSigner(signer);
+    return txResult ? txResult.transactionId.toString() : null;
+  }
+
+  // Token Management
+  async createToken(name: string, symbol: string, initialSupply: number): Promise<TransactionId | string | null> {
+    const signer = this.getSigner();
+    const accountId = this.getAccountId();
+
+    const tokenCreateTx = new TokenCreateTransaction()
+      .setTokenName(name)
+      .setTokenSymbol(symbol)
+      .setTokenType(TokenType.FungibleCommon)
+      .setSupplyType(TokenSupplyType.Infinite)
+      .setInitialSupply(initialSupply)
+      .setTreasuryAccountId(accountId)
+      .setAdminKey(accountId)
+      .setSupplyKey(accountId)
+      .setMaxTransactionFee(new Hbar(50));
+
+    await tokenCreateTx.freezeWithSigner(signer);
+    const txResult = await tokenCreateTx.executeWithSigner(signer);
+    return txResult ? txResult.transactionId.toString() : null;
+  }
+
+  async mintToken(tokenId: TokenId, amount: number): Promise<TransactionId | string | null> {
+    const signer = this.getSigner();
+
+    const tokenMintTx = new TokenMintTransaction()
+      .setTokenId(tokenId)
+      .setAmount(amount)
+      .setMaxTransactionFee(new Hbar(20));
+
+    await tokenMintTx.freezeWithSigner(signer);
+    const txResult = await tokenMintTx.executeWithSigner(signer);
+    return txResult ? txResult.transactionId.toString() : null;
+  }
+
+  async burnToken(tokenId: TokenId, amount: number): Promise<TransactionId | string | null> {
+    const signer = this.getSigner();
+
+    const tokenBurnTx = new TokenBurnTransaction()
+      .setTokenId(tokenId)
+      .setAmount(amount)
+      .setMaxTransactionFee(new Hbar(20));
+
+    await tokenBurnTx.freezeWithSigner(signer);
+    const txResult = await tokenBurnTx.executeWithSigner(signer);
     return txResult ? txResult.transactionId.toString() : null;
   }
 

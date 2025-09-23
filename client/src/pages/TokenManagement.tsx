@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { useToast } from "@/hooks/use-toast";
+import { TokenId } from "@hashgraph/sdk";
 import { Coins, Plus, Minus, ExternalLink, Eye } from "lucide-react";
 
 export default function TokenManagement() {
@@ -78,16 +79,19 @@ export default function TokenManagement() {
         description: `Minting ${mintAmount} MGA tokens...`,
       });
       
-      // TODO: Implement token minting
-      // await walletInterface.mintToken(tokenId, mintAmount);
+      const txId = await walletInterface.mintToken(TokenId.fromString(tokenId), mintAmount);
       
-      const newSupply = parseInt(tokenSupply) + mintAmount;
-      setTokenSupply(newSupply.toString());
-      
-      toast({
-        title: "Tokens Minted Successfully!",
-        description: `Added ${mintAmount} MGA to supply`,
-      });
+      if (txId) {
+        const newSupply = parseInt(tokenSupply) + mintAmount;
+        setTokenSupply(newSupply.toString());
+        
+        toast({
+          title: "Tokens Minted Successfully!",
+          description: `Added ${mintAmount} MGA to supply. Transaction ID: ${txId}`,
+        });
+      } else {
+        throw new Error("Transaction failed or was cancelled");
+      }
     } catch (error: any) {
       toast({
         title: "Minting Failed",
@@ -118,16 +122,19 @@ export default function TokenManagement() {
         description: `Burning ${burnAmount} MGA tokens...`,
       });
       
-      // TODO: Implement token burning
-      // await walletInterface.burnToken(tokenId, burnAmount);
+      const txId = await walletInterface.burnToken(TokenId.fromString(tokenId), burnAmount);
       
-      const newSupply = parseInt(tokenSupply) - burnAmount;
-      setTokenSupply(newSupply.toString());
-      
-      toast({
-        title: "Tokens Burned Successfully!",
-        description: `Removed ${burnAmount} MGA from supply`,
-      });
+      if (txId) {
+        const newSupply = parseInt(tokenSupply) - burnAmount;
+        setTokenSupply(newSupply.toString());
+        
+        toast({
+          title: "Tokens Burned Successfully!",
+          description: `Removed ${burnAmount} MGA from supply. Transaction ID: ${txId}`,
+        });
+      } else {
+        throw new Error("Transaction failed or was cancelled");
+      }
     } catch (error: any) {
       toast({
         title: "Burning Failed",

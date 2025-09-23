@@ -118,6 +118,19 @@ class MetaMaskWallet implements WalletInterface {
     return `0x${accountIdString}`;
   }
 
+  // Token Management - Not supported in MetaMask (Hedera tokens require native SDK)
+  async createToken(name: string, symbol: string, initialSupply: number): Promise<TransactionId | string | null> {
+    throw new Error("Token creation is not supported with MetaMask. Please use WalletConnect.");
+  }
+
+  async mintToken(tokenId: TokenId, amount: number): Promise<TransactionId | string | null> {
+    throw new Error("Token minting is not supported with MetaMask. Please use WalletConnect.");
+  }
+
+  async burnToken(tokenId: TokenId, amount: number): Promise<TransactionId | string | null> {
+    throw new Error("Token burning is not supported with MetaMask. Please use WalletConnect.");
+  }
+
   // Purpose: Transfer HBAR
   // Returns: Promise<string>
   // Note: Use JSON RPC Relay to search by transaction hash
