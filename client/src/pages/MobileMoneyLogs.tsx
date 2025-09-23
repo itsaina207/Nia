@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Smartphone, Clock, CreditCard, Hash, RefreshCw } from "lucide-react";
+import { Smartphone, Clock, CreditCard, Hash, RefreshCw, ExternalLink } from "lucide-react";
 
 interface PaymentLog {
   id: string;
@@ -69,12 +69,9 @@ export default function MobileMoneyLogs() {
     });
   };
 
-  const formatPhone = (phone: string) => {
-    // Hide middle digits for privacy
-    if (phone.length > 6) {
-      return phone.slice(0, 3) + '***' + phone.slice(-4);
-    }
-    return phone;
+  // Helper function to get explorer URL for transaction
+  const getExplorerUrl = (transactionId: string) => {
+    return `https://hashscan.io/testnet/transaction/${transactionId}`;
   };
 
   return (
@@ -154,13 +151,13 @@ export default function MobileMoneyLogs() {
                     className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
                     data-testid={`log-entry-${log.id}`}
                   >
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                       {/* Phone */}
                       <div className="flex items-center gap-2">
                         <Smartphone className="w-4 h-4 text-muted-foreground" />
                         <div>
                           <p className="font-medium" data-testid={`text-phone-${log.id}`}>
-                            {formatPhone(log.phone)}
+                            {log.phone}
                           </p>
                           <p className="text-xs text-muted-foreground">Téléphone</p>
                         </div>
@@ -187,19 +184,31 @@ export default function MobileMoneyLogs() {
                         </div>
                       </div>
 
-                      {/* Date & Transaction */}
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-1">
-                          <Clock className="w-3 h-3 text-muted-foreground" />
+                      {/* Date */}
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-4 h-4 text-muted-foreground" />
+                        <div>
                           <p className="text-sm" data-testid={`text-date-${log.id}`}>
                             {formatDate(log.createdAt)}
                           </p>
+                          <p className="text-xs text-muted-foreground">Date</p>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <Hash className="w-3 h-3 text-muted-foreground" />
-                          <p className="text-xs text-muted-foreground font-mono" data-testid={`text-transaction-${log.id}`}>
-                            {log.transactionId.split('@')[0]}
-                          </p>
+                      </div>
+
+                      {/* Explorer Link */}
+                      <div className="flex items-center gap-2">
+                        <ExternalLink className="w-4 h-4 text-muted-foreground" />
+                        <div>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => window.open(getExplorerUrl(log.transactionId), '_blank')}
+                            data-testid={`button-explorer-${log.id}`}
+                            className="h-8 text-xs"
+                          >
+                            Voir Preuve
+                          </Button>
+                          <p className="text-xs text-muted-foreground mt-1">Transaction</p>
                         </div>
                       </div>
                     </div>
