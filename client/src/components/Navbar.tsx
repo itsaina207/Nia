@@ -58,6 +58,15 @@ export default function Navbar() {
             >
               MGA Token
             </Link>
+            <Link 
+              href="/mobile-money-logs" 
+              className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                location === "/mobile-money-logs" ? "text-primary-foreground" : "text-primary-foreground/60"
+              }`}
+              data-testid="link-mobile-money-logs"
+            >
+              Mobile Money Logs
+            </Link>
           </nav>
         </div>
         <Button

@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import TokenManagement from "@/pages/TokenManagement";
+import MobileMoneyLogs from "@/pages/MobileMoneyLogs";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { AllWalletsProvider } from "./services/wallets/AllWalletsProvider";
@@ -15,6 +16,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/tokens" component={TokenManagement} />
+      <Route path="/mobile-money-logs" component={MobileMoneyLogs} />
       <Route component={NotFound} />
     </Switch>
   );
