@@ -40,24 +40,69 @@ export default function TokenManagement() {
 
     setIsCreating(true);
     try {
-      // TODO: Implement token creation with Hedera SDK
       toast({
         title: "Token Creation Started",
         description: "Creating MGA stablecoin token...",
       });
       
-      // Placeholder for actual token creation
-      // const newTokenId = await walletInterface.createToken(...);
-      const newTokenId = "0.0.123456"; // Placeholder
+      const result = await walletInterface.createToken("MGA Stablecoin", "MGA", initialSupply);
       
-      setTokenId(newTokenId);
-      setTokenSupply(initialSupply.toString());
-      setIsCreated(true);
-      
-      toast({
-        title: "MGA Token Created!",
-        description: `Token ID: ${newTokenId}`,
-      });
+      if (result) {
+        // Check if result contains token ID (format: "tokenId:transactionId")
+        if (typeof result === 'string' && result.includes(':')) {
+          const [newTokenId, transactionId] = result.split(':');
+          setTokenId(newTokenId);
+          setTokenSupply(initialSupply.toString());
+          setIsCreated(true);
+          
+          toast({
+            title: "MGA Token Created!",
+            description: `Token ID: ${newTokenId}. Transaction: ${transactionId}`,
+          });
+        } else {
+          // Only transaction ID returned, need to get token ID from mirror node
+          const transactionId = result.toString();
+          
+          toast({
+            title: "Token Creation In Progress",
+            description: `Transaction submitted: ${transactionId}. Waiting for confirmation...`,
+          });
+          
+          // Wait for transaction to be processed
+          await new Promise(resolve => setTimeout(resolve, 5000)); // Wait 5 seconds
+          
+          try {
+            // Try to get token ID from Hedera mirror node
+            const response = await fetch(`https://testnet.mirrornode.hedera.com/api/v1/transactions/${transactionId}`);
+            if (response.ok) {
+              const txData = await response.json();
+              if (txData.transactions && txData.transactions[0] && txData.transactions[0].entity_id) {
+                const newTokenId = txData.transactions[0].entity_id;
+                setTokenId(newTokenId);
+                setTokenSupply(initialSupply.toString());
+                setIsCreated(true);
+                
+                toast({
+                  title: "MGA Token Created!",
+                  description: `Token ID: ${newTokenId}. Transaction: ${transactionId}`,
+                });
+              } else {
+                throw new Error("Token ID not found in transaction data");
+              }
+            } else {
+              throw new Error("Failed to fetch transaction data");
+            }
+          } catch (mirrorError) {
+            console.error("Mirror node error:", mirrorError);
+            toast({
+              title: "Token Created - ID Pending",
+              description: `Transaction completed: ${transactionId}. Check HashScan for token ID.`,
+            });
+          }
+        }
+      } else {
+        throw new Error("Transaction failed or was cancelled");
+      }
     } catch (error: any) {
       toast({
         title: "Token Creation Failed",

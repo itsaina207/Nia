@@ -1,7 +1,7 @@
 import { WalletConnectContext } from "../../../contexts/WalletConnectContext";
 import { useCallback, useContext, useEffect } from 'react';
 import { WalletInterface } from "../walletInterface";
-import { AccountId, ContractExecuteTransaction, ContractId, LedgerId, TokenAssociateTransaction, TokenId, Transaction, TransactionId, TransferTransaction, Client, Hbar, TokenCreateTransaction, TokenMintTransaction, TokenBurnTransaction, TokenSupplyType, TokenType, PrivateKey } from "@hashgraph/sdk";
+import { AccountId, ContractExecuteTransaction, ContractId, LedgerId, TokenAssociateTransaction, TokenId, Transaction, TransactionId, TransferTransaction, Client, Hbar, TokenCreateTransaction, TokenMintTransaction, TokenBurnTransaction, TokenSupplyType, TokenType, PrivateKey, PublicKey } from "@hashgraph/sdk";
 import { ContractFunctionParameterBuilder } from "../contractFunctionParameterBuilder";
 import { appConfig } from "../../../config";
 import { SignClientTypes } from "@walletconnect/types";
@@ -119,13 +119,28 @@ class WalletConnectWallet implements WalletInterface {
       .setSupplyType(TokenSupplyType.Infinite)
       .setInitialSupply(initialSupply)
       .setTreasuryAccountId(accountId)
-      .setAdminKey(accountId)
-      .setSupplyKey(accountId)
+      .setAdminKey(signer.getAccountKey())
+      .setSupplyKey(signer.getAccountKey())
       .setMaxTransactionFee(new Hbar(50));
 
     await tokenCreateTx.freezeWithSigner(signer);
     const txResult = await tokenCreateTx.executeWithSigner(signer);
-    return txResult ? txResult.transactionId.toString() : null;
+    
+    if (txResult) {
+      try {
+        // Try to get the receipt to extract token ID
+        const receipt = await txResult.getReceipt(hederaClient);
+        if (receipt.tokenId) {
+          // Return format: "tokenId:transactionId" so frontend can get both
+          return `${receipt.tokenId.toString()}:${txResult.transactionId.toString()}`;
+        }
+      } catch (receiptError) {
+        console.log("Could not get receipt immediately, returning transaction ID only");
+      }
+      return txResult.transactionId.toString();
+    }
+    
+    return null;
   }
 
   async mintToken(tokenId: TokenId, amount: number): Promise<TransactionId | string | null> {
