@@ -35,3 +35,26 @@ export const insertPaymentLogSchema = createInsertSchema(paymentLogs).pick({
 
 export type InsertPaymentLog = z.infer<typeof insertPaymentLogSchema>;
 export type PaymentLog = typeof paymentLogs.$inferSelect;
+
+export const tokenOperations = pgTable("token_operations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  tokenId: text("token_id").notNull(),
+  operation: text("operation").notNull(), // "mint" or "burn"
+  amount: integer("amount").notNull(),
+  transactionId: text("transaction_id").notNull(),
+  supplyBefore: integer("supply_before"),
+  supplyAfter: integer("supply_after"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertTokenOperationSchema = createInsertSchema(tokenOperations).pick({
+  tokenId: true,
+  operation: true,
+  amount: true,
+  transactionId: true,
+  supplyBefore: true,
+  supplyAfter: true,
+});
+
+export type InsertTokenOperation = z.infer<typeof insertTokenOperationSchema>;
+export type TokenOperation = typeof tokenOperations.$inferSelect;

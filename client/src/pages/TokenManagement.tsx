@@ -5,7 +5,27 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Plus, Minus, ExternalLink, Eye, RefreshCw } from "lucide-react";
+import { Coins, Plus, Minus, ExternalLink, Eye, RefreshCw, History } from "lucide-react";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+
+// Types for token operations
+interface TokenOperation {
+  id: string;
+  tokenId: string;
+  operation: "mint" | "burn";
+  amount: number;
+  transactionId: string;
+  supplyBefore: number | null;
+  supplyAfter: number | null;
+  createdAt: string;
+}
 
 export default function TokenManagement() {
   const { toast } = useToast();
@@ -23,6 +43,10 @@ export default function TokenManagement() {
   // Loading states
   const [isMinting, setIsMinting] = useState(false);
   const [isBurning, setIsBurning] = useState(false);
+  
+  // Operations history state
+  const [operations, setOperations] = useState<TokenOperation[]>([]);
+  const [isLoadingOperations, setIsLoadingOperations] = useState(true);
 
   // Function to get real token supply from Hedera API
   const fetchTokenSupply = async () => {
@@ -51,9 +75,34 @@ export default function TokenManagement() {
     }
   };
 
-  // Load supply on component mount
+  // Function to fetch token operations history
+  const fetchTokenOperations = async () => {
+    setIsLoadingOperations(true);
+    try {
+      const response = await fetch(`/api/token-operations?tokenId=${tokenId}`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch token operations");
+      }
+      const result = await response.json();
+      
+      if (result.success) {
+        setOperations(result.operations);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Erreur",
+        description: "Impossible de récupérer l'historique des opérations",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingOperations(false);
+    }
+  };
+
+  // Load supply and operations on component mount
   useEffect(() => {
     fetchTokenSupply();
+    fetchTokenOperations();
   }, []);
 
 
@@ -86,8 +135,9 @@ export default function TokenManagement() {
       const result = await response.json();
       
       if (result && result.success) {
-        // Refresh supply from API instead of calculating locally
+        // Refresh supply and operations history from API
         await fetchTokenSupply();
+        await fetchTokenOperations();
         
         toast({
           title: "Tokens Minted Successfully!",
@@ -145,8 +195,9 @@ export default function TokenManagement() {
       const result = await response.json();
       
       if (result && result.success) {
-        // Refresh supply from API instead of calculating locally
+        // Refresh supply and operations history from API  
         await fetchTokenSupply();
+        await fetchTokenOperations();
         
         toast({
           title: "Tokens Burned Successfully!",
@@ -310,6 +361,97 @@ export default function TokenManagement() {
               </CardContent>
             </Card>
           </div>
+
+        {/* Operations History */}
+        <Card className="w-full max-w-6xl">
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <History className="w-5 h-5" />
+                Historique des Opérations
+              </div>
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={fetchTokenOperations}
+                disabled={isLoadingOperations}
+                data-testid="button-refresh-operations"
+              >
+                <RefreshCw className={`w-4 h-4 ${isLoadingOperations ? 'animate-spin' : ''}`} />
+              </Button>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {isLoadingOperations ? (
+              <div className="flex justify-center py-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+              </div>
+            ) : operations.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                Aucune opération trouvée pour ce token
+              </div>
+            ) : (
+              <Table data-testid="table-operations">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Opération</TableHead>
+                    <TableHead>Montant</TableHead>
+                    <TableHead>Supply Avant</TableHead>
+                    <TableHead>Supply Après</TableHead>
+                    <TableHead>Transaction ID</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {operations.map((operation) => (
+                    <TableRow key={operation.id} data-testid={`row-operation-${operation.id}`}>
+                      <TableCell data-testid={`text-date-${operation.id}`}>
+                        {new Date(operation.createdAt).toLocaleString('fr-FR')}
+                      </TableCell>
+                      <TableCell data-testid={`text-operation-${operation.id}`}>
+                        <Badge 
+                          variant={operation.operation === 'mint' ? 'default' : 'destructive'}
+                          className="flex items-center gap-1 w-fit"
+                        >
+                          {operation.operation === 'mint' ? (
+                            <Plus className="w-3 h-3" />
+                          ) : (
+                            <Minus className="w-3 h-3" />
+                          )}
+                          {operation.operation === 'mint' ? 'Mint' : 'Burn'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell data-testid={`text-amount-${operation.id}`}>
+                        {operation.amount.toLocaleString()} MGA
+                      </TableCell>
+                      <TableCell data-testid={`text-supply-before-${operation.id}`}>
+                        {operation.supplyBefore?.toLocaleString() || 'N/A'}
+                      </TableCell>
+                      <TableCell data-testid={`text-supply-after-${operation.id}`}>
+                        {operation.supplyAfter?.toLocaleString() || 'N/A'}
+                      </TableCell>
+                      <TableCell data-testid={`text-transaction-${operation.id}`}>
+                        <div className="flex items-center gap-2">
+                          <code className="text-xs bg-muted px-2 py-1 rounded">
+                            {operation.transactionId.substring(0, 10)}...
+                          </code>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => window.open(`https://hashscan.io/testnet/transaction/${operation.transactionId}`, '_blank')}
+                            data-testid={`button-explorer-${operation.id}`}
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

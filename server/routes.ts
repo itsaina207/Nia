@@ -29,7 +29,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Missing required fields: tokenId, amount" });
       }
       
+      // Get balance before operation
+      const balanceBefore = await hederaService.getAccountBalance();
+      const supplyBefore = balanceBefore.tokens?.get(tokenId)?.low || 0;
+      
       const result = await hederaService.mintToken(tokenId, parseInt(amount));
+      
+      if (result.success) {
+        // Get balance after operation
+        const balanceAfter = await hederaService.getAccountBalance();
+        const supplyAfter = balanceAfter.tokens?.get(tokenId)?.low || 0;
+        
+        // Record the operation
+        await storage.createTokenOperation({
+          tokenId,
+          operation: "mint",
+          amount: parseInt(amount),
+          transactionId: result.transactionId,
+          supplyBefore,
+          supplyAfter
+        });
+      }
+      
       res.json(result);
     } catch (error: any) {
       console.error("Token minting error:", error);
@@ -45,7 +66,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Missing required fields: tokenId, amount" });
       }
       
+      // Get balance before operation
+      const balanceBefore = await hederaService.getAccountBalance();
+      const supplyBefore = balanceBefore.tokens?.get(tokenId)?.low || 0;
+      
       const result = await hederaService.burnToken(tokenId, parseInt(amount));
+      
+      if (result.success) {
+        // Get balance after operation
+        const balanceAfter = await hederaService.getAccountBalance();
+        const supplyAfter = balanceAfter.tokens?.get(tokenId)?.low || 0;
+        
+        // Record the operation
+        await storage.createTokenOperation({
+          tokenId,
+          operation: "burn",
+          amount: parseInt(amount),
+          transactionId: result.transactionId,
+          supplyBefore,
+          supplyAfter
+        });
+      }
+      
       res.json(result);
     } catch (error: any) {
       console.error("Token burning error:", error);
@@ -126,6 +168,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error fetching payment logs:", error);
       res.status(500).json({ error: error.message || "Failed to fetch logs" });
+    }
+  });
+
+  // Endpoint to get token operations history
+  app.get("/api/token-operations", async (req, res) => {
+    try {
+      const { tokenId } = req.query;
+      const operations = await storage.getTokenOperations(tokenId as string);
+      res.json({ success: true, operations });
+    } catch (error: any) {
+      console.error("Error fetching token operations:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch token operations" });
     }
   });
 

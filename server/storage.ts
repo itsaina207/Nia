@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, users, paymentLogs } from "@shared/schema";
+import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, users, paymentLogs, tokenOperations } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -15,15 +15,21 @@ export interface IStorage {
   // Payment logs methods
   createPaymentLog(log: InsertPaymentLog): Promise<PaymentLog>;
   getPaymentLogs(): Promise<PaymentLog[]>;
+  
+  // Token operations methods
+  createTokenOperation(operation: InsertTokenOperation): Promise<TokenOperation>;
+  getTokenOperations(tokenId?: string): Promise<TokenOperation[]>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
   private paymentLogs: Map<string, PaymentLog>;
+  private tokenOperations: Map<string, TokenOperation>;
 
   constructor() {
     this.users = new Map();
     this.paymentLogs = new Map();
+    this.tokenOperations = new Map();
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -59,6 +65,25 @@ export class MemStorage implements IStorage {
       (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
     );
   }
+
+  async createTokenOperation(insertOperation: InsertTokenOperation): Promise<TokenOperation> {
+    const id = randomUUID();
+    const operation: TokenOperation = { 
+      ...insertOperation,
+      supplyBefore: insertOperation.supplyBefore ?? null,
+      supplyAfter: insertOperation.supplyAfter ?? null,
+      id, 
+      createdAt: new Date() 
+    };
+    this.tokenOperations.set(id, operation);
+    return operation;
+  }
+
+  async getTokenOperations(tokenId?: string): Promise<TokenOperation[]> {
+    const operations = Array.from(this.tokenOperations.values());
+    const filtered = tokenId ? operations.filter(op => op.tokenId === tokenId) : operations;
+    return filtered.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
 }
 
 // Database storage implementation
@@ -92,6 +117,22 @@ class DbStorage implements IStorage {
 
   async getPaymentLogs(): Promise<PaymentLog[]> {
     return await this.db.select().from(paymentLogs).orderBy(desc(paymentLogs.createdAt));
+  }
+
+  async createTokenOperation(insertOperation: InsertTokenOperation): Promise<TokenOperation> {
+    const result = await this.db.insert(tokenOperations).values(insertOperation).returning();
+    return result[0];
+  }
+
+  async getTokenOperations(tokenId?: string): Promise<TokenOperation[]> {
+    if (tokenId) {
+      return await this.db.select().from(tokenOperations)
+        .where(eq(tokenOperations.tokenId, tokenId))
+        .orderBy(desc(tokenOperations.createdAt));
+    } else {
+      return await this.db.select().from(tokenOperations)
+        .orderBy(desc(tokenOperations.createdAt));
+    }
   }
 }
 
