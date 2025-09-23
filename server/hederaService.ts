@@ -1,0 +1,149 @@
+import { 
+  Client, 
+  AccountId, 
+  PrivateKey, 
+  TokenCreateTransaction, 
+  TokenMintTransaction, 
+  TokenBurnTransaction,
+  TokenSupplyType,
+  TokenType,
+  Hbar,
+  AccountBalanceQuery
+} from "@hashgraph/sdk";
+
+class HederaService {
+  private client: Client;
+  private accountId: AccountId;
+  private privateKey: PrivateKey;
+
+  constructor() {
+    // Initialize Hedera client with testnet
+    this.client = Client.forTestnet();
+    
+    // Get account credentials from environment
+    const accountIdString = process.env.HEDERA_ACCOUNT_ID;
+    const privateKeyString = process.env.HEDERA_PRIVATE_KEY;
+    
+    if (!accountIdString || !privateKeyString) {
+      throw new Error("Hedera credentials not found in environment variables");
+    }
+    
+    this.accountId = AccountId.fromString(accountIdString);
+    this.privateKey = PrivateKey.fromStringDer(privateKeyString);
+    
+    // Set operator
+    this.client.setOperator(this.accountId, this.privateKey);
+  }
+
+  async createToken(name: string, symbol: string, initialSupply: number) {
+    try {
+      console.log(`Creating token: ${name} (${symbol}) with supply ${initialSupply}`);
+      
+      const tokenCreateTx = new TokenCreateTransaction()
+        .setTokenName(name)
+        .setTokenSymbol(symbol)
+        .setTokenType(TokenType.FungibleCommon)
+        .setSupplyType(TokenSupplyType.Infinite)
+        .setInitialSupply(initialSupply)
+        .setTreasuryAccountId(this.accountId)
+        .setAdminKey(this.privateKey)
+        .setSupplyKey(this.privateKey)
+        .setMaxTransactionFee(new Hbar(30))
+        .freezeWith(this.client);
+
+      const signedTx = await tokenCreateTx.sign(this.privateKey);
+      const txResponse = await signedTx.execute(this.client);
+      const receipt = await txResponse.getReceipt(this.client);
+      
+      const tokenId = receipt.tokenId;
+      
+      console.log(`Token created successfully: ${tokenId}`);
+      
+      return {
+        tokenId: tokenId?.toString(),
+        transactionId: txResponse.transactionId.toString(),
+        success: true
+      };
+      
+    } catch (error) {
+      console.error("Token creation failed:", error);
+      throw error;
+    }
+  }
+
+  async mintToken(tokenId: string, amount: number) {
+    try {
+      console.log(`Minting ${amount} tokens for ${tokenId}`);
+      
+      const tokenMintTx = new TokenMintTransaction()
+        .setTokenId(tokenId)
+        .setAmount(amount)
+        .setMaxTransactionFee(new Hbar(20))
+        .freezeWith(this.client);
+
+      const signedTx = await tokenMintTx.sign(this.privateKey);
+      const txResponse = await signedTx.execute(this.client);
+      const receipt = await txResponse.getReceipt(this.client);
+      
+      console.log(`Tokens minted successfully. Transaction: ${txResponse.transactionId}`);
+      
+      return {
+        transactionId: txResponse.transactionId.toString(),
+        success: true
+      };
+      
+    } catch (error) {
+      console.error("Token minting failed:", error);
+      throw error;
+    }
+  }
+
+  async burnToken(tokenId: string, amount: number) {
+    try {
+      console.log(`Burning ${amount} tokens for ${tokenId}`);
+      
+      const tokenBurnTx = new TokenBurnTransaction()
+        .setTokenId(tokenId)
+        .setAmount(amount)
+        .setMaxTransactionFee(new Hbar(20))
+        .freezeWith(this.client);
+
+      const signedTx = await tokenBurnTx.sign(this.privateKey);
+      const txResponse = await signedTx.execute(this.client);
+      const receipt = await txResponse.getReceipt(this.client);
+      
+      console.log(`Tokens burned successfully. Transaction: ${txResponse.transactionId}`);
+      
+      return {
+        transactionId: txResponse.transactionId.toString(),
+        success: true
+      };
+      
+    } catch (error) {
+      console.error("Token burning failed:", error);
+      throw error;
+    }
+  }
+
+  async getAccountBalance() {
+    try {
+      const balance = await new AccountBalanceQuery()
+        .setAccountId(this.accountId)
+        .execute(this.client);
+        
+      return {
+        hbar: balance.hbars.toString(),
+        tokens: balance.tokens
+      };
+    } catch (error) {
+      console.error("Failed to get account balance:", error);
+      throw error;
+    }
+  }
+
+  close() {
+    this.client.close();
+  }
+}
+
+export const hederaService = new HederaService();
