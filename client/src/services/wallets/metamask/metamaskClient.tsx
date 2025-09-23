@@ -64,20 +64,30 @@ const getProvider = () => {
 // otherwise empty array
 export const connectToMetamask = async () => {
   try {
+    console.log("🚀 Starting MetaMask connection...");
+    
     // Check if MetaMask is installed
     if (!ethereum) {
+      console.log("❌ MetaMask not found");
       throw new Error("MetaMask is not installed. Please install MetaMask from https://metamask.io");
     }
 
+    console.log("✅ MetaMask found, creating provider...");
     const provider = getProvider();
 
     // keep track of accounts returned
     let accounts: string[] = []
 
     try {
-      await switchToHederaNetwork(ethereum);
+      console.log("🔄 Requesting account access...");
       accounts = await provider.send("eth_requestAccounts", []);
+      console.log("✅ Accounts received:", accounts.length);
+      
+      console.log("🔄 Switching to Hedera network...");
+      await switchToHederaNetwork(ethereum);
+      console.log("✅ Network switch completed");
     } catch (error: any) {
+      console.log("❌ Connection error:", error);
       if (error.code === 4001) {
         // EIP-1193 userRejectedRequest error
         throw new Error("User rejected the connection request. Please try again and approve the connection.");
@@ -91,6 +101,7 @@ export const connectToMetamask = async () => {
       }
     }
 
+    console.log("🎉 MetaMask connection successful!");
     return accounts;
   } catch (error: any) {
     console.error("ConnectToMetamask error:", error);
