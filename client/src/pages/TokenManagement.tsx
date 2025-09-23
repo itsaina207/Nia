@@ -202,22 +202,8 @@ export default function TokenManagement() {
             <Coins className="w-8 h-8 text-primary" />
             <h1 className="text-3xl font-bold">MGA Stablecoin Management</h1>
           </div>
-          <p className="text-muted-foreground max-w-2xl">
-            Create and manage your MGA stablecoin on Hedera testnet via direct SDK integration. Control the token supply and monitor changes on the explorer.
-          </p>
         </div>
 
-        {/* SDK Info */}
-        <Card className="w-full max-w-md">
-          <CardContent className="pt-6">
-            <div className="text-center space-y-4">
-              <h3 className="text-lg font-semibold">Hedera SDK Direct</h3>
-              <p className="text-muted-foreground">
-                Token operations powered by Hedera SDK with your configured testnet credentials
-              </p>
-            </div>
-          </CardContent>
-        </Card>
 
         {/* Token Status */}
         <Card className="w-full max-w-2xl">
