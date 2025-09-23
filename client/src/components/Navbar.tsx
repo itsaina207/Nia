@@ -35,7 +35,7 @@ export default function Navbar() {
               alt="An upper case H with a line through the top" 
               className="w-8 h-8" 
             />
-            <h1 className="text-xl font-semibold">Hedera DApp</h1>
+            <h1 className="text-xl font-semibold">Nia</h1>
           </div>
           
           {/* Navigation Links */}
