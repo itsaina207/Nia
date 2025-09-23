@@ -29,7 +29,30 @@ class HederaService {
     }
     
     this.accountId = AccountId.fromString(accountIdString);
-    this.privateKey = PrivateKey.fromStringDer(privateKeyString);
+    
+    // Handle different private key formats
+    try {
+      // Try parsing as raw hex string first (most common format)
+      if (privateKeyString.startsWith('0x')) {
+        this.privateKey = PrivateKey.fromStringECDSA(privateKeyString);
+      } else if (privateKeyString.length === 64) {
+        // Raw hex string without 0x prefix
+        this.privateKey = PrivateKey.fromStringECDSA(privateKeyString);
+      } else if (privateKeyString.startsWith('302e')) {
+        // DER encoded private key
+        this.privateKey = PrivateKey.fromStringDer(privateKeyString);
+      } else {
+        // Try as ECDSA first, then fallback to ED25519
+        try {
+          this.privateKey = PrivateKey.fromStringECDSA(privateKeyString);
+        } catch {
+          this.privateKey = PrivateKey.fromStringED25519(privateKeyString);
+        }
+      }
+    } catch (error) {
+      console.error("Failed to parse private key:", error);
+      throw new Error("Invalid private key format. Please provide a valid Hedera private key.");
+    }
     
     // Set operator
     this.client.setOperator(this.accountId, this.privateKey);
