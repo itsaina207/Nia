@@ -40,10 +40,10 @@ export const tokenOperations = pgTable("token_operations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   tokenId: text("token_id").notNull(),
   operation: text("operation").notNull(), // "mint" or "burn"
-  amount: integer("amount").notNull(),
+  amount: text("amount").notNull(),
   transactionId: text("transaction_id").notNull(),
-  supplyBefore: integer("supply_before"),
-  supplyAfter: integer("supply_after"),
+  supplyBefore: text("supply_before"),
+  supplyAfter: text("supply_after"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

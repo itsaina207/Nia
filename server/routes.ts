@@ -29,26 +29,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Missing required fields: tokenId, amount" });
       }
       
-      // Get balance before operation
-      const balanceBefore = await hederaService.getAccountBalance();
-      const supplyBefore = balanceBefore.tokens?.get(tokenId)?.low || 0;
+      // Validate inputs
+      if (typeof tokenId !== 'string' || !tokenId.match(/^0\.0\.[0-9]+$/)) {
+        return res.status(400).json({ error: "Invalid tokenId format. Expected format: 0.0.xxxxx" });
+      }
       
-      const result = await hederaService.mintToken(tokenId, parseInt(amount));
+      // Validate amount as string and convert to BigInt for precision
+      if (typeof amount !== 'string' && typeof amount !== 'number') {
+        return res.status(400).json({ error: "Amount must be a string or number" });
+      }
+      
+      const amountStr = amount.toString();
+      if (!/^[0-9]+$/.test(amountStr)) {
+        return res.status(400).json({ error: "Amount must be a positive integer" });
+      }
+      
+      let parsedAmountBig;
+      try {
+        parsedAmountBig = BigInt(amountStr);
+      } catch (error) {
+        return res.status(400).json({ error: "Amount must be a valid integer" });
+      }
+      
+      if (parsedAmountBig <= BigInt(0)) {
+        return res.status(400).json({ error: "Amount must be greater than 0" });
+      }
+      
+      // Check if amount exceeds safe integer limits for SDK
+      if (parsedAmountBig > BigInt(Number.MAX_SAFE_INTEGER)) {
+        return res.status(400).json({ 
+          error: `Amount exceeds maximum safe value. Maximum allowed: ${Number.MAX_SAFE_INTEGER}` 
+        });
+      }
+      
+      const parsedAmount = Number(parsedAmountBig);
+      
+      // Get token supply before operation
+      const tokenInfoBefore = await hederaService.getTokenInfo(tokenId);
+      const supplyBefore = BigInt(tokenInfoBefore.totalSupply);
+      
+      const result = await hederaService.mintToken(tokenId, parsedAmount);
       
       if (result.success) {
-        // Get balance after operation
-        const balanceAfter = await hederaService.getAccountBalance();
-        const supplyAfter = balanceAfter.tokens?.get(tokenId)?.low || 0;
+        // Get token supply after operation
+        const tokenInfoAfter = await hederaService.getTokenInfo(tokenId);
+        const supplyAfter = BigInt(tokenInfoAfter.totalSupply);
         
-        // Record the operation
-        await storage.createTokenOperation({
-          tokenId,
-          operation: "mint",
-          amount: parseInt(amount),
-          transactionId: result.transactionId,
-          supplyBefore,
-          supplyAfter
-        });
+        // Record the operation (with try/catch to prevent storage errors from masking successful chain tx)
+        try {
+          await storage.createTokenOperation({
+            tokenId,
+            operation: "mint",
+            amount: amountStr,
+            transactionId: result.transactionId,
+            supplyBefore: supplyBefore.toString(),
+            supplyAfter: supplyAfter.toString()
+          });
+        } catch (storageError: any) {
+          console.error("Failed to record mint operation in history:", storageError);
+          // Don't throw - mint already succeeded on chain
+        }
       }
       
       res.json(result);
@@ -66,26 +106,73 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Missing required fields: tokenId, amount" });
       }
       
-      // Get balance before operation
-      const balanceBefore = await hederaService.getAccountBalance();
-      const supplyBefore = balanceBefore.tokens?.get(tokenId)?.low || 0;
+      // Validate inputs
+      if (typeof tokenId !== 'string' || !tokenId.match(/^0\.0\.[0-9]+$/)) {
+        return res.status(400).json({ error: "Invalid tokenId format. Expected format: 0.0.xxxxx" });
+      }
       
-      const result = await hederaService.burnToken(tokenId, parseInt(amount));
+      // Validate amount as string and convert to BigInt for precision
+      if (typeof amount !== 'string' && typeof amount !== 'number') {
+        return res.status(400).json({ error: "Amount must be a string or number" });
+      }
+      
+      const amountStr = amount.toString();
+      if (!/^[0-9]+$/.test(amountStr)) {
+        return res.status(400).json({ error: "Amount must be a positive integer" });
+      }
+      
+      let parsedAmountBig;
+      try {
+        parsedAmountBig = BigInt(amountStr);
+      } catch (error) {
+        return res.status(400).json({ error: "Amount must be a valid integer" });
+      }
+      
+      if (parsedAmountBig <= BigInt(0)) {
+        return res.status(400).json({ error: "Amount must be greater than 0" });
+      }
+      
+      // Check if amount exceeds safe integer limits for SDK
+      if (parsedAmountBig > BigInt(Number.MAX_SAFE_INTEGER)) {
+        return res.status(400).json({ 
+          error: `Amount exceeds maximum safe value. Maximum allowed: ${Number.MAX_SAFE_INTEGER}` 
+        });
+      }
+      
+      const parsedAmount = Number(parsedAmountBig);
+      
+      // Get token supply before operation
+      const tokenInfoBefore = await hederaService.getTokenInfo(tokenId);
+      const supplyBefore = BigInt(tokenInfoBefore.totalSupply);
+      
+      // Validate that we don't burn more than current supply
+      if (parsedAmountBig > supplyBefore) {
+        return res.status(400).json({ 
+          error: `Cannot burn more tokens than current supply. Requested: ${parsedAmount}, Available: ${supplyBefore.toString()}` 
+        });
+      }
+      
+      const result = await hederaService.burnToken(tokenId, parsedAmount);
       
       if (result.success) {
-        // Get balance after operation
-        const balanceAfter = await hederaService.getAccountBalance();
-        const supplyAfter = balanceAfter.tokens?.get(tokenId)?.low || 0;
+        // Get token supply after operation
+        const tokenInfoAfter = await hederaService.getTokenInfo(tokenId);
+        const supplyAfter = BigInt(tokenInfoAfter.totalSupply);
         
-        // Record the operation
-        await storage.createTokenOperation({
-          tokenId,
-          operation: "burn",
-          amount: parseInt(amount),
-          transactionId: result.transactionId,
-          supplyBefore,
-          supplyAfter
-        });
+        // Record the operation (with try/catch to prevent storage errors from masking successful chain tx)
+        try {
+          await storage.createTokenOperation({
+            tokenId,
+            operation: "burn",
+            amount: amountStr,
+            transactionId: result.transactionId,
+            supplyBefore: supplyBefore.toString(),
+            supplyAfter: supplyAfter.toString()
+          });
+        } catch (storageError: any) {
+          console.error("Failed to record burn operation in history:", storageError);
+          // Don't throw - burn already succeeded on chain
+        }
       }
       
       res.json(result);
@@ -102,6 +189,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Balance check error:", error);
       res.status(500).json({ error: error.message || "Failed to get balance" });
+    }
+  });
+
+  // Endpoint to get token information including total supply
+  app.get("/api/tokens/:tokenId/info", async (req, res) => {
+    try {
+      const { tokenId } = req.params;
+      
+      // Validate tokenId format
+      if (!tokenId.match(/^0\.0\.[0-9]+$/)) {
+        return res.status(400).json({ error: "Invalid tokenId format. Expected format: 0.0.xxxxx" });
+      }
+      
+      const tokenInfo = await hederaService.getTokenInfo(tokenId);
+      res.json({ success: true, tokenInfo });
+    } catch (error: any) {
+      console.error("Token info error:", error);
+      res.status(500).json({ error: error.message || "Failed to get token info" });
     }
   });
 

@@ -8,7 +8,8 @@ import {
   TokenSupplyType,
   TokenType,
   Hbar,
-  AccountBalanceQuery
+  AccountBalanceQuery,
+  TokenInfoQuery
 } from "@hashgraph/sdk";
 
 class HederaService {
@@ -173,6 +174,30 @@ class HederaService {
       };
     } catch (error) {
       console.error("Failed to get account balance:", error);
+      throw error;
+    }
+  }
+
+  async getTokenInfo(tokenId: string) {
+    this.initialize();
+    
+    try {
+      const tokenInfo = await new TokenInfoQuery()
+        .setTokenId(tokenId)
+        .execute(this.client!);
+        
+      return {
+        tokenId: tokenInfo.tokenId.toString(),
+        name: tokenInfo.name,
+        symbol: tokenInfo.symbol,
+        totalSupply: tokenInfo.totalSupply.toString(),
+        decimals: tokenInfo.decimals,
+        treasuryAccountId: tokenInfo.treasuryAccountId?.toString(),
+        adminKey: tokenInfo.adminKey?.toString(),
+        supplyKey: tokenInfo.supplyKey?.toString()
+      };
+    } catch (error) {
+      console.error("Failed to get token info:", error);
       throw error;
     }
   }

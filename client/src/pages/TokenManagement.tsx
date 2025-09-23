@@ -52,15 +52,14 @@ export default function TokenManagement() {
   const fetchTokenSupply = async () => {
     setIsLoadingSupply(true);
     try {
-      const response = await fetch("/api/account/balance");
+      const response = await fetch(`/api/tokens/${tokenId}/info`);
       if (!response.ok) {
-        throw new Error("Failed to fetch balance");
+        throw new Error("Failed to fetch token info");
       }
       const result = await response.json();
       
-      if (result.tokens && result.tokens[tokenId]) {
-        const supply = result.tokens[tokenId].low || 0;
-        setTokenSupply(supply.toString());
+      if (result.success && result.tokenInfo) {
+        setTokenSupply(result.tokenInfo.totalSupply.toString());
       } else {
         setTokenSupply("0");
       }
