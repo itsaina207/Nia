@@ -90,6 +90,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (mintResult.success) {
         console.log(`Successfully minted ${tokensToMint} MGA tokens for phone ${phone}. Transaction: ${mintResult.transactionId}`);
         
+        // Save payment log
+        await storage.createPaymentLog({
+          phone: phone,
+          amount: tokensToMint,
+          tokensMinted: tokensToMint,
+          transactionId: mintResult.transactionId
+        });
+        
         res.json({
           success: true,
           message: `Payment processed: ${amount} received from ${phone}`,
@@ -107,6 +115,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: error.message || "Payment processing failed",
         success: false
       });
+    }
+  });
+
+  // Endpoint to get payment logs
+  app.get("/api/payment-logs", async (req, res) => {
+    try {
+      const logs = await storage.getPaymentLogs();
+      res.json({ success: true, logs });
+    } catch (error: any) {
+      console.error("Error fetching payment logs:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch logs" });
     }
   });
 
