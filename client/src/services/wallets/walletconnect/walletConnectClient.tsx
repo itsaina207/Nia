@@ -1,7 +1,7 @@
 import { WalletConnectContext } from "../../../contexts/WalletConnectContext";
 import { useCallback, useContext, useEffect } from 'react';
 import { WalletInterface } from "../walletInterface";
-import { AccountId, ContractExecuteTransaction, ContractId, LedgerId, TokenAssociateTransaction, TokenId, Transaction, TransactionId, TransferTransaction, Client } from "@hashgraph/sdk";
+import { AccountId, ContractExecuteTransaction, ContractId, LedgerId, TokenAssociateTransaction, TokenId, Transaction, TransactionId, TransferTransaction, Client, Hbar } from "@hashgraph/sdk";
 import { ContractFunctionParameterBuilder } from "../contractFunctionParameterBuilder";
 import { appConfig } from "../../../config";
 import { SignClientTypes } from "@walletconnect/types";
@@ -66,13 +66,13 @@ class WalletConnectWallet implements WalletInterface {
 
   async transferHBAR(toAddress: AccountId, amount: number) {
     const transferHBARTransaction = new TransferTransaction()
-      .addHbarTransfer(this.getAccountId(), -amount)
-      .addHbarTransfer(toAddress, amount);
+      .addHbarTransfer(this.getAccountId(), new Hbar(-amount))
+      .addHbarTransfer(toAddress, new Hbar(amount));
 
     const signer = this.getSigner();
     await transferHBARTransaction.freezeWithSigner(signer);
     const txResult = await transferHBARTransaction.executeWithSigner(signer);
-    return txResult ? txResult.transactionId : null;
+    return txResult ? txResult.transactionId.toString() : null;
   }
 
   async transferFungibleToken(toAddress: AccountId, tokenId: TokenId, amount: number) {
@@ -83,7 +83,7 @@ class WalletConnectWallet implements WalletInterface {
     const signer = this.getSigner();
     await transferTokenTransaction.freezeWithSigner(signer);
     const txResult = await transferTokenTransaction.executeWithSigner(signer);
-    return txResult ? txResult.transactionId : null;
+    return txResult ? txResult.transactionId.toString() : null;
   }
 
   async transferNonFungibleToken(toAddress: AccountId, tokenId: TokenId, serialNumber: number) {
@@ -93,7 +93,7 @@ class WalletConnectWallet implements WalletInterface {
     const signer = this.getSigner();
     await transferTokenTransaction.freezeWithSigner(signer);
     const txResult = await transferTokenTransaction.executeWithSigner(signer);
-    return txResult ? txResult.transactionId : null;
+    return txResult ? txResult.transactionId.toString() : null;
   }
 
   async associateToken(tokenId: TokenId) {
@@ -104,7 +104,7 @@ class WalletConnectWallet implements WalletInterface {
     const signer = this.getSigner();
     await associateTokenTransaction.freezeWithSigner(signer);
     const txResult = await associateTokenTransaction.executeWithSigner(signer);
-    return txResult ? txResult.transactionId : null;
+    return txResult ? txResult.transactionId.toString() : null;
   }
 
   // Purpose: build contract execute transaction and send to wallet for signing and execution
@@ -121,7 +121,7 @@ class WalletConnectWallet implements WalletInterface {
 
     // in order to read the contract call results, you will need to query the contract call's results form a mirror node using the transaction id
     // after getting the contract call results, use ethers and abi.decode to decode the call_result
-    return txResult ? txResult.transactionId : null;
+    return txResult ? txResult.transactionId.toString() : null;
   }
   disconnect() {
     dappConnector.disconnectAll().then(() => {

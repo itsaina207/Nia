@@ -1,5 +1,5 @@
 import { ContractId, AccountId } from "@hashgraph/sdk";
-import { TokenId } from "@hashgraph/sdk/lib/transaction/TransactionRecord";
+import { TokenId } from "@hashgraph/sdk";
 import { ethers } from "ethers";
 import { useContext, useEffect } from "react";
 import { appConfig } from "../../../config";
@@ -17,6 +17,7 @@ export const switchToHederaNetwork = async (ethereum: any) => {
     });
   } catch (error: any) {
     if (error.code === 4902) {
+      // Chain not added to MetaMask yet, try to add it
       try {
         await ethereum.request({
           method: 'wallet_addEthereumChain',
@@ -33,11 +34,20 @@ export const switchToHederaNetwork = async (ethereum: any) => {
             },
           ],
         });
-      } catch (addError) {
-        console.error(addError);
+      } catch (addError: any) {
+        console.error("Failed to add Hedera network:", addError);
+        if (addError.code === 4001) {
+          throw new Error("Please add the Hedera network to MetaMask to continue.");
+        }
+        throw new Error(`Failed to add Hedera network: ${addError.message || "Unknown error"}`);
       }
+    } else if (error.code === 4001) {
+      // User rejected the network switch
+      throw new Error("Please switch to Hedera testnet in MetaMask to continue.");
+    } else {
+      console.error("Network switch error:", error);
+      throw new Error(`Failed to switch to Hedera network: ${error.message || "Unknown error"}`);
     }
-    console.error(error);
   }
 }
 
@@ -53,24 +63,39 @@ const getProvider = () => {
 // returns a list of accounts
 // otherwise empty array
 export const connectToMetamask = async () => {
-  const provider = getProvider();
-
-  // keep track of accounts returned
-  let accounts: string[] = []
-
   try {
-    await switchToHederaNetwork(ethereum);
-    accounts = await provider.send("eth_requestAccounts", []);
-  } catch (error: any) {
-    if (error.code === 4001) {
-      // EIP-1193 userRejectedRequest error
-      console.warn("Please connect to Metamask.");
-    } else {
-      console.error(error);
+    // Check if MetaMask is installed
+    if (!ethereum) {
+      throw new Error("MetaMask is not installed. Please install MetaMask from https://metamask.io");
     }
-  }
 
-  return accounts;
+    const provider = getProvider();
+
+    // keep track of accounts returned
+    let accounts: string[] = []
+
+    try {
+      await switchToHederaNetwork(ethereum);
+      accounts = await provider.send("eth_requestAccounts", []);
+    } catch (error: any) {
+      if (error.code === 4001) {
+        // EIP-1193 userRejectedRequest error
+        throw new Error("User rejected the connection request. Please try again and approve the connection.");
+      } else if (error.code === -32002) {
+        throw new Error("MetaMask is already processing a connection request. Please check MetaMask.");
+      } else if (error.code === -32603) {
+        throw new Error("MetaMask internal error. Please unlock your wallet and try again.");
+      } else {
+        console.error("MetaMask connection error:", error);
+        throw new Error(`Failed to connect to MetaMask: ${error.message || "Unknown error"}`);
+      }
+    }
+
+    return accounts;
+  } catch (error: any) {
+    console.error("ConnectToMetamask error:", error);
+    throw error; // Re-throw to be handled by the calling component
+  }
 }
 
 class MetaMaskWallet implements WalletInterface {
