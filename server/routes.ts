@@ -63,6 +63,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // N8N webhook endpoint for payment processing
+  app.post("/api/n8n/payment", async (req, res) => {
+    try {
+      const { phone, amount } = req.body;
+      
+      if (!phone || !amount) {
+        return res.status(400).json({ error: "Missing required fields: phone, amount" });
+      }
+      
+      console.log(`N8N Payment received - Phone: ${phone}, Amount: ${amount}`);
+      
+      // Lock to MGA token ID
+      const MGA_TOKEN_ID = "0.0.6887879";
+      
+      // Convert amount to tokens (1:1 ratio for now)
+      const tokensToMint = parseInt(amount);
+      
+      if (tokensToMint <= 0) {
+        return res.status(400).json({ error: "Amount must be greater than 0" });
+      }
+      
+      // Mint MGA tokens based on payment amount
+      const mintResult = await hederaService.mintToken(MGA_TOKEN_ID, tokensToMint);
+      
+      if (mintResult.success) {
+        console.log(`Successfully minted ${tokensToMint} MGA tokens for phone ${phone}. Transaction: ${mintResult.transactionId}`);
+        
+        res.json({
+          success: true,
+          message: `Payment processed: ${amount} received from ${phone}`,
+          tokens_minted: tokensToMint,
+          token_id: MGA_TOKEN_ID,
+          transaction_id: mintResult.transactionId
+        });
+      } else {
+        throw new Error("Failed to mint tokens");
+      }
+      
+    } catch (error: any) {
+      console.error("N8N payment processing error:", error);
+      res.status(500).json({ 
+        error: error.message || "Payment processing failed",
+        success: false
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
