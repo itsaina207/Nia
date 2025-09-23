@@ -12,22 +12,26 @@ import {
 } from "@hashgraph/sdk";
 
 class HederaService {
-  private client: Client;
-  private accountId: AccountId;
-  private privateKey: PrivateKey;
+  private client: Client | null = null;
+  private accountId: AccountId | null = null;
+  private privateKey: PrivateKey | null = null;
+  private initialized = false;
 
-  constructor() {
-    // Initialize Hedera client with testnet
-    this.client = Client.forTestnet();
-    
+  private initialize() {
+    if (this.initialized) {
+      return;
+    }
+
     // Get account credentials from environment
     const accountIdString = process.env.HEDERA_ACCOUNT_ID;
     const privateKeyString = process.env.HEDERA_PRIVATE_KEY;
     
     if (!accountIdString || !privateKeyString) {
-      throw new Error("Hedera credentials not found in environment variables");
+      throw new Error("Hedera credentials not found in environment variables. Please set HEDERA_ACCOUNT_ID and HEDERA_PRIVATE_KEY.");
     }
     
+    // Initialize Hedera client with testnet
+    this.client = Client.forTestnet();
     this.accountId = AccountId.fromString(accountIdString);
     
     // Handle different private key formats
@@ -56,9 +60,12 @@ class HederaService {
     
     // Set operator
     this.client.setOperator(this.accountId, this.privateKey);
+    this.initialized = true;
   }
 
   async createToken(name: string, symbol: string, initialSupply: number) {
+    this.initialize();
+    
     try {
       console.log(`Creating token: ${name} (${symbol}) with supply ${initialSupply}`);
       
@@ -68,15 +75,15 @@ class HederaService {
         .setTokenType(TokenType.FungibleCommon)
         .setSupplyType(TokenSupplyType.Infinite)
         .setInitialSupply(initialSupply)
-        .setTreasuryAccountId(this.accountId)
-        .setAdminKey(this.privateKey)
-        .setSupplyKey(this.privateKey)
+        .setTreasuryAccountId(this.accountId!)
+        .setAdminKey(this.privateKey!)
+        .setSupplyKey(this.privateKey!)
         .setMaxTransactionFee(new Hbar(30))
-        .freezeWith(this.client);
+        .freezeWith(this.client!);
 
-      const signedTx = await tokenCreateTx.sign(this.privateKey);
-      const txResponse = await signedTx.execute(this.client);
-      const receipt = await txResponse.getReceipt(this.client);
+      const signedTx = await tokenCreateTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const receipt = await txResponse.getReceipt(this.client!);
       
       const tokenId = receipt.tokenId;
       
@@ -95,6 +102,8 @@ class HederaService {
   }
 
   async mintToken(tokenId: string, amount: number) {
+    this.initialize();
+    
     try {
       console.log(`Minting ${amount} tokens for ${tokenId}`);
       
@@ -102,11 +111,11 @@ class HederaService {
         .setTokenId(tokenId)
         .setAmount(amount)
         .setMaxTransactionFee(new Hbar(20))
-        .freezeWith(this.client);
+        .freezeWith(this.client!);
 
-      const signedTx = await tokenMintTx.sign(this.privateKey);
-      const txResponse = await signedTx.execute(this.client);
-      const receipt = await txResponse.getReceipt(this.client);
+      const signedTx = await tokenMintTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const receipt = await txResponse.getReceipt(this.client!);
       
       console.log(`Tokens minted successfully. Transaction: ${txResponse.transactionId}`);
       
@@ -122,6 +131,8 @@ class HederaService {
   }
 
   async burnToken(tokenId: string, amount: number) {
+    this.initialize();
+    
     try {
       console.log(`Burning ${amount} tokens for ${tokenId}`);
       
@@ -129,11 +140,11 @@ class HederaService {
         .setTokenId(tokenId)
         .setAmount(amount)
         .setMaxTransactionFee(new Hbar(20))
-        .freezeWith(this.client);
+        .freezeWith(this.client!);
 
-      const signedTx = await tokenBurnTx.sign(this.privateKey);
-      const txResponse = await signedTx.execute(this.client);
-      const receipt = await txResponse.getReceipt(this.client);
+      const signedTx = await tokenBurnTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const receipt = await txResponse.getReceipt(this.client!);
       
       console.log(`Tokens burned successfully. Transaction: ${txResponse.transactionId}`);
       
@@ -149,10 +160,12 @@ class HederaService {
   }
 
   async getAccountBalance() {
+    this.initialize();
+    
     try {
       const balance = await new AccountBalanceQuery()
-        .setAccountId(this.accountId)
-        .execute(this.client);
+        .setAccountId(this.accountId!)
+        .execute(this.client!);
         
       return {
         hbar: balance.hbars.toString(),
@@ -165,7 +178,9 @@ class HederaService {
   }
 
   close() {
-    this.client.close();
+    if (this.client) {
+      this.client.close();
+    }
   }
 }
 
