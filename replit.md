@@ -1,10 +1,25 @@
 # Overview
 
-This is a Hedera DApp (Decentralized Application) built with React and TypeScript that provides multi-wallet integration for the Hedera blockchain network. The application demonstrates HBAR transfer functionality with support for multiple wallet providers including WalletConnect (HashPack, Blade, Kabila) and MetaMask. It serves as a starter template for building Hedera blockchain applications with modern web technologies.
+This is a Hedera DApp (Decentralized Application) built with React and TypeScript that provides MGA stablecoin management capabilities on the Hedera testnet. The application features direct Hedera SDK integration for token creation, minting, and burning operations with real token IDs and supply control. It serves as a production-ready template for building Hedera blockchain applications with backend token management services.
 
 # User Preferences
 
 Preferred communication style: Simple, everyday language.
+
+# Recent Changes (September 23, 2025)
+
+## Implementation Status: COMPLETED
+- ✅ Resolved MetaMask connection timeout issues with improved error handling
+- ✅ Removed placeholder token data and implemented real token creation using Hedera SDK
+- ✅ Created backend service using direct Hedera SDK with user's testnet credentials
+- ✅ Developed API endpoints for token creation, minting, and burning operations
+- ✅ Simplified frontend interface to use backend API calls instead of wallet connections
+- ✅ Successfully deployed MGA stablecoin management DApp with real token operations
+
+## Architecture Migration
+- **Previous**: Wallet-based token operations with placeholder data
+- **Current**: Direct Hedera SDK backend service with real token creation and management
+- **Benefits**: More reliable operations, real token IDs, simplified user experience
 
 # System Architecture
 
@@ -17,9 +32,11 @@ Preferred communication style: Simple, everyday language.
 
 ## Backend Architecture
 - **Express Server**: Node.js server with Express framework
+- **Hedera SDK Service**: Direct integration with Hedera SDK for token operations
 - **Development Setup**: Vite for development server with hot module replacement
 - **Static Serving**: Express serves built React application in production
 - **API Structure**: RESTful API endpoints with `/api` prefix
+- **Token Management**: Backend service handles token creation, minting, and burning operations
 
 ## Data Storage
 - **Database ORM**: Drizzle ORM with PostgreSQL support
@@ -28,9 +45,9 @@ Preferred communication style: Simple, everyday language.
 - **In-Memory Fallback**: MemStorage class for development/testing without database
 
 ## Authentication and Authorization
-- **Wallet-Based Auth**: Authentication through blockchain wallet connections
-- **Multi-Wallet Support**: Integrated support for HashPack, Blade, Kabila, and MetaMask wallets
-- **Session Management**: Wallet connection state managed through React Context
+- **SDK-Based Operations**: Direct backend operations using configured Hedera testnet credentials
+- **Environment Secrets**: Secure handling of HEDERA_ACCOUNT_ID and HEDERA_PRIVATE_KEY
+- **Session Management**: Simplified state management without wallet dependencies
 
 ## Design System
 - **Component Library**: Custom UI components built on shadcn/ui foundation
@@ -41,9 +58,10 @@ Preferred communication style: Simple, everyday language.
 # External Dependencies
 
 ## Blockchain Integration
-- **Hedera SDK**: `@hashgraph/sdk` for Hedera blockchain interactions
-- **Hedera Wallet Connect**: `@hashgraph/hedera-wallet-connect` for wallet connectivity
-- **WalletConnect Modal**: `@walletconnect/modal` for wallet selection interface
+- **Hedera SDK**: `@hashgraph/sdk` for direct blockchain operations and token management
+- **Token Operations**: Create, mint, and burn MGA stablecoin tokens on Hedera testnet
+- **Real Token IDs**: Generates actual token IDs (format: 0.0.XXXXX) for production use
+- **Supply Control**: Full control over token supply with mint and burn capabilities
 
 ## Database and Storage
 - **Neon Database**: `@neondatabase/serverless` for PostgreSQL database connectivity
