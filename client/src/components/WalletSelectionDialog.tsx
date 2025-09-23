@@ -1,9 +1,9 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { connectToMetamask } from "../services/wallets/metamask/metamaskClient";
 import { openWalletConnectModal } from "../services/wallets/walletconnect/walletConnectClient";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
 import MetamaskLogo from "../assets/metamask-logo.svg";
 import WalletConnectLogo from "../assets/walletconnect-logo.svg";
 
