@@ -1,5 +1,8 @@
-import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog } from "@shared/schema";
+import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, users, paymentLogs } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { neon } from "@neondatabase/serverless";
+import { drizzle } from "drizzle-orm/neon-http";
+import { desc, eq } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -58,4 +61,39 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+// Database storage implementation
+class DbStorage implements IStorage {
+  private db;
+
+  constructor() {
+    const sql = neon(process.env.DATABASE_URL!);
+    this.db = drizzle(sql);
+  }
+
+  async getUser(id: string): Promise<User | undefined> {
+    const result = await this.db.select().from(users).where(eq(users.id, id)).limit(1);
+    return result[0];
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const result = await this.db.select().from(users).where(eq(users.username, username)).limit(1);
+    return result[0];
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const result = await this.db.insert(users).values(insertUser).returning();
+    return result[0];
+  }
+
+  async createPaymentLog(insertLog: InsertPaymentLog): Promise<PaymentLog> {
+    const result = await this.db.insert(paymentLogs).values(insertLog).returning();
+    return result[0];
+  }
+
+  async getPaymentLogs(): Promise<PaymentLog[]> {
+    return await this.db.select().from(paymentLogs).orderBy(desc(paymentLogs.createdAt));
+  }
+}
+
+// Use database storage instead of memory storage
+export const storage = new DbStorage();
