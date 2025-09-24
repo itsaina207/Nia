@@ -9,13 +9,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const initDefaultAdmin = async () => {
     try {
       console.log("Checking for existing admin...");
-      const existingAdmin = await storage.getAdminByEmail("aina.fournier@gmaill.com");
+      const existingAdmin = await storage.getAdminByEmail("aina.fournier@gmail.com");
       console.log("Existing admin found:", !!existingAdmin);
       
       if (!existingAdmin) {
         console.log("Creating default admin...");
         const newAdmin = await storage.createAdmin({
-          email: "aina.fournier@gmaill.com",
+          email: "aina.fournier@gmail.com",
           password: "test123"
         });
         console.log("Default admin created successfully:", newAdmin.email);
@@ -89,7 +89,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ error: "Non authentifié", isAdmin: false });
       }
       
-      const admin = await storage.getAdminByEmail("aina.fournier@gmaill.com");
+      const admin = await storage.getAdminByEmail("aina.fournier@gmail.com");
       if (!admin || admin.id !== session.adminId) {
         return res.status(401).json({ error: "Session invalide", isAdmin: false });
       }
