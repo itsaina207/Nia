@@ -169,54 +169,64 @@ export default function RedeemLpTokens() {
 
     try {
       toast({
-        title: "Transfert en cours...",
-        description: "Veuillez signer la transaction dans votre wallet",
+        title: "Création de la transaction programmée...",
+        description: "Veuillez signer la scheduled transaction dans votre wallet",
       });
 
-      // Direct transfer to treasury - simplified HTS approach
-      const transferResult = await walletInterface.transferToken(
+      // Create scheduled transaction - user signs but doesn't pay execution fees
+      const scheduleResult = await walletInterface.createScheduledTokenTransfer(
         treasuryInfo.lpTokenId,
         treasuryInfo.accountId,
         amount
       );
 
-      if (transferResult) {
-        // Notify backend about the redemption for tracking
-        const response = await fetch("/api/tokens/redeem-direct", {
+      if (scheduleResult) {
+        toast({
+          title: "Transaction programmée créée !",
+          description: "Le backend va maintenant exécuter la transaction sans frais pour vous...",
+        });
+
+        // Send schedule ID to backend for execution (backend pays fees)
+        const response = await fetch("/api/tokens/schedule-redeem", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({
             walletAddress: accountId,
-            amount: amount,
-            transactionId: transferResult.toString()
+            scheduleId: scheduleResult.toString(),
+            amount: amount
           })
         });
 
         const result = await response.json();
 
-        toast({
-          title: "🎉 Rachat réussi !",
-          description: (
-            <div className="space-y-2">
-              <p>Vous avez racheté {amount} LP tokens avec succès !</p>
-              <div className="text-sm space-y-1">
-                <p><strong>Transaction ID:</strong> {transferResult.toString()}</p>
-                <p><strong>Montant:</strong> {amount} LP tokens</p>
-                <p><strong>Treasury:</strong> {treasuryInfo.accountId}</p>
-                <p className="text-green-600">✅ Transfert direct HTS simplifié !</p>
+        if (result.success) {
+          toast({
+            title: "🎉 Rachat réussi !",
+            description: (
+              <div className="space-y-2">
+                <p>Vous avez racheté {amount} LP tokens avec succès !</p>
+                <div className="text-sm space-y-1">
+                  <p><strong>Schedule ID:</strong> {scheduleResult.toString()}</p>
+                  <p><strong>Execution ID:</strong> {result.transactionId}</p>
+                  <p><strong>Montant:</strong> {amount} LP tokens</p>
+                  <p><strong>Treasury:</strong> {treasuryInfo.accountId}</p>
+                  <p className="text-green-600">✅ Meta-transaction - Backend a payé les frais !</p>
+                </div>
               </div>
-            </div>
-          ),
-          duration: 10000,
-        });
+            ),
+            duration: 10000,
+          });
 
-        // Reset form and refresh data
-        form.reset();
-        await refreshData();
+          // Reset form and refresh data
+          form.reset();
+          await refreshData();
+        } else {
+          throw new Error(result.error || "L'exécution de la transaction programmée a échoué");
+        }
       } else {
-        throw new Error("Le transfert a échoué");
+        throw new Error("La création de la transaction programmée a échoué");
       }
     } catch (error: any) {
       console.error("Error redeeming LP tokens:", error);

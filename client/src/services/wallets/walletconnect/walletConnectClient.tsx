@@ -1,7 +1,7 @@
 import { WalletConnectContext } from "../../../contexts/WalletConnectContext";
 import { useCallback, useContext, useEffect } from 'react';
 import { WalletInterface } from "../walletInterface";
-import { AccountId, ContractExecuteTransaction, ContractId, LedgerId, TokenAssociateTransaction, TokenId, Transaction, TransactionId, TransferTransaction, Client, Hbar, TokenCreateTransaction, TokenMintTransaction, TokenBurnTransaction, TokenSupplyType, TokenType, PrivateKey, PublicKey, AccountAllowanceApproveTransaction } from "@hashgraph/sdk";
+import { AccountId, ContractExecuteTransaction, ContractId, LedgerId, TokenAssociateTransaction, TokenId, Transaction, TransactionId, TransferTransaction, Client, Hbar, TokenCreateTransaction, TokenMintTransaction, TokenBurnTransaction, TokenSupplyType, TokenType, PrivateKey, PublicKey, AccountAllowanceApproveTransaction, ScheduleCreateTransaction } from "@hashgraph/sdk";
 import { ContractFunctionParameterBuilder } from "../contractFunctionParameterBuilder";
 import { appConfig } from "../../../config";
 import { SignClientTypes } from "@walletconnect/types";
@@ -184,6 +184,34 @@ class WalletConnectWallet implements WalletInterface {
       return txResult ? txResult.transactionId.toString() : null;
     } catch (error: any) {
       console.error("WalletConnect approval error:", error);
+      throw error;
+    }
+  }
+
+  async createScheduledTokenTransfer(tokenId: string, toAccountId: string, amount: number): Promise<TransactionId | string | null> {
+    try {
+      const signer = this.getSigner();
+      const fromAccountId = this.getAccountId();
+
+      // Create a transfer transaction that will be scheduled
+      const transferTx = new TransferTransaction()
+        .addTokenTransfer(tokenId, fromAccountId, -amount)
+        .addTokenTransfer(tokenId, toAccountId, amount)
+        .setMaxTransactionFee(new Hbar(20));
+
+      // Create scheduled transaction (user signs but doesn't pay execution fees)
+      const scheduleTx = new ScheduleCreateTransaction()
+        .setScheduledTransaction(transferTx)
+        .setMaxTransactionFee(new Hbar(20));
+
+      await scheduleTx.freezeWithSigner(signer);
+      const txResult = await scheduleTx.executeWithSigner(signer);
+      const receipt = await txResult.getReceipt(hederaClient);
+      
+      // Return the schedule ID
+      return receipt.scheduleId?.toString() || null;
+    } catch (error: any) {
+      console.error("WalletConnect scheduled transaction error:", error);
       throw error;
     }
   }

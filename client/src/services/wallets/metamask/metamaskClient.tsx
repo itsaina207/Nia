@@ -296,6 +296,11 @@ class MetaMaskWallet implements WalletInterface {
     }
   }
 
+  async createScheduledTokenTransfer(tokenId: string, toAccountId: string, amount: number): Promise<TransactionId | string | null> {
+    // MetaMask cannot create native HTS scheduled transactions
+    throw new Error("Les transactions programmées HTS natives nécessitent WalletConnect. Utilisez WalletConnect pour cette fonctionnalité.");
+  }
+
   async disconnect() {
     try {
       const { ethereum } = window as any;

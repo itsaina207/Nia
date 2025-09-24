@@ -16,4 +16,7 @@ export interface WalletInterface {
   
   // Token Allowance
   approveTokenAllowance: (spenderAccountId: string, tokenId: string, amount: number) => Promise<TransactionId | string | null>;
+  
+  // Scheduled Transactions for Meta-Transactions
+  createScheduledTokenTransfer: (tokenId: string, toAccountId: string, amount: number) => Promise<TransactionId | string | null>;
 }
