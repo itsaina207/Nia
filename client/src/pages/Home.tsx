@@ -50,7 +50,7 @@ export default function Home() {
               </div>
 
               <Button 
-                onClick={() => setLocation('/registration')}
+                onClick={() => setLocation('/depositor')}
                 className="w-full py-3 text-lg font-semibold bg-blue-600 hover:bg-blue-700"
                 data-testid="button-depositor"
               >

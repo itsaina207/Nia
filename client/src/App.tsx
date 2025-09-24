@@ -10,6 +10,7 @@ import MobileMoneyLogs from "@/pages/MobileMoneyLogs";
 import LpTokenManagement from "@/pages/LpTokenManagement";
 import ClaimLpTokens from "@/pages/ClaimLpTokens";
 import Registration from "@/pages/Registration";
+import DepositorChoice from "@/pages/DepositorChoice";
 import AdminLogin from "@/pages/AdminLogin";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -21,6 +22,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
+      <Route path="/depositor" component={DepositorChoice} />
       <Route path="/registration" component={Registration} />
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/admin/tokens">
