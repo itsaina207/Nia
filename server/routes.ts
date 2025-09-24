@@ -1003,6 +1003,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Direct transfer: Track LP token redemption after user transfers directly
+  app.post("/api/tokens/redeem-direct", async (req, res) => {
+    try {
+      const { walletAddress, amount, transactionId } = req.body;
+      
+      if (!walletAddress || !amount || !transactionId) {
+        return res.status(400).json({
+          success: false,
+          error: "walletAddress, amount, and transactionId are required"
+        });
+      }
+
+      // Verify user has sufficient LP token claims
+      const lpTokenClaims = await storage.getLpTokenClaimsByWallet(walletAddress);
+      const totalClaimedTokens = lpTokenClaims.reduce(
+        (sum, claim) => sum + (claim.lpToken ? parseFloat(claim.lpToken.amount) : 0), 
+        0
+      );
+
+      if (amount > totalClaimedTokens) {
+        return res.status(400).json({
+          success: false,
+          error: `Insufficient LP tokens. You have ${totalClaimedTokens}, trying to redeem ${amount}`
+        });
+      }
+
+      // Log the direct transfer for tracking purposes
+      console.log(`Direct transfer tracked: ${amount} LP tokens from ${walletAddress}, Transaction: ${transactionId}`);
+      
+      // Return success - the transfer was handled directly by the user's wallet
+      res.json({
+        success: true,
+        message: "Direct transfer completed successfully",
+        transactionId: transactionId,
+        amount: Math.floor(amount),
+        from: walletAddress,
+        method: "direct_transfer"
+      });
+
+    } catch (error: any) {
+      console.error("Error tracking direct transfer:", error);
+      res.status(500).json({
+        success: false,
+        error: error.message
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
