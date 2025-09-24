@@ -7,6 +7,7 @@ import { formatAccountId } from "../utils/hedera";
 import { WalletSelectionDialog } from "./WalletSelectionDialog";
 import { useAdmin } from "../contexts/AdminContext";
 import { LogOut } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
@@ -14,9 +15,21 @@ export default function Navbar() {
   const { isAdmin, admin, logout: adminLogout } = useAdmin();
   const [location, setLocation] = useLocation();
   
+  // Check if wallet is registered when on claim-lp-tokens page
+  const { data: registrationCheck } = useQuery({
+    queryKey: ["/api/registrations/wallet", accountId],
+    enabled: !!accountId && location === '/claim-lp-tokens',
+  });
+  
+  const isAlreadyRegistered = registrationCheck && typeof registrationCheck === 'object' && registrationCheck !== null && 'isRegistered' in registrationCheck ? (registrationCheck as any).isRegistered : false;
+  
   // Show wallet and depositor features only on depositor routes
   const isDepositorRoute = location === '/registration' || location === '/claim-lp-tokens';
   const showWalletFeatures = isDepositorRoute || isAdmin;
+  
+  // Determine which depositor links to show based on registration status
+  const showRegistrationLink = location === '/registration' || (location === '/claim-lp-tokens' && accountId && !isAlreadyRegistered);
+  const showLpTokensLink = location === '/claim-lp-tokens' || (location === '/registration' && accountId && isAlreadyRegistered);
 
   const handleConnect = async () => {
     setOpen(true);
@@ -54,24 +67,28 @@ export default function Navbar() {
             <nav className="hidden md:flex items-center gap-6">
               {!isAdmin && isDepositorRoute && (
                 <>
-                  <Link 
-                    href="/registration" 
-                    className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                      location === "/registration" ? "text-primary-foreground" : "text-primary-foreground/60"
-                    }`}
-                    data-testid="link-registration"
-                  >
-                    Registration
-                  </Link>
-                  <Link 
-                    href="/claim-lp-tokens" 
-                    className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                      location === "/claim-lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
-                    }`}
-                    data-testid="link-claim-lp-tokens"
-                  >
-                    My LP Tokens
-                  </Link>
+                  {showRegistrationLink && (
+                    <Link 
+                      href="/registration" 
+                      className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                        location === "/registration" ? "text-primary-foreground" : "text-primary-foreground/60"
+                      }`}
+                      data-testid="link-registration"
+                    >
+                      Registration
+                    </Link>
+                  )}
+                  {showLpTokensLink && (
+                    <Link 
+                      href="/claim-lp-tokens" 
+                      className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                        location === "/claim-lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
+                      }`}
+                      data-testid="link-claim-lp-tokens"
+                    >
+                      My LP Tokens
+                    </Link>
+                  )}
                 </>
               )}
               
