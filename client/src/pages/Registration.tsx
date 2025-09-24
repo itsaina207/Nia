@@ -11,7 +11,8 @@ import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { WalletSelectionDialog } from "../components/WalletSelectionDialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { CheckCircle, Wallet, Phone } from "lucide-react";
+import { CheckCircle, Wallet, Phone, UserPlus, LogIn, ArrowLeft } from "lucide-react";
+import { useLocation } from "wouter";
 
 const registrationSchema = z.object({
   phoneNumber: z.string()
@@ -31,9 +32,11 @@ type RegistrationForm = z.infer<typeof registrationSchema>;
 
 export default function Registration() {
   const [walletDialogOpen, setWalletDialogOpen] = useState(false);
+  const [showChoice, setShowChoice] = useState(true);
   const { accountId } = useWalletInterface();
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
 
   const form = useForm<RegistrationForm>({
     resolver: zodResolver(registrationSchema),
@@ -56,16 +59,16 @@ export default function Registration() {
     },
     onSuccess: () => {
       toast({
-        title: "Inscription réussie !",
-        description: "Votre wallet a été inscrit avec succès.",
+        title: "Registration Successful!",
+        description: "Your wallet has been successfully registered.",
       });
       queryClient.invalidateQueries({ queryKey: ["/api/registrations/wallet", accountId] });
       form.reset();
     },
     onError: (error: any) => {
       toast({
-        title: "Erreur d'inscription",
-        description: error.message || "L'inscription a échoué",
+        title: "Registration Error",
+        description: error.message || "Registration failed",
         variant: "destructive",
       });
     },
@@ -74,8 +77,8 @@ export default function Registration() {
   const onSubmit = (data: RegistrationForm) => {
     if (!accountId) {
       toast({
-        title: "Wallet non connecté",
-        description: "Veuillez connecter votre wallet avant de vous inscrire",
+        title: "Wallet Not Connected",
+        description: "Please connect your wallet before registering",
         variant: "destructive",
       });
       return;
@@ -90,13 +93,139 @@ export default function Registration() {
 
   const isAlreadyRegistered = registrationCheck && typeof registrationCheck === 'object' && registrationCheck !== null && 'isRegistered' in registrationCheck ? (registrationCheck as any).isRegistered : false;
 
+  // If showing initial choice, render the choice interface
+  if (showChoice) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800">
+        <div className="container mx-auto px-4 py-16">
+          <div className="text-center mb-16">
+            <Button
+              variant="ghost"
+              onClick={() => setLocation('/')}
+              className="mb-8 text-gray-600 hover:text-gray-800"
+              data-testid="button-back-home"
+            >
+              <ArrowLeft className="w-4 h-4 mr-2" />
+              Back to Home
+            </Button>
+            <h1 className="text-4xl font-bold text-gray-900 dark:text-white mb-4">
+              Depositor Portal
+            </h1>
+            <p className="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
+              Choose your account status to continue
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+            {/* Existing Account Card */}
+            <Card className="group hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 border-2 hover:border-green-500">
+              <CardHeader className="text-center pb-4">
+                <div className="w-20 h-20 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:bg-green-500 transition-colors duration-300">
+                  <LogIn className="w-10 h-10 text-green-600 dark:text-green-400 group-hover:text-white" />
+                </div>
+                <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
+                  I have an existing account
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-center space-y-6">
+                <p className="text-gray-600 dark:text-gray-300 text-lg">
+                  I already deposited Mobile Money and want to claim my LP tokens
+                </p>
+                
+                <div className="space-y-3 text-sm text-gray-500 dark:text-gray-400">
+                  <div className="flex items-center justify-center gap-2">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>Connect my wallet</span>
+                  </div>
+                  <div className="flex items-center justify-center gap-2">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>View my LP tokens</span>
+                  </div>
+                  <div className="flex items-center justify-center gap-2">
+                    <CheckCircle className="w-4 h-4" />
+                    <span>Claim pending tokens</span>
+                  </div>
+                </div>
+
+                <Button 
+                  onClick={() => setLocation('/claim-lp-tokens')}
+                  className="w-full py-3 text-lg font-semibold bg-green-600 hover:bg-green-700"
+                  data-testid="button-existing-account"
+                >
+                  Access My Account
+                </Button>
+              </CardContent>
+            </Card>
+
+            {/* New Account Card */}
+            <Card className="group hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 border-2 hover:border-blue-500">
+              <CardHeader className="text-center pb-4">
+                <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:bg-blue-500 transition-colors duration-300">
+                  <UserPlus className="w-10 h-10 text-blue-600 dark:text-blue-400 group-hover:text-white" />
+                </div>
+                <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
+                  I want to create an account
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="text-center space-y-6">
+                <p className="text-gray-600 dark:text-gray-300 text-lg">
+                  I want to register for the first time and start earning LP tokens
+                </p>
+                
+                <div className="space-y-3 text-sm text-gray-500 dark:text-gray-400">
+                  <div className="flex items-center justify-center gap-2">
+                    <Wallet className="w-4 h-4" />
+                    <span>Connect wallet</span>
+                  </div>
+                  <div className="flex items-center justify-center gap-2">
+                    <Phone className="w-4 h-4" />
+                    <span>Register phone number</span>
+                  </div>
+                  <div className="flex items-center justify-center gap-2">
+                    <UserPlus className="w-4 h-4" />
+                    <span>Complete registration</span>
+                  </div>
+                </div>
+
+                <Button 
+                  onClick={() => setShowChoice(false)}
+                  className="w-full py-3 text-lg font-semibold bg-blue-600 hover:bg-blue-700"
+                  data-testid="button-create-account"
+                >
+                  Start Registration
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Footer Info */}
+          <div className="text-center mt-16 text-gray-500 dark:text-gray-400">
+            <p className="text-sm">
+              💰 Deposit Mobile Money • 🪙 Earn LP tokens • 📊 Track your investments
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Original registration form
   return (
     <div className="container mx-auto px-4 py-8 max-w-2xl">
       <div className="space-y-6">
         <div className="text-center">
-          <h1 className="text-3xl font-bold">Inscription</h1>
+          <Button
+            variant="ghost"
+            onClick={() => setShowChoice(true)}
+            className="mb-4 text-gray-600 hover:text-gray-800"
+            data-testid="button-back-choice"
+          >
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Back to Choice
+          </Button>
+          <h1 className="text-3xl font-bold">Registration</h1>
           <p className="text-muted-foreground mt-2">
-            Connectez votre wallet et renseignez votre numéro de téléphone pour vous inscrire
+            Connect your wallet and enter your phone number to register
           </p>
         </div>
 
@@ -105,10 +234,10 @@ export default function Registration() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Wallet className="w-5 h-5" />
-              Connexion Wallet
+              Wallet Connection
             </CardTitle>
             <CardDescription>
-              Connectez votre wallet Hedera pour commencer l'inscription
+              Connect your Hedera wallet to start registration
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -118,14 +247,14 @@ export default function Registration() {
                 className="w-full"
                 data-testid="button-connect-wallet"
               >
-                Connecter le Wallet
+                Connect Wallet
               </Button>
             ) : (
               <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
                 <CheckCircle className="w-5 h-5 text-green-600" />
                 <div>
                   <p className="font-medium text-green-800 dark:text-green-200">
-                    Wallet connecté
+                    Wallet Connected
                   </p>
                   <p className="text-sm text-green-600 dark:text-green-300 font-mono">
                     {accountId}
@@ -142,27 +271,27 @@ export default function Registration() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Phone className="w-5 h-5" />
-                Informations d'inscription
+                Registration Information
               </CardTitle>
             </CardHeader>
             <CardContent>
               {checkingRegistration ? (
                 <div className="text-center py-4">
-                  <p className="text-muted-foreground">Vérification du statut d'inscription...</p>
+                  <p className="text-muted-foreground">Checking registration status...</p>
                 </div>
               ) : isAlreadyRegistered ? (
                 <div className="text-center py-4 space-y-3">
                   <CheckCircle className="w-12 h-12 text-green-600 mx-auto" />
                   <div>
                     <h3 className="text-lg font-semibold text-green-800 dark:text-green-200">
-                      Déjà inscrit !
+                      Already Registered!
                     </h3>
                     <p className="text-muted-foreground">
-                      Cette adresse wallet est déjà inscrite dans le système.
+                      This wallet address is already registered in the system.
                     </p>
                     {registrationCheck && typeof registrationCheck === 'object' && registrationCheck !== null && 'registration' in registrationCheck && (registrationCheck as any).registration && (
                       <p className="text-sm text-muted-foreground mt-2">
-                        Téléphone: {(registrationCheck as any).registration.phoneNumber}
+                        Phone: {(registrationCheck as any).registration.phoneNumber}
                       </p>
                     )}
                   </div>
@@ -175,7 +304,7 @@ export default function Registration() {
                       name="phoneNumber"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Numéro de téléphone</FormLabel>
+                          <FormLabel>Phone Number</FormLabel>
                           <FormControl>
                             <Input
                               placeholder="+33123456789"
@@ -193,7 +322,7 @@ export default function Registration() {
                       name="hederaAccountId"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Account ID Hedera ou Adresse EVM</FormLabel>
+                          <FormLabel>Hedera Account ID or EVM Address</FormLabel>
                           <FormControl>
                             <Input
                               placeholder="0.0.123456 ou 0x1234..."
@@ -203,7 +332,7 @@ export default function Registration() {
                           </FormControl>
                           <FormMessage />
                           <p className="text-xs text-muted-foreground">
-                            📝 Votre Account ID Hedera (0.0.x) ou adresse EVM (0x...). L'adresse sera automatiquement résolue.
+                            📝 Your Hedera Account ID (0.0.x) or EVM address (0x...). The address will be automatically resolved.
                           </p>
                         </FormItem>
                       )}
@@ -215,7 +344,7 @@ export default function Registration() {
                       disabled={registrationMutation.isPending}
                       data-testid="button-submit-registration"
                     >
-                      {registrationMutation.isPending ? "Inscription en cours..." : "S'inscrire"}
+                      {registrationMutation.isPending ? "Registering..." : "Register"}
                     </Button>
                   </form>
                 </Form>
