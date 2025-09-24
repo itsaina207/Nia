@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { hederaService } from "./hederaService";
+import { insertRegistrationSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Hedera token operations
@@ -285,6 +286,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error fetching token operations:", error);
       res.status(500).json({ error: error.message || "Failed to fetch token operations" });
+    }
+  });
+
+  // Registration endpoints
+  app.post("/api/registrations", async (req, res) => {
+    try {
+      const validatedData = insertRegistrationSchema.parse(req.body);
+      
+      // Check if wallet address is already registered
+      const existingRegistration = await storage.getRegistrationByWallet(validatedData.walletAddress);
+      if (existingRegistration) {
+        return res.status(409).json({ 
+          error: "Cette adresse wallet est déjà inscrite",
+          registration: existingRegistration
+        });
+      }
+      
+      const registration = await storage.createRegistration(validatedData);
+      res.json({ success: true, registration });
+    } catch (error: any) {
+      console.error("Registration error:", error);
+      res.status(500).json({ error: error.message || "Inscription échouée" });
+    }
+  });
+
+  app.get("/api/registrations/wallet/:address", async (req, res) => {
+    try {
+      const { address } = req.params;
+      const registration = await storage.getRegistrationByWallet(address);
+      
+      if (registration) {
+        res.json({ success: true, registration, isRegistered: true });
+      } else {
+        res.json({ success: true, registration: null, isRegistered: false });
+      }
+    } catch (error: any) {
+      console.error("Error checking registration:", error);
+      res.status(500).json({ error: error.message || "Échec de la vérification d'inscription" });
+    }
+  });
+
+  app.get("/api/registrations", async (req, res) => {
+    try {
+      const registrations = await storage.getRegistrations();
+      res.json({ success: true, registrations });
+    } catch (error: any) {
+      console.error("Error fetching registrations:", error);
+      res.status(500).json({ error: error.message || "Échec de la récupération des inscriptions" });
     }
   });
 

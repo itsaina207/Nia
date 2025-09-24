@@ -58,3 +58,18 @@ export const insertTokenOperationSchema = createInsertSchema(tokenOperations).pi
 
 export type InsertTokenOperation = z.infer<typeof insertTokenOperationSchema>;
 export type TokenOperation = typeof tokenOperations.$inferSelect;
+
+export const registrations = pgTable("registrations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  walletAddress: text("wallet_address").notNull().unique(),
+  phoneNumber: text("phone_number").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertRegistrationSchema = createInsertSchema(registrations).pick({
+  walletAddress: true,
+  phoneNumber: true,
+});
+
+export type InsertRegistration = z.infer<typeof insertRegistrationSchema>;
+export type Registration = typeof registrations.$inferSelect;
