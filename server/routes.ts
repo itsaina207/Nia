@@ -774,6 +774,67 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Update registration with Hedera Account ID
+  app.put("/api/registrations/:walletAddress/hedera-account", async (req, res) => {
+    try {
+      const { walletAddress } = req.params;
+      const { hederaAccountId } = req.body;
+      const network: HederaNetwork = "testnet";
+      
+      if (!hederaAccountId) {
+        return res.status(400).json({ 
+          error: "Account ID Hedera requis" 
+        });
+      }
+      
+      // Validate input format
+      const validation = validateAccountInput(hederaAccountId);
+      if (!validation.isValid) {
+        return res.status(400).json({ 
+          error: "Format d'Account ID Hedera invalide. Utilisez le format 0.0.123456 ou une adresse EVM 0x..."
+        });
+      }
+      
+      // Check if registration exists
+      const existingRegistration = await storage.getRegistrationByWallet(walletAddress);
+      if (!existingRegistration) {
+        return res.status(404).json({ 
+          error: "Inscription non trouvée pour cette adresse wallet" 
+        });
+      }
+      
+      // Resolve Account ID
+      let resolvedAccountId: string;
+      try {
+        resolvedAccountId = await resolveToAccountId(hederaAccountId, network);
+      } catch (error: any) {
+        return res.status(400).json({ 
+          error: `Impossible de résoudre l'Account ID: ${error.message}`
+        });
+      }
+      
+      // Update registration
+      const updatedRegistration = await storage.updateRegistrationHederaAccount(walletAddress, resolvedAccountId);
+      
+      if (!updatedRegistration) {
+        return res.status(500).json({ 
+          error: "Erreur lors de la mise à jour de l'inscription" 
+        });
+      }
+      
+      console.log(`✅ Updated registration: wallet ${walletAddress} -> Hedera ${resolvedAccountId}`);
+      
+      res.json({ 
+        success: true, 
+        registration: updatedRegistration,
+        resolvedAccountId
+      });
+    } catch (error: any) {
+      console.error("Update registration error:", error);
+      res.status(500).json({ error: error.message || "Mise à jour échouée" });
+    }
+  });
+
   app.get("/api/registrations/wallet/:address", async (req, res) => {
     try {
       const { address } = req.params;

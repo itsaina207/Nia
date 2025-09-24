@@ -24,6 +24,7 @@ export interface IStorage {
   createRegistration(registration: InsertRegistration): Promise<Registration>;
   getRegistrationByWallet(walletAddress: string): Promise<Registration | undefined>;
   getRegistrations(): Promise<Registration[]>;
+  updateRegistrationHederaAccount(walletAddress: string, hederaAccountId: string): Promise<Registration | undefined>;
   
   // Admin methods
   createAdmin(admin: InsertAdmin): Promise<Admin>;
@@ -137,6 +138,16 @@ export class MemStorage implements IStorage {
     return Array.from(this.registrations.values()).sort(
       (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
     );
+  }
+
+  async updateRegistrationHederaAccount(walletAddress: string, hederaAccountId: string): Promise<Registration | undefined> {
+    const existingRegistration = await this.getRegistrationByWallet(walletAddress);
+    if (existingRegistration) {
+      existingRegistration.hederaAccountId = hederaAccountId;
+      this.registrations.set(existingRegistration.id, existingRegistration);
+      return existingRegistration;
+    }
+    return undefined;
   }
 
   async createAdmin(insertAdmin: InsertAdmin): Promise<Admin> {
@@ -297,6 +308,14 @@ class DbStorage implements IStorage {
   async getRegistrations(): Promise<Registration[]> {
     return await this.db.select().from(registrations)
       .orderBy(desc(registrations.createdAt));
+  }
+
+  async updateRegistrationHederaAccount(walletAddress: string, hederaAccountId: string): Promise<Registration | undefined> {
+    const result = await this.db.update(registrations)
+      .set({ hederaAccountId })
+      .where(eq(registrations.walletAddress, walletAddress))
+      .returning();
+    return result[0];
   }
 
   async createAdmin(insertAdmin: InsertAdmin): Promise<Admin> {

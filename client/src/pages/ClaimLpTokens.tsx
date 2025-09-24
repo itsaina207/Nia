@@ -2,8 +2,12 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink } from "lucide-react";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 
 interface LpTokenClaim {
@@ -30,6 +34,7 @@ interface LpToken {
 interface Registration {
   id: string;
   walletAddress: string;
+  hederaAccountId?: string | null;
   phoneNumber: string;
   createdAt: string;
 }
@@ -42,6 +47,9 @@ export default function ClaimLpTokens() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [claimingTokenIds, setClaimingTokenIds] = useState<Set<string>>(new Set());
+  const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
+  const [hederaAccountInput, setHederaAccountInput] = useState("");
+  const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
 
   const checkRegistrationAndFetchTokens = async () => {
     if (!accountId) {
@@ -173,6 +181,55 @@ export default function ClaimLpTokens() {
     }
   };
 
+  const updateHederaAccount = async () => {
+    if (!accountId || !hederaAccountInput.trim()) {
+      toast({
+        title: "Erreur",
+        description: "Veuillez saisir un Account ID Hedera valide",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsUpdatingAccount(true);
+
+    try {
+      const response = await fetch(`/api/registrations/${accountId}/hedera-account`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          hederaAccountId: hederaAccountInput.trim(),
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        setRegistration(result.registration);
+        setUpdateDialogOpen(false);
+        setHederaAccountInput("");
+        
+        toast({
+          title: "Succès",
+          description: `Account ID Hedera mis à jour: ${result.resolvedAccountId}`,
+        });
+      } else {
+        throw new Error(result.error || "Mise à jour échouée");
+      }
+    } catch (error: any) {
+      console.error("Error updating Hedera account:", error);
+      toast({
+        title: "Erreur",
+        description: error.message || "Impossible de mettre à jour l'Account ID Hedera",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUpdatingAccount(false);
+    }
+  };
+
   const formatDate = (dateString: string) => {
     const date = new Date(dateString);
     return date.toLocaleString('fr-FR', {
@@ -282,6 +339,63 @@ export default function ClaimLpTokens() {
             Actualiser
           </Button>
         </div>
+
+        {/* Missing Hedera Account ID Alert */}
+        {registration && !registration.hederaAccountId && (
+          <Alert className="border-yellow-500 bg-yellow-50">
+            <AlertCircle className="h-4 w-4 text-yellow-500" />
+            <div className="flex-1">
+              <AlertDescription className="text-yellow-800">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <strong>Account ID Hedera manquant</strong>
+                    <p className="mt-1">Votre Account ID Hedera est requis pour réclamer vos LP tokens via les airdrops.</p>
+                  </div>
+                  <Dialog open={updateDialogOpen} onOpenChange={setUpdateDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="outline" size="sm" className="ml-4">
+                        <Settings className="w-4 h-4 mr-2" />
+                        Ajouter Account ID
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Ajouter votre Account ID Hedera</DialogTitle>
+                        <DialogDescription>
+                          Entrez votre Account ID Hedera (format: 0.0.123456) ou votre adresse EVM (0x...) pour pouvoir recevoir les airdrops de LP tokens.
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="grid gap-4 py-4">
+                        <div className="grid grid-cols-4 items-center gap-4">
+                          <Label htmlFor="hedera-account" className="text-right">
+                            Account ID
+                          </Label>
+                          <Input
+                            id="hedera-account"
+                            placeholder="0.0.123456 ou 0x..."
+                            value={hederaAccountInput}
+                            onChange={(e) => setHederaAccountInput(e.target.value)}
+                            className="col-span-3"
+                            data-testid="input-update-hedera-account"
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button
+                          onClick={updateHederaAccount}
+                          disabled={isUpdatingAccount}
+                          data-testid="button-update-account"
+                        >
+                          {isUpdatingAccount ? "Mise à jour..." : "Mettre à jour"}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                </div>
+              </AlertDescription>
+            </div>
+          </Alert>
+        )}
 
         {isLoading ? (
           <div className="text-center py-8">
