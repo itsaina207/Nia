@@ -206,6 +206,11 @@ export default function ClaimLpTokens() {
     }
   };
 
+  const isValidHederaTransactionId = (transactionId: string): boolean => {
+    // Valid Hedera transaction ID format: 0.0.XXXXXX@timestamp
+    return /^0\.0\.[0-9]+@[0-9]+\.[0-9]+$/.test(transactionId);
+  };
+
   // If wallet not connected
   if (!accountId) {
     return (
@@ -418,18 +423,25 @@ export default function ClaimLpTokens() {
                             {token.claim && token.claim.transactionId ? (
                               <>
                                 <p className="text-xs text-muted-foreground truncate" title={token.claim.transactionId}>
-                                  TX: {token.claim.transactionId.split('@')[0]}...
+                                  {isValidHederaTransactionId(token.claim.transactionId) 
+                                    ? `TX: ${token.claim.transactionId.split('@')[0]}...`
+                                    : `Ancien claim`
+                                  }
                                 </p>
-                                <a
-                                  href={`https://hashscan.io/testnet/transaction/${token.claim.transactionId}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 hover:underline"
-                                  data-testid={`link-transaction-${token.id}`}
-                                >
-                                  <ExternalLink className="w-3 h-3" />
-                                  Explorer
-                                </a>
+                                {isValidHederaTransactionId(token.claim.transactionId) ? (
+                                  <a
+                                    href={`https://hashscan.io/testnet/transaction/${token.claim.transactionId}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 hover:underline"
+                                    data-testid={`link-transaction-${token.id}`}
+                                  >
+                                    <ExternalLink className="w-3 h-3" />
+                                    Explorer
+                                  </a>
+                                ) : (
+                                  <p className="text-xs text-orange-600">Avant blockchain</p>
+                                )}
                               </>
                             ) : (
                               <p className="text-xs text-muted-foreground">Pas de TX ID</p>
