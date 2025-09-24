@@ -6,6 +6,7 @@ import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { formatAccountId } from "../utils/hedera";
 import { WalletSelectionDialog } from "./WalletSelectionDialog";
 import { useAdmin } from "../contexts/AdminContext";
+import { LogOut } from "lucide-react";
 
 export default function Navbar() {
   const [open, setOpen] = useState(false);
@@ -14,11 +15,11 @@ export default function Navbar() {
   const [location, setLocation] = useLocation();
 
   const handleConnect = async () => {
-    if (accountId) {
-      walletInterface?.disconnect();
-    } else {
-      setOpen(true);
-    }
+    setOpen(true);
+  };
+
+  const handleDisconnectWallet = async () => {
+    walletInterface?.disconnect();
   };
 
   useEffect(() => {
@@ -102,13 +103,30 @@ export default function Navbar() {
               >
                 Admin
               </Button>
-              <Button
-                variant="secondary"
-                onClick={handleConnect}
-                data-testid="button-connect-wallet"
-              >
-                {accountId ? `Connected: ${formatAccountId(accountId)}` : 'Connect Wallet'}
-              </Button>
+              {accountId ? (
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-primary-foreground/80">
+                    Connected: {formatAccountId(accountId)}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={handleDisconnectWallet}
+                    className="h-8 w-8 text-primary-foreground hover:text-primary-foreground/80 hover:bg-primary-foreground/10"
+                    data-testid="button-disconnect-wallet"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="secondary"
+                  onClick={handleConnect}
+                  data-testid="button-connect-wallet"
+                >
+                  Connect Wallet
+                </Button>
+              )}
             </>
           )}
         </div>
