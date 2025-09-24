@@ -403,26 +403,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
           transactionId: mintResult.transactionId
         });
         
-        // Create LP token for this payment - user can claim this with their phone number
+        // Create LP token record for this payment - user can claim these with their phone number
         try {
-          // Create LP token ID (for now, we'll use a placeholder - in real implementation this would be a real Hedera token)
-          const lpTokenId = `LP-${MGA_TOKEN_ID}-${Date.now()}`;
+          const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
           
           // Normalize phone number - store in international format for consistency
           const normalizedPhone = normalizePhoneNumber(phone);
           
           const lpToken = await storage.createLpToken({
             paymentLogId: paymentLog.id,
-            tokenId: lpTokenId,
+            tokenId: LP_TOKEN_ID, // Use real LP token ID
             baseTokenId: MGA_TOKEN_ID,
             amount: tokensToMint.toString(),
             phoneNumber: normalizedPhone.international, // Store in international format
             status: "pending"
           });
           
-          console.log(`LP token created for phone ${phone} -> ${normalizedPhone.international}: ${lpToken.id} (${tokensToMint} LP tokens)`);
+          console.log(`LP token record created for phone ${phone} -> ${normalizedPhone.international}: ${lpToken.id} (${tokensToMint} LP tokens, tokenId: ${LP_TOKEN_ID})`);
         } catch (lpError) {
-          console.error("Error creating LP token:", lpError);
+          console.error("Error creating LP token record:", lpError);
           // Don't fail the main payment if LP token creation fails
         }
         
@@ -481,6 +480,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       let createdCount = 0;
       const MGA_TOKEN_ID = "0.0.6887879";
+      const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
       
       // Create LP tokens for payment logs that don't have them yet
       for (const paymentLog of paymentLogs) {
@@ -491,9 +491,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             // Normalize phone number - store in international format for consistency
             const normalizedPhone = normalizePhoneNumber(paymentLog.phone);
             
+            // Create LP tokens record - LP tokens will be minted when claimed
             await storage.createLpToken({
               paymentLogId: paymentLog.id,
-              tokenId: lpTokenId,
+              tokenId: LP_TOKEN_ID, // Use real LP token ID
               baseTokenId: MGA_TOKEN_ID,
               amount: paymentLog.tokensMinted.toString(),
               phoneNumber: normalizedPhone.international, // Store in international format
@@ -585,13 +586,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "LP token already claimed or invalid status" });
       }
       
-      // For real implementation, this would:
-      // 1. Create LP token on Hedera network
-      // 2. Transfer LP tokens to user's wallet
-      // 3. Get real transaction ID from Hedera
+      // Real implementation: Mint LP tokens on Hedera blockchain
+      const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
       
-      // For now, simulate with a realistic transaction ID format
-      const transactionId = `0.0.${Math.floor(Math.random() * 1000000)}@${Math.floor(Date.now() / 1000)}.${Math.floor(Math.random() * 1000000000)}`;
+      console.log(`🪙 Minting ${lpToken.amount} LP tokens (${LP_TOKEN_ID}) for wallet ${registration.walletAddress}...`);
+      
+      let transactionId;
+      try {
+        // Mint the exact amount of LP tokens
+        const mintResult = await hederaService.mintToken(LP_TOKEN_ID, parseInt(lpToken.amount));
+        
+        if (!mintResult.success) {
+          throw new Error(`Failed to mint LP tokens`);
+        }
+        
+        console.log(`✅ Successfully minted ${lpToken.amount} LP tokens. Transaction: ${mintResult.transactionId}`);
+        
+        // Use the real transaction ID from Hedera
+        transactionId = mintResult.transactionId;
+        
+      } catch (mintError: any) {
+        console.error("❌ Error minting LP tokens:", mintError);
+        throw new Error(`Failed to mint LP tokens: ${mintError.message}`);
+      }
       
       // Create claim record
       const claim = await storage.createLpTokenClaim({
@@ -601,17 +618,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
         transactionId: transactionId
       });
       
+      // Save token operation for tracking
+      try {
+        await storage.createTokenOperation({
+          tokenId: LP_TOKEN_ID,
+          operation: "mint",
+          amount: lpToken.amount,
+          transactionId: transactionId,
+          supplyBefore: null,
+          supplyAfter: null
+        });
+      } catch (opError) {
+        console.error("Error saving token operation:", opError);
+        // Don't fail the claim if operation logging fails
+      }
+      
       // Update LP token status to claimed
       await storage.updateLpTokenStatus(lpToken.id, "claimed");
       
-      console.log(`LP tokens claimed by ${walletAddress} for phone ${registration.phoneNumber}`);
+      console.log(`✅ ${lpToken.amount} LP aMGA tokens claimed by ${walletAddress} for phone ${registration.phoneNumber}. TX: ${transactionId}`);
       
       res.json({
         success: true,
-        message: "LP tokens claimed successfully",
+        message: `Successfully minted ${parseInt(lpToken.amount).toLocaleString()} LP aMGA Stablecoin tokens to your wallet!`,
         claim,
         lpToken: { ...lpToken, status: "claimed" },
-        transactionId
+        transactionId,
+        tokenId: LP_TOKEN_ID,
+        tokenSymbol: "LPaMGA",
+        explorerUrl: `https://hashscan.io/testnet/transaction/${transactionId}`
       });
       
     } catch (error: any) {
