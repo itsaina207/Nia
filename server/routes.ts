@@ -409,6 +409,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Endpoint to retroactively create LP tokens for existing payment logs
+  app.post("/api/lp-tokens/generate-missing", async (req, res) => {
+    try {
+      // Get all payment logs
+      const paymentLogs = await storage.getPaymentLogs();
+      
+      // Get existing LP tokens to avoid duplicates
+      const existingLpTokens = await storage.getLpTokens();
+      const existingPaymentLogIds = new Set(existingLpTokens.map(token => token.paymentLogId));
+      
+      let createdCount = 0;
+      const MGA_TOKEN_ID = "0.0.6887879";
+      
+      // Create LP tokens for payment logs that don't have them yet
+      for (const paymentLog of paymentLogs) {
+        if (!existingPaymentLogIds.has(paymentLog.id)) {
+          try {
+            const lpTokenId = `LP-${MGA_TOKEN_ID}-${Date.now()}-${paymentLog.id}`;
+            
+            await storage.createLpToken({
+              paymentLogId: paymentLog.id,
+              tokenId: lpTokenId,
+              baseTokenId: MGA_TOKEN_ID,
+              amount: paymentLog.tokensMinted.toString(),
+              phoneNumber: paymentLog.phone,
+              status: "pending"
+            });
+            
+            createdCount++;
+            console.log(`Created LP token for payment log ${paymentLog.id} - phone: ${paymentLog.phone}, amount: ${paymentLog.tokensMinted}`);
+          } catch (error) {
+            console.error(`Error creating LP token for payment log ${paymentLog.id}:`, error);
+          }
+        }
+      }
+      
+      res.json({
+        success: true,
+        message: `Generated ${createdCount} missing LP tokens`,
+        createdCount,
+        totalPaymentLogs: paymentLogs.length,
+        existingLpTokens: existingLpTokens.length
+      });
+      
+    } catch (error: any) {
+      console.error("Error generating missing LP tokens:", error);
+      res.status(500).json({ error: error.message || "Failed to generate LP tokens" });
+    }
+  });
+
   // LP Token endpoints
   app.get("/api/lp-tokens", async (req, res) => {
     try {

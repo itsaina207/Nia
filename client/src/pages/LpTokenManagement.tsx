@@ -31,6 +31,7 @@ export default function LpTokenManagement() {
   const [claims, setClaims] = useState<LpTokenClaim[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
 
   const fetchData = async (isRefresh = false) => {
     if (isRefresh) {
@@ -69,6 +70,42 @@ export default function LpTokenManagement() {
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
+    }
+  };
+
+  const generateMissingLpTokens = async () => {
+    setIsGenerating(true);
+    
+    try {
+      const response = await fetch("/api/lp-tokens/generate-missing", {
+        method: "POST",
+      });
+      
+      if (!response.ok) {
+        throw new Error("Failed to generate missing LP tokens");
+      }
+      
+      const result = await response.json();
+      
+      if (result.success) {
+        toast({
+          title: "Succès",
+          description: `${result.createdCount} LP tokens créés pour les paiements existants`,
+        });
+        
+        // Refresh data to show new tokens
+        await fetchData();
+      } else {
+        throw new Error("Failed to generate LP tokens");
+      }
+    } catch (error: any) {
+      toast({
+        title: "Erreur",
+        description: error.message || "Impossible de générer les LP tokens manquants",
+        variant: "destructive",
+      });
+    } finally {
+      setIsGenerating(false);
     }
   };
 
@@ -125,16 +162,37 @@ export default function LpTokenManagement() {
             <Coins className="w-8 h-8 text-primary" />
             <h1 className="text-3xl font-bold">LP Token Management</h1>
           </div>
-          <Button
-            onClick={() => fetchData(true)}
-            disabled={isRefreshing}
-            variant="outline"
-            size="sm"
-            data-testid="button-refresh"
-          >
-            <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
-            Actualiser
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={generateMissingLpTokens}
+              disabled={isGenerating}
+              variant="default"
+              size="sm"
+              data-testid="button-generate-missing"
+            >
+              {isGenerating ? (
+                <>
+                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                  Génération...
+                </>
+              ) : (
+                <>
+                  <Coins className="w-4 h-4 mr-2" />
+                  Générer LP Tokens manquants
+                </>
+              )}
+            </Button>
+            <Button
+              onClick={() => fetchData(true)}
+              disabled={isRefreshing}
+              variant="outline"
+              size="sm"
+              data-testid="button-refresh"
+            >
+              <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+              Actualiser
+            </Button>
+          </div>
         </div>
 
         {/* Stats Summary */}
