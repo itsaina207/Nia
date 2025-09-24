@@ -41,7 +41,7 @@ export interface IStorage {
   // LP Token Claims methods
   createLpTokenClaim(claim: InsertLpTokenClaim): Promise<LpTokenClaim>;
   getLpTokenClaims(): Promise<LpTokenClaim[]>;
-  getLpTokenClaimsByWallet(walletAddress: string): Promise<LpTokenClaim[]>;
+  getLpTokenClaimsByWallet(walletAddress: string): Promise<(LpTokenClaim & { lpToken?: LpToken })[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -237,10 +237,16 @@ export class MemStorage implements IStorage {
     );
   }
 
-  async getLpTokenClaimsByWallet(walletAddress: string): Promise<LpTokenClaim[]> {
-    return Array.from(this.lpTokenClaims.values()).filter(
+  async getLpTokenClaimsByWallet(walletAddress: string): Promise<(LpTokenClaim & { lpToken?: LpToken })[]> {
+    const claimsByWallet = Array.from(this.lpTokenClaims.values()).filter(
       (claim) => claim.walletAddress === walletAddress
     ).sort((a, b) => b.claimedAt.getTime() - a.claimedAt.getTime());
+    
+    // For each claim, find its associated LP token
+    return claimsByWallet.map(claim => {
+      const lpToken = this.lpTokens.get(claim.lpTokenId);
+      return { ...claim, lpToken };
+    });
   }
 }
 
@@ -412,10 +418,26 @@ class DbStorage implements IStorage {
       .orderBy(desc(lpTokenClaims.claimedAt));
   }
 
-  async getLpTokenClaimsByWallet(walletAddress: string): Promise<LpTokenClaim[]> {
-    return await this.db.select().from(lpTokenClaims)
+  async getLpTokenClaimsByWallet(walletAddress: string): Promise<(LpTokenClaim & { lpToken?: LpToken })[]> {
+    const claims = await this.db.select().from(lpTokenClaims)
       .where(eq(lpTokenClaims.walletAddress, walletAddress))
       .orderBy(desc(lpTokenClaims.claimedAt));
+    
+    // For each claim, fetch its associated LP token
+    const claimsWithTokens = await Promise.all(
+      claims.map(async (claim) => {
+        const lpTokenResult = await this.db.select().from(lpTokens)
+          .where(eq(lpTokens.id, claim.lpTokenId))
+          .limit(1);
+        
+        return {
+          ...claim,
+          lpToken: lpTokenResult[0] || undefined
+        };
+      })
+    );
+    
+    return claimsWithTokens;
   }
 }
 

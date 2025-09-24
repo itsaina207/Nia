@@ -150,7 +150,7 @@ export default function RedeemLpTokens() {
 
     const amount = parseFloat(data.amount);
     const totalClaimedTokens = lpTokenClaims.reduce(
-      (sum, claim) => sum + parseFloat(claim.lpToken.amount), 
+      (sum, claim) => sum + (claim.lpToken ? parseFloat(claim.lpToken.amount) : 0), 
       0
     );
 
@@ -255,7 +255,7 @@ export default function RedeemLpTokens() {
   }
 
   const totalClaimedTokens = lpTokenClaims.reduce(
-    (sum, claim) => sum + parseFloat(claim.lpToken.amount), 
+    (sum, claim) => sum + (claim.lpToken ? parseFloat(claim.lpToken.amount) : 0), 
     0
   );
 
@@ -450,10 +450,10 @@ export default function RedeemLpTokens() {
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
                             <div>
                               <p className="font-medium text-green-600">
-                                {parseFloat(claim.lpToken.amount).toLocaleString()} LP
+                                {claim.lpToken ? parseFloat(claim.lpToken.amount).toLocaleString() : 0} LP
                               </p>
                               <p className="text-sm text-muted-foreground">
-                                Token ID: {claim.lpToken.tokenId}
+                                Token ID: {claim.lpToken?.tokenId || 'Unknown'}
                               </p>
                             </div>
                             <div>
