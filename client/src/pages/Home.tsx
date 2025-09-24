@@ -11,10 +11,10 @@ export default function Home() {
       <div className="container mx-auto px-4 py-16">
         <div className="text-center mb-16">
           <h1 className="text-5xl font-bold text-gray-900 dark:text-white mb-4">
-            Bienvenue sur Nia
+            Welcome to Nia
           </h1>
           <p className="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
-            Plateforme MGA Stablecoin sur Hedera - Choisissez votre rôle pour commencer
+            MGA Stablecoin Platform on Hedera - Choose your role to get started
           </p>
         </div>
 
@@ -26,26 +26,26 @@ export default function Home() {
                 <Wallet className="w-10 h-10 text-blue-600 dark:text-blue-400 group-hover:text-white" />
               </div>
               <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
-                Je suis un Déposant
+                I am a Depositor
               </CardTitle>
             </CardHeader>
             <CardContent className="text-center space-y-6">
               <p className="text-gray-600 dark:text-gray-300 text-lg">
-                Je veux déposer du Mobile Money et gagner des LP tokens en retour
+                I want to deposit Mobile Money and earn LP tokens in return
               </p>
               
               <div className="space-y-3 text-sm text-gray-500 dark:text-gray-400">
                 <div className="flex items-center justify-center gap-2">
                   <Coins className="w-4 h-4" />
-                  <span>Déposer du Mobile Money</span>
+                  <span>Deposit Mobile Money</span>
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   <TrendingUp className="w-4 h-4" />
-                  <span>Gagner des LP tokens</span>
+                  <span>Earn LP tokens</span>
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   <BarChart3 className="w-4 h-4" />
-                  <span>Suivre mes investissements</span>
+                  <span>Track my investments</span>
                 </div>
               </div>
 
@@ -54,7 +54,7 @@ export default function Home() {
                 className="w-full py-3 text-lg font-semibold bg-blue-600 hover:bg-blue-700"
                 data-testid="button-depositor"
               >
-                Commencer en tant que Déposant
+                Start as Depositor
               </Button>
             </CardContent>
           </Card>
@@ -66,26 +66,26 @@ export default function Home() {
                 <Shield className="w-10 h-10 text-purple-600 dark:text-purple-400 group-hover:text-white" />
               </div>
               <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
-                Je suis un Admin
+                I am an Admin
               </CardTitle>
             </CardHeader>
             <CardContent className="text-center space-y-6">
               <p className="text-gray-600 dark:text-gray-300 text-lg">
-                Je veux gérer le stablecoin et consulter les logs système
+                I want to manage the stablecoin and view system logs
               </p>
               
               <div className="space-y-3 text-sm text-gray-500 dark:text-gray-400">
                 <div className="flex items-center justify-center gap-2">
                   <Coins className="w-4 h-4" />
-                  <span>Gérer les tokens MGA</span>
+                  <span>Manage MGA tokens</span>
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   <Users className="w-4 h-4" />
-                  <span>Administrer les LP tokens</span>
+                  <span>Administer LP tokens</span>
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   <BarChart3 className="w-4 h-4" />
-                  <span>Consulter les logs et stats</span>
+                  <span>View logs and stats</span>
                 </div>
               </div>
 
@@ -94,7 +94,7 @@ export default function Home() {
                 className="w-full py-3 text-lg font-semibold bg-purple-600 hover:bg-purple-700"
                 data-testid="button-admin"
               >
-                Accéder à l'Administration
+                Access Administration
               </Button>
             </CardContent>
           </Card>
@@ -103,7 +103,7 @@ export default function Home() {
         {/* Footer Info */}
         <div className="text-center mt-16 text-gray-500 dark:text-gray-400">
           <p className="text-sm">
-            🔗 Construit sur Hedera Testnet • 🔒 Sécurisé par la blockchain
+            🔗 Built on Hedera Testnet • 🔒 Secured by blockchain
           </p>
         </div>
       </div>
