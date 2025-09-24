@@ -2,9 +2,93 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { hederaService } from "./hederaService";
-import { insertRegistrationSchema } from "@shared/schema";
+import { insertRegistrationSchema, insertAdminSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Initialize default admin if not exists
+  const initDefaultAdmin = async () => {
+    try {
+      const existingAdmin = await storage.getAdminByEmail("aina.fournier@gmaill.com");
+      if (!existingAdmin) {
+        await storage.createAdmin({
+          email: "aina.fournier@gmaill.com",
+          password: "test123"
+        });
+        console.log("Default admin created successfully");
+      }
+    } catch (error) {
+      console.log("Admin may already exist or error occurred:", error);
+    }
+  };
+  
+  // Call initialization
+  initDefaultAdmin();
+
+  // Admin authentication endpoints
+  app.post("/api/admin/login", async (req, res) => {
+    try {
+      const { email, password } = req.body;
+      
+      if (!email || !password) {
+        return res.status(400).json({ error: "Email et mot de passe requis" });
+      }
+      
+      const admin = await storage.getAdminByEmail(email);
+      if (!admin || admin.password !== password) {
+        return res.status(401).json({ error: "Email ou mot de passe incorrect" });
+      }
+      
+      // Set session
+      (req as any).session = (req as any).session || {};
+      (req as any).session.adminId = admin.id;
+      (req as any).session.isAdmin = true;
+      
+      res.json({ 
+        success: true, 
+        admin: { id: admin.id, email: admin.email },
+        message: "Connexion réussie"
+      });
+    } catch (error: any) {
+      console.error("Admin login error:", error);
+      res.status(500).json({ error: error.message || "Erreur de connexion" });
+    }
+  });
+
+  app.post("/api/admin/logout", async (req, res) => {
+    try {
+      if ((req as any).session) {
+        (req as any).session.destroy();
+      }
+      res.json({ success: true, message: "Déconnexion réussie" });
+    } catch (error: any) {
+      console.error("Admin logout error:", error);
+      res.status(500).json({ error: error.message || "Erreur de déconnexion" });
+    }
+  });
+
+  app.get("/api/admin/me", async (req, res) => {
+    try {
+      const session = (req as any).session;
+      if (!session || !session.isAdmin || !session.adminId) {
+        return res.status(401).json({ error: "Non authentifié", isAdmin: false });
+      }
+      
+      const admin = await storage.getAdminByEmail("aina.fournier@gmaill.com");
+      if (!admin || admin.id !== session.adminId) {
+        return res.status(401).json({ error: "Session invalide", isAdmin: false });
+      }
+      
+      res.json({ 
+        success: true, 
+        isAdmin: true,
+        admin: { id: admin.id, email: admin.email }
+      });
+    } catch (error: any) {
+      console.error("Admin me error:", error);
+      res.status(500).json({ error: error.message || "Erreur de vérification", isAdmin: false });
+    }
+  });
+
   // Hedera token operations
   app.post("/api/tokens/create", async (req, res) => {
     try {

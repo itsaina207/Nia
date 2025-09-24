@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, users, paymentLogs, tokenOperations, registrations } from "@shared/schema";
+import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, users, paymentLogs, tokenOperations, registrations, admins } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -24,6 +24,11 @@ export interface IStorage {
   createRegistration(registration: InsertRegistration): Promise<Registration>;
   getRegistrationByWallet(walletAddress: string): Promise<Registration | undefined>;
   getRegistrations(): Promise<Registration[]>;
+  
+  // Admin methods
+  createAdmin(admin: InsertAdmin): Promise<Admin>;
+  getAdminByEmail(email: string): Promise<Admin | undefined>;
+  getAdmins(): Promise<Admin[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -31,12 +36,14 @@ export class MemStorage implements IStorage {
   private paymentLogs: Map<string, PaymentLog>;
   private tokenOperations: Map<string, TokenOperation>;
   private registrations: Map<string, Registration>;
+  private admins: Map<string, Admin>;
 
   constructor() {
     this.users = new Map();
     this.paymentLogs = new Map();
     this.tokenOperations = new Map();
     this.registrations = new Map();
+    this.admins = new Map();
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -114,6 +121,29 @@ export class MemStorage implements IStorage {
       (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
     );
   }
+
+  async createAdmin(insertAdmin: InsertAdmin): Promise<Admin> {
+    const id = randomUUID();
+    const admin: Admin = { 
+      ...insertAdmin, 
+      id, 
+      createdAt: new Date() 
+    };
+    this.admins.set(id, admin);
+    return admin;
+  }
+
+  async getAdminByEmail(email: string): Promise<Admin | undefined> {
+    return Array.from(this.admins.values()).find(
+      (admin) => admin.email === email,
+    );
+  }
+
+  async getAdmins(): Promise<Admin[]> {
+    return Array.from(this.admins.values()).sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
+  }
 }
 
 // Database storage implementation
@@ -180,6 +210,23 @@ class DbStorage implements IStorage {
   async getRegistrations(): Promise<Registration[]> {
     return await this.db.select().from(registrations)
       .orderBy(desc(registrations.createdAt));
+  }
+
+  async createAdmin(insertAdmin: InsertAdmin): Promise<Admin> {
+    const result = await this.db.insert(admins).values(insertAdmin).returning();
+    return result[0];
+  }
+
+  async getAdminByEmail(email: string): Promise<Admin | undefined> {
+    const result = await this.db.select().from(admins)
+      .where(eq(admins.email, email))
+      .limit(1);
+    return result[0];
+  }
+
+  async getAdmins(): Promise<Admin[]> {
+    return await this.db.select().from(admins)
+      .orderBy(desc(admins.createdAt));
   }
 }
 

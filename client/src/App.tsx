@@ -8,17 +8,28 @@ import Home from "@/pages/Home";
 import TokenManagement from "@/pages/TokenManagement";
 import MobileMoneyLogs from "@/pages/MobileMoneyLogs";
 import Registration from "@/pages/Registration";
+import AdminLogin from "@/pages/AdminLogin";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import AdminRoute from "@/components/AdminRoute";
 import { AllWalletsProvider } from "./services/wallets/AllWalletsProvider";
+import { AdminProvider } from "./contexts/AdminContext";
 
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Home} />
-      <Route path="/tokens" component={TokenManagement} />
-      <Route path="/mobile-money-logs" component={MobileMoneyLogs} />
-      <Route path="/inscription" component={Registration} />
+      <Route path="/" component={Registration} />
+      <Route path="/admin/login" component={AdminLogin} />
+      <Route path="/admin/tokens">
+        <AdminRoute>
+          <TokenManagement />
+        </AdminRoute>
+      </Route>
+      <Route path="/admin/mobile-money-logs">
+        <AdminRoute>
+          <MobileMoneyLogs />
+        </AdminRoute>
+      </Route>
       <Route component={NotFound} />
     </Switch>
   );
@@ -28,16 +39,18 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <AllWalletsProvider>
-          <div className="min-h-screen flex flex-col">
-            <Navbar />
-            <main className="flex-1">
-              <Router />
-            </main>
-            <Footer />
-          </div>
-          <Toaster />
-        </AllWalletsProvider>
+        <AdminProvider>
+          <AllWalletsProvider>
+            <div className="min-h-screen flex flex-col">
+              <Navbar />
+              <main className="flex-1">
+                <Router />
+              </main>
+              <Footer />
+            </div>
+            <Toaster />
+          </AllWalletsProvider>
+        </AdminProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );
