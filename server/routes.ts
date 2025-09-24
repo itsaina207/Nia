@@ -1051,6 +1051,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Scheduled Transaction: Sign and execute LP token transfer
+  app.post("/api/tokens/schedule-redeem", async (req, res) => {
+    try {
+      const { walletAddress, scheduleId, amount } = req.body;
+      
+      if (!walletAddress || !scheduleId || !amount) {
+        return res.status(400).json({
+          success: false,
+          error: "walletAddress, scheduleId, and amount are required"
+        });
+      }
+
+      // Verify user has sufficient LP token claims
+      const lpTokenClaims = await storage.getLpTokenClaimsByWallet(walletAddress);
+      const totalClaimedTokens = lpTokenClaims.reduce(
+        (sum, claim) => sum + (claim.lpToken ? parseFloat(claim.lpToken.amount) : 0), 
+        0
+      );
+
+      if (amount > totalClaimedTokens) {
+        return res.status(400).json({
+          success: false,
+          error: `Insufficient LP tokens. You have ${totalClaimedTokens}, trying to redeem ${amount}`
+        });
+      }
+
+      // Get schedule info first
+      const scheduleInfo = await hederaService.getScheduleInfo(scheduleId);
+      console.log(`Schedule info for ${scheduleId}:`, scheduleInfo);
+
+      // Sign and execute the scheduled transaction (backend pays fees)
+      const result = await hederaService.signAndExecuteScheduledTransaction(scheduleId);
+      
+      if (result.success) {
+        console.log(`Scheduled transaction executed: ${amount} LP tokens from ${walletAddress}, Schedule: ${scheduleId}`);
+        
+        res.json({
+          success: true,
+          message: "Scheduled transaction executed successfully",
+          transactionId: result.transactionId,
+          scheduleId: scheduleId,
+          amount: Math.floor(amount),
+          from: walletAddress,
+          method: "scheduled_transaction",
+          status: result.status
+        });
+      } else {
+        throw new Error("Scheduled transaction execution failed");
+      }
+
+    } catch (error: any) {
+      console.error("Error executing scheduled transaction:", error);
+      res.status(500).json({
+        success: false,
+        error: error.message
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

@@ -339,7 +339,6 @@ class HederaService {
       return {
         scheduleId: scheduleInfo.scheduleId?.toString(),
         scheduledTransactionId: scheduleInfo.scheduledTransactionId?.toString(),
-        signatories: scheduleInfo.signatories.map(key => key.toString()),
         adminKey: scheduleInfo.adminKey?.toString(),
         executed: scheduleInfo.executed,
         deleted: scheduleInfo.deleted
