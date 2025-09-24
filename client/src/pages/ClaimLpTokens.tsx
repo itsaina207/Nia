@@ -208,7 +208,7 @@ export default function ClaimLpTokens() {
   };
 
   const redeemLpTokens = async () => {
-    if (!accountId || !registration || !walletInterface) {
+    if (!accountId || !registration) {
       toast({
         title: "Erreur",
         description: "Wallet non connecté ou non enregistré",
@@ -240,53 +240,48 @@ export default function ClaimLpTokens() {
     setIsRedeeming(true);
 
     try {
-      // First, user burns tokens from their wallet
-      const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
-      
-      console.log(`🔥 User burning ${amount} LP tokens from wallet ${accountId}`);
+      console.log(`🔄 Calling pool.removeLiquidity for ${amount} LP tokens from wallet ${accountId}`);
       
       toast({
-        title: "🔥 Signature requise",
-        description: "Signez la transaction dans votre wallet pour brûler vos LP tokens",
+        title: "🔄 Signature requise",
+        description: "Signez la transaction pour racheter vos LP tokens via le pool AMM",
         duration: 5000,
       });
 
-      // Use wallet interface to burn tokens from user's wallet
-      const burnTransactionId = await walletInterface.burnToken(TokenId.fromString(LP_TOKEN_ID), amount);
-      
-      if (!burnTransactionId) {
-        throw new Error("Transaction de burn annulée ou échouée");
-      }
-
-      console.log(`✅ User burned ${amount} LP tokens. Transaction: ${burnTransactionId}`);
-
-      // Then, notify backend about the successful burn for mobile money processing
-      const response = await fetch("/api/lp-tokens/redeem", {
+      // Call the pool contract removeLiquidity function (single transaction)
+      // This will: transferFrom LP tokens, burn them, and transfer underlying assets
+      const response = await fetch("/api/lp-tokens/remove-liquidity", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
           walletAddress: accountId,
-          amount: amount.toString(),
-          userBurnTransactionId: burnTransactionId.toString(), // Include user's burn transaction
+          lpAmount: amount,
+          minAmountA: amount, // 1:1 minimum for now
+          minAmountB: 0,      // No minimum for second asset
+          receiverAddress: accountId
         }),
       });
 
       const result = await response.json();
 
       if (result.success) {
+        console.log(`✅ Pool removeLiquidity successful. Transaction: ${result.transactionId}`);
+
         // Create a detailed success toast with transaction info
         const toastDescription = (
           <div className="space-y-2">
-            <p>{result.message || `Vous avez racheté ${amount} LP tokens avec succès !`}</p>
+            <p>🎉 LP tokens rachetés avec succès via le pool AMM !</p>
             <div className="text-sm space-y-1">
-              <p><strong>Transaction de burn:</strong> {burnTransactionId.toString()}</p>
-              <p><strong>Quantité brûlée:</strong> {amount} LP tokens</p>
-              <p><strong>Mobile money:</strong> {amount} unités vers {registration.phoneNumber}</p>
+              <p><strong>Transaction:</strong> {result.transactionId}</p>
+              <p><strong>LP tokens brûlés:</strong> {amount}</p>
+              <p><strong>MGA reçus:</strong> {result.amountA || amount}</p>
+              {result.amountB > 0 && <p><strong>Autre actif:</strong> {result.amountB}</p>}
+              <p><strong>Mobile money:</strong> {result.amountA || amount} unités vers {registration.phoneNumber}</p>
               <p>
                 <a 
-                  href={`https://hashscan.io/testnet/transaction/${burnTransactionId.toString()}`} 
+                  href={`https://hashscan.io/testnet/transaction/${result.transactionId}`} 
                   target="_blank" 
                   rel="noopener noreferrer"
                   className="text-blue-600 hover:text-blue-800 underline"
@@ -301,7 +296,7 @@ export default function ClaimLpTokens() {
         toast({
           title: "🔥 LP Tokens rachetés !",
           description: toastDescription,
-          duration: 10000, // Show longer to let user read transaction details
+          duration: 10000,
         });
         
         // Close dialog and reset form
@@ -311,13 +306,13 @@ export default function ClaimLpTokens() {
         // Refresh the data to show updated balances
         await checkRegistrationAndFetchTokens();
       } else {
-        throw new Error(result.error || "Processing of mobile money failed");
+        throw new Error(result.error || "Pool removeLiquidity failed");
       }
     } catch (error: any) {
-      console.error("Error redeeming LP tokens:", error);
+      console.error("Error calling pool removeLiquidity:", error);
       toast({
         title: "Erreur",
-        description: error.message || "Impossible de racheter les LP tokens",
+        description: error.message || "Impossible de racheter les LP tokens via le pool",
         variant: "destructive",
       });
     } finally {
