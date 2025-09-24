@@ -12,7 +12,10 @@ import {
   TokenType,
   Hbar,
   AccountBalanceQuery,
-  TokenInfoQuery
+  TokenInfoQuery,
+  ScheduleCreateTransaction,
+  ScheduleSignTransaction,
+  ScheduleInfoQuery
 } from "@hashgraph/sdk";
 
 class HederaService {
@@ -291,6 +294,59 @@ class HederaService {
       
     } catch (error) {
       console.error("Airdrop claim failed:", error);
+      throw error;
+    }
+  }
+
+  // Scheduled Transactions for Meta-Transactions
+  async signAndExecuteScheduledTransaction(scheduleId: string) {
+    this.initialize();
+    
+    try {
+      console.log(`🕒 Signing and executing scheduled transaction: ${scheduleId}`);
+      
+      const scheduleSignTx = new ScheduleSignTransaction()
+        .setScheduleId(scheduleId)
+        .setMaxTransactionFee(new Hbar(20))
+        .freezeWith(this.client!);
+
+      const signedTx = await scheduleSignTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const receipt = await txResponse.getReceipt(this.client!);
+      
+      console.log(`✅ Scheduled transaction executed. Transaction: ${txResponse.transactionId}`);
+      
+      return {
+        transactionId: txResponse.transactionId.toString(),
+        status: receipt.status.toString(),
+        success: true
+      };
+      
+    } catch (error) {
+      console.error("Scheduled transaction execution failed:", error);
+      throw error;
+    }
+  }
+
+  async getScheduleInfo(scheduleId: string) {
+    this.initialize();
+    
+    try {
+      const scheduleInfo = await new ScheduleInfoQuery()
+        .setScheduleId(scheduleId)
+        .execute(this.client!);
+      
+      return {
+        scheduleId: scheduleInfo.scheduleId?.toString(),
+        scheduledTransactionId: scheduleInfo.scheduledTransactionId?.toString(),
+        signatories: scheduleInfo.signatories.map(key => key.toString()),
+        adminKey: scheduleInfo.adminKey?.toString(),
+        executed: scheduleInfo.executed,
+        deleted: scheduleInfo.deleted
+      };
+      
+    } catch (error) {
+      console.error("Failed to get schedule info:", error);
       throw error;
     }
   }
