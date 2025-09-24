@@ -5,6 +5,10 @@ import { hederaService } from "./hederaService";
 import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema } from "@shared/schema";
 import { resolveToAccountId, isAssociated, validateAccountInput, type HederaNetwork } from "./hederaResolver";
 
+// Token constants
+const MGA_TOKEN_ID = "0.0.6887879"; // Real MGA Stablecoin token
+const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
+
 // Phone number normalization utilities for Madagascar
 function normalizePhoneNumber(phone: string): { international: string; local: string } {
   // Remove all spaces, dashes, and non-numeric characters except +
@@ -900,6 +904,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
           mgaTokenId: "0.0.6887879",
           lpTokenId: "0.0.6890233"
         }
+      });
+    }
+  });
+
+  // Treasury info endpoint - provides treasury account and LP token info for redeem functionality
+  app.get("/api/treasury/info", async (req, res) => {
+    try {
+      // Get the treasury account from environment (same as the service account)
+      const treasuryAccountId = process.env.HEDERA_ACCOUNT_ID;
+      
+      if (!treasuryAccountId) {
+        return res.status(500).json({ 
+          error: "Treasury account not configured" 
+        });
+      }
+      
+      res.json({
+        success: true,
+        treasury: {
+          accountId: treasuryAccountId,
+          lpTokenId: LP_TOKEN_ID
+        }
+      });
+    } catch (error: any) {
+      console.error("Error fetching treasury info:", error);
+      res.status(500).json({ 
+        error: error.message || "Failed to fetch treasury info" 
       });
     }
   });

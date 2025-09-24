@@ -9,6 +9,7 @@ import TokenManagement from "@/pages/TokenManagement";
 import MobileMoneyLogs from "@/pages/MobileMoneyLogs";
 import LpTokenManagement from "@/pages/LpTokenManagement";
 import ClaimLpTokens from "@/pages/ClaimLpTokens";
+import RedeemLpTokens from "@/pages/RedeemLpTokens";
 import Registration from "@/pages/Registration";
 import DepositorChoice from "@/pages/DepositorChoice";
 import AdminLogin from "@/pages/AdminLogin";
@@ -41,6 +42,7 @@ function Router() {
         </AdminRoute>
       </Route>
       <Route path="/claim-lp-tokens" component={ClaimLpTokens} />
+      <Route path="/redeem-lp-tokens" component={RedeemLpTokens} />
       <Route component={NotFound} />
     </Switch>
   );
