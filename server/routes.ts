@@ -8,16 +8,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Initialize default admin if not exists
   const initDefaultAdmin = async () => {
     try {
+      console.log("Checking for existing admin...");
       const existingAdmin = await storage.getAdminByEmail("aina.fournier@gmaill.com");
+      console.log("Existing admin found:", !!existingAdmin);
+      
       if (!existingAdmin) {
-        await storage.createAdmin({
+        console.log("Creating default admin...");
+        const newAdmin = await storage.createAdmin({
           email: "aina.fournier@gmaill.com",
           password: "test123"
         });
-        console.log("Default admin created successfully");
+        console.log("Default admin created successfully:", newAdmin.email);
+      } else {
+        console.log("Admin already exists:", existingAdmin.email);
       }
     } catch (error) {
-      console.log("Admin may already exist or error occurred:", error);
+      console.error("Error during admin initialization:", error);
     }
   };
   
@@ -28,13 +34,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/admin/login", async (req, res) => {
     try {
       const { email, password } = req.body;
+      console.log("Login attempt - email:", email, "password:", password);
       
       if (!email || !password) {
         return res.status(400).json({ error: "Email et mot de passe requis" });
       }
       
       const admin = await storage.getAdminByEmail(email);
+      console.log("Found admin:", !!admin);
+      if (admin) {
+        console.log("Admin email:", admin.email);
+        console.log("Admin password:", admin.password);
+        console.log("Provided password:", password);
+        console.log("Passwords match:", admin.password === password);
+      }
+      
       if (!admin || admin.password !== password) {
+        console.log("Login failed - admin not found or password mismatch");
         return res.status(401).json({ error: "Email ou mot de passe incorrect" });
       }
       
