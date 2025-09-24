@@ -248,38 +248,108 @@ export default function ClaimLpTokens() {
         duration: 5000,
       });
 
-      // For now, we'll use the original wallet burn approach until pool contract is deployed
-      // TODO: Replace with actual pool contract call when deployed
-      const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
+      // Check wallet type and handle accordingly
+      if (accountId.startsWith("0x")) {
+        // MetaMask wallet - use pool contract approach
+        console.log("🔄 Using MetaMask - calling pool contract removeLiquidity");
+        
+        // Call pool contract removeLiquidity via MetaMask
+        const response = await fetch("/api/lp-tokens/remove-liquidity", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            walletAddress: accountId,
+            lpAmount: amount,
+            minAmountA: amount, // 1:1 minimum for now
+            minAmountB: 0,      // No minimum for second asset
+            receiverAddress: accountId
+          }),
+        });
 
-      // User signs transaction in their wallet to burn LP tokens
-      const burnTransactionId = await walletInterface.burnToken(TokenId.fromString(LP_TOKEN_ID), amount);
-      
-      if (!burnTransactionId) {
-        throw new Error("Transaction de burn annulée ou échouée");
-      }
+        const result = await response.json();
+        
+        if (!result.success) {
+          throw new Error(result.error || "Pool removeLiquidity failed");
+        }
 
-      console.log(`✅ User burned ${amount} LP tokens. Transaction: ${burnTransactionId}`);
+        console.log(`✅ Pool removeLiquidity successful. Transaction: ${result.transactionId}`);
+        
+        // Create success toast for pool contract approach
+        const toastDescription = (
+          <div className="space-y-2">
+            <p>🎉 LP tokens rachetés avec succès via pool AMM !</p>
+            <div className="text-sm space-y-1">
+              <p><strong>Transaction:</strong> {result.transactionId}</p>
+              <p><strong>LP tokens brûlés:</strong> {amount}</p>
+              <p><strong>MGA reçus:</strong> {result.amountA || amount}</p>
+              <p><strong>Mobile money:</strong> {result.amountA || amount} unités vers {registration.phoneNumber}</p>
+              <p>
+                <a 
+                  href={`https://hashscan.io/testnet/transaction/${result.transactionId}`} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-blue-600 hover:text-blue-800 underline"
+                >
+                  🔍 Voir sur HashScan Explorer
+                </a>
+              </p>
+            </div>
+          </div>
+        );
+        
+        toast({
+          title: "🔥 LP Tokens rachetés !",
+          description: toastDescription,
+          duration: 10000,
+        });
+        
+        // Close dialog and reset form
+        setRedeemDialogOpen(false);
+        setRedeemAmount("");
+        
+        // Refresh the data to show updated balances
+        await checkRegistrationAndFetchTokens();
+        return; // Exit early for MetaMask path
+        
+      } else {
+        // WalletConnect - use direct burn approach
+        console.log("🔥 Using WalletConnect - direct token burn");
+        
+        const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
 
-      // Notify backend about the burn for mobile money processing
-      const response = await fetch("/api/lp-tokens/redeem", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          walletAddress: accountId,
-          amount: amount.toString(),
-          userBurnTransactionId: burnTransactionId.toString(),
-        }),
-      });
+        // User signs transaction in their wallet to burn LP tokens
+        const burnTransactionId = await walletInterface.burnToken(TokenId.fromString(LP_TOKEN_ID), amount);
+        
+        if (!burnTransactionId) {
+          throw new Error("Transaction de burn annulée ou échouée");
+        }
 
-      const result = await response.json();
+        console.log(`✅ User burned ${amount} LP tokens. Transaction: ${burnTransactionId}`);
 
-      if (result.success) {
+        // Notify backend about the burn for mobile money processing
+        const response = await fetch("/api/lp-tokens/redeem", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            walletAddress: accountId,
+            amount: amount.toString(),
+            userBurnTransactionId: burnTransactionId.toString(),
+          }),
+        });
+
+        const result = await response.json();
+
+        if (!result.success) {
+          throw new Error(result.error || "Processing of mobile money failed");
+        }
+
         console.log(`✅ Mobile money processing successful. Transaction: ${burnTransactionId}`);
 
-        // Create a detailed success toast with transaction info
+        // Create success toast for direct burn approach
         const toastDescription = (
           <div className="space-y-2">
             <p>🎉 LP tokens rachetés avec succès !</p>
@@ -313,8 +383,6 @@ export default function ClaimLpTokens() {
         
         // Refresh the data to show updated balances
         await checkRegistrationAndFetchTokens();
-      } else {
-        throw new Error(result.error || "Processing of mobile money failed");
       }
     } catch (error: any) {
       console.error("Error calling pool removeLiquidity:", error);

@@ -1,0 +1,67 @@
+Download the React DevTools for a better development experience: https://reactjs.org/link/react-devtools
+api/admin/me:1  Failed to load resource: the server responded with a status of 401 (Unauthorized)Understand this error
+ClaimLpTokens.tsx:243 🔄 Calling pool.removeLiquidity for 100 LP tokens from wallet 0x898d4234E7f7b27A568f7966a714b73e50e10315
+ClaimLpTokens.tsx:320 Error calling pool removeLiquidity: Error: Token burning is not supported with MetaMask. Please use WalletConnect.
+    at MetaMaskWallet.burnToken (metamaskClient.tsx:146:11)
+    at redeemLpTokens (ClaimLpTokens.tsx:256:55)
+    at HTMLUnknownElement.callCallback2 (chunk-SM3OW2QE.js?v=ec6df114:3674:22)
+    at Object.invokeGuardedCallbackDev (chunk-SM3OW2QE.js?v=ec6df114:3699:24)
+    at invokeGuardedCallback (chunk-SM3OW2QE.js?v=ec6df114:3733:39)
+    at invokeGuardedCallbackAndCatchFirstError (chunk-SM3OW2QE.js?v=ec6df114:3736:33)
+    at executeDispatch (chunk-SM3OW2QE.js?v=ec6df114:7014:11)
+    at processDispatchQueueItemsInOrder (chunk-SM3OW2QE.js?v=ec6df114:7034:15)
+    at processDispatchQueue (chunk-SM3OW2QE.js?v=ec6df114:7043:13)
+    at dispatchEventsForPlugins (chunk-SM3OW2QE.js?v=ec6df114:7051:11)
+redeemLpTokens @ ClaimLpTokens.tsx:320Understand this error
+ClaimLpTokens.tsx:243 🔄 Calling pool.removeLiquidity for 100 LP tokens from wallet 0x898d4234E7f7b27A568f7966a714b73e50e10315
+ClaimLpTokens.tsx:320 Error calling pool removeLiquidity: Error: Token burning is not supported with MetaMask. Please use WalletConnect.
+    at MetaMaskWallet.burnToken (metamaskClient.tsx:146:11)
+    at redeemLpTokens (ClaimLpTokens.tsx:256:55)
+    at HTMLUnknownElement.callCallback2 (chunk-SM3OW2QE.js?v=ec6df114:3674:22)
+    at Object.invokeGuardedCallbackDev (chunk-SM3OW2QE.js?v=ec6df114:3699:24)
+    at invokeGuardedCallback (chunk-SM3OW2QE.js?v=ec6df114:3733:39)
+    at invokeGuardedCallbackAndCatchFirstError (chunk-SM3OW2QE.js?v=ec6df114:3736:33)
+    at executeDispatch (chunk-SM3OW2QE.js?v=ec6df114:7014:11)
+    at processDispatchQueueItemsInOrder (chunk-SM3OW2QE.js?v=ec6df114:7034:15)
+    at processDispatchQueue (chunk-SM3OW2QE.js?v=ec6df114:7043:13)
+    at dispatchEventsForPlugins (chunk-SM3OW2QE.js?v=ec6df114:7051:11)
+redeemLpTokens @ ClaimLpTokens.tsx:320Understand this error
+ClaimLpTokens.tsx:243 🔄 Calling pool.removeLiquidity for 100 LP tokens from wallet 0x898d4234E7f7b27A568f7966a714b73e50e10315
+ClaimLpTokens.tsx:320 Error calling pool removeLiquidity: Error: Token burning is not supported with MetaMask. Please use WalletConnect.
+    at MetaMaskWallet.burnToken (metamaskClient.tsx:146:11)
+    at redeemLpTokens (ClaimLpTokens.tsx:256:55)
+    at HTMLUnknownElement.callCallback2 (chunk-SM3OW2QE.js?v=ec6df114:3674:22)
+    at Object.invokeGuardedCallbackDev (chunk-SM3OW2QE.js?v=ec6df114:3699:24)
+    at invokeGuardedCallback (chunk-SM3OW2QE.js?v=ec6df114:3733:39)
+    at invokeGuardedCallbackAndCatchFirstError (chunk-SM3OW2QE.js?v=ec6df114:3736:33)
+    at executeDispatch (chunk-SM3OW2QE.js?v=ec6df114:7014:11)
+    at processDispatchQueueItemsInOrder (chunk-SM3OW2QE.js?v=ec6df114:7034:15)
+    at processDispatchQueue (chunk-SM3OW2QE.js?v=ec6df114:7043:13)
+    at dispatchEventsForPlugins (chunk-SM3OW2QE.js?v=ec6df114:7051:11)
+redeemLpTokens @ ClaimLpTokens.tsx:320Understand this error
+ClaimLpTokens.tsx:243 🔄 Calling pool.removeLiquidity for 100 LP tokens from wallet 0x898d4234E7f7b27A568f7966a714b73e50e10315
+ClaimLpTokens.tsx:320 Error calling pool removeLiquidity: Error: Token burning is not supported with MetaMask. Please use WalletConnect.
+    at MetaMaskWallet.burnToken (metamaskClient.tsx:146:11)
+    at redeemLpTokens (ClaimLpTokens.tsx:256:55)
+    at HTMLUnknownElement.callCallback2 (chunk-SM3OW2QE.js?v=ec6df114:3674:22)
+    at Object.invokeGuardedCallbackDev (chunk-SM3OW2QE.js?v=ec6df114:3699:24)
+    at invokeGuardedCallback (chunk-SM3OW2QE.js?v=ec6df114:3733:39)
+    at invokeGuardedCallbackAndCatchFirstError (chunk-SM3OW2QE.js?v=ec6df114:3736:33)
+    at executeDispatch (chunk-SM3OW2QE.js?v=ec6df114:7014:11)
+    at processDispatchQueueItemsInOrder (chunk-SM3OW2QE.js?v=ec6df114:7034:15)
+    at processDispatchQueue (chunk-SM3OW2QE.js?v=ec6df114:7043:13)
+    at dispatchEventsForPlugins (chunk-SM3OW2QE.js?v=ec6df114:7051:11)
+redeemLpTokens @ ClaimLpTokens.tsx:320Understand this error
+ClaimLpTokens.tsx:243 🔄 Calling pool.removeLiquidity for 100 LP tokens from wallet 0x898d4234E7f7b27A568f7966a714b73e50e10315
+ClaimLpTokens.tsx:320 Error calling pool removeLiquidity: Error: Token burning is not supported with MetaMask. Please use WalletConnect.
+    at MetaMaskWallet.burnToken (metamaskClient.tsx:146:11)
+    at redeemLpTokens (ClaimLpTokens.tsx:256:55)
+    at HTMLUnknownElement.callCallback2 (chunk-SM3OW2QE.js?v=ec6df114:3674:22)
+    at Object.invokeGuardedCallbackDev (chunk-SM3OW2QE.js?v=ec6df114:3699:24)
+    at invokeGuardedCallback (chunk-SM3OW2QE.js?v=ec6df114:3733:39)
+    at invokeGuardedCallbackAndCatchFirstError (chunk-SM3OW2QE.js?v=ec6df114:3736:33)
+    at executeDispatch (chunk-SM3OW2QE.js?v=ec6df114:7014:11)
+    at processDispatchQueueItemsInOrder (chunk-SM3OW2QE.js?v=ec6df114:7034:15)
+    at processDispatchQueue (chunk-SM3OW2QE.js?v=ec6df114:7043:13)
+    at dispatchEventsForPlugins (chunk-SM3OW2QE.js?v=ec6df114:7051:11)
+redeemLpTokens @ ClaimLpTokens.tsx:320Understand this error
