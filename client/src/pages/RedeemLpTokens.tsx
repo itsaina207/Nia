@@ -21,7 +21,6 @@ import {
   ExternalLink
 } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
-import { TokenId, AccountId } from "@hashgraph/sdk";
 
 interface LpTokenClaim {
   id: string;
@@ -166,26 +165,31 @@ export default function RedeemLpTokens() {
     setIsRedeeming(true);
 
     try {
-      const treasuryAccountId = AccountId.fromString(treasuryInfo.accountId);
-      const lpTokenId = TokenId.fromString(treasuryInfo.lpTokenId);
-      
-      // Transfer LP tokens to treasury
-      const transactionId = await walletInterface.transferFungibleToken(
-        treasuryAccountId,
-        lpTokenId,
-        Math.floor(amount) // Ensure integer amount
-      );
+      // Use meta transaction API - backend pays gas fees
+      const response = await fetch("/api/tokens/redeem", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          walletAddress: accountId,
+          amount: amount
+        })
+      });
 
-      if (transactionId) {
+      const result = await response.json();
+
+      if (result.success) {
         toast({
           title: "🎉 Rachat réussi !",
           description: (
             <div className="space-y-2">
               <p>Vous avez racheté {amount} LP tokens avec succès !</p>
               <div className="text-sm space-y-1">
-                <p><strong>Transaction ID:</strong> {transactionId}</p>
+                <p><strong>Transaction ID:</strong> {result.transactionId}</p>
                 <p><strong>Montant:</strong> {amount} LP tokens</p>
-                <p><strong>Treasury:</strong> {treasuryInfo.accountId}</p>
+                <p><strong>Treasury:</strong> {result.to}</p>
+                <p className="text-green-600">✅ Sans frais de gas pour vous !</p>
               </div>
             </div>
           ),
@@ -196,7 +200,7 @@ export default function RedeemLpTokens() {
         form.reset();
         await refreshData();
       } else {
-        throw new Error("Transaction failed");
+        throw new Error(result.error || "Transaction failed");
       }
     } catch (error: any) {
       console.error("Error redeeming LP tokens:", error);
