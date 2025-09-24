@@ -1,0 +1,405 @@
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet } from "lucide-react";
+import { useWalletInterface } from "../services/wallets/useWalletInterface";
+
+interface LpToken {
+  id: string;
+  paymentLogId: string;
+  tokenId: string;
+  baseTokenId: string;
+  amount: string;
+  phoneNumber: string;
+  status: string;
+  createdAt: string;
+}
+
+interface Registration {
+  id: string;
+  walletAddress: string;
+  phoneNumber: string;
+  createdAt: string;
+}
+
+export default function ClaimLpTokens() {
+  const { toast } = useToast();
+  const { accountId, walletInterface } = useWalletInterface();
+  const [lpTokens, setLpTokens] = useState<LpToken[]>([]);
+  const [registration, setRegistration] = useState<Registration | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [claimingTokenIds, setClaimingTokenIds] = useState<Set<string>>(new Set());
+
+  const checkRegistrationAndFetchTokens = async () => {
+    if (!accountId) {
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      // Check if wallet is registered
+      const regResponse = await fetch(`/api/registrations/wallet/${accountId}`);
+      const regResult = await regResponse.json();
+
+      if (!regResult.success || !regResult.isRegistered) {
+        setRegistration(null);
+        setLpTokens([]);
+        setIsLoading(false);
+        return;
+      }
+
+      setRegistration(regResult.registration);
+
+      // Fetch LP tokens for this phone number
+      const tokensResponse = await fetch(`/api/lp-tokens/phone/${regResult.registration.phoneNumber}`);
+      const tokensResult = await tokensResponse.json();
+
+      if (tokensResult.success) {
+        setLpTokens(tokensResult.lpTokens);
+      } else {
+        setLpTokens([]);
+      }
+    } catch (error: any) {
+      console.error("Error fetching data:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de charger les données",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const refreshData = async () => {
+    setIsRefreshing(true);
+    await checkRegistrationAndFetchTokens();
+    setIsRefreshing(false);
+  };
+
+  useEffect(() => {
+    checkRegistrationAndFetchTokens();
+  }, [accountId]);
+
+  const claimLpToken = async (lpToken: LpToken) => {
+    if (!accountId || !registration) {
+      toast({
+        title: "Erreur",
+        description: "Wallet non connecté ou non enregistré",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setClaimingTokenIds(prev => new Set([...Array.from(prev), lpToken.id]));
+
+    try {
+      const response = await fetch("/api/lp-tokens/claim", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          lpTokenId: lpToken.id,
+          walletAddress: accountId,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        toast({
+          title: "Succès !",
+          description: `Vous avez réclamé ${lpToken.amount} LP tokens avec succès !`,
+        });
+        
+        // Refresh the data to show updated status
+        await checkRegistrationAndFetchTokens();
+      } else {
+        throw new Error(result.error || "Claim failed");
+      }
+    } catch (error: any) {
+      console.error("Error claiming LP token:", error);
+      toast({
+        title: "Erreur",
+        description: error.message || "Impossible de réclamer les LP tokens",
+        variant: "destructive",
+      });
+    } finally {
+      setClaimingTokenIds(prev => {
+        const newSet = new Set(Array.from(prev));
+        newSet.delete(lpToken.id);
+        return newSet;
+      });
+    }
+  };
+
+  const formatDate = (dateString: string) => {
+    const date = new Date(dateString);
+    return date.toLocaleString('fr-FR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "pending":
+        return <Badge variant="secondary" className="text-yellow-600 bg-yellow-50">Disponible</Badge>;
+      case "claimed":
+        return <Badge variant="default" className="text-green-600 bg-green-50">Réclamé</Badge>;
+      default:
+        return <Badge variant="outline">{status}</Badge>;
+    }
+  };
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "pending":
+        return <Coins className="w-4 h-4 text-yellow-500" />;
+      case "claimed":
+        return <CheckCircle className="w-4 h-4 text-green-500" />;
+      default:
+        return <Clock className="w-4 h-4 text-gray-500" />;
+    }
+  };
+
+  // If wallet not connected
+  if (!accountId) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="text-center py-12">
+          <Wallet className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+          <h2 className="text-2xl font-bold mb-4">Connectez votre Wallet</h2>
+          <p className="text-muted-foreground mb-6">
+            Vous devez connecter votre wallet pour voir vos LP tokens disponibles.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // If wallet not registered
+  if (!isLoading && !registration) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="text-center py-12">
+          <XCircle className="w-16 h-16 text-red-500 mx-auto mb-4" />
+          <h2 className="text-2xl font-bold mb-4">Wallet non enregistré</h2>
+          <p className="text-muted-foreground mb-6">
+            Votre wallet n'est pas enregistré. Veuillez d'abord vous inscrire pour accéder aux LP tokens.
+          </p>
+          <Button onClick={() => window.location.href = "/"}>
+            S'inscrire maintenant
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  const pendingTokens = lpTokens.filter(token => token.status === "pending");
+  const claimedTokens = lpTokens.filter(token => token.status === "claimed");
+  const totalLpAmount = lpTokens.reduce((sum, token) => sum + parseFloat(token.amount), 0);
+  const availableLpAmount = pendingTokens.reduce((sum, token) => sum + parseFloat(token.amount), 0);
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="flex flex-col space-y-6">
+        {/* Header */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Coins className="w-8 h-8 text-primary" />
+            <div>
+              <h1 className="text-3xl font-bold">Mes LP Tokens</h1>
+              {registration && (
+                <p className="text-muted-foreground">
+                  Téléphone: {registration.phoneNumber}
+                </p>
+              )}
+            </div>
+          </div>
+          <Button
+            onClick={refreshData}
+            disabled={isRefreshing}
+            variant="outline"
+            size="sm"
+            data-testid="button-refresh"
+          >
+            <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+            Actualiser
+          </Button>
+        </div>
+
+        {isLoading ? (
+          <div className="text-center py-8">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+            <p className="mt-2 text-muted-foreground">Chargement des LP tokens...</p>
+          </div>
+        ) : (
+          <>
+            {/* Stats Summary */}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-lg">Résumé de vos LP Tokens</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-primary" data-testid="text-total-lp-tokens">
+                      {lpTokens.length}
+                    </div>
+                    <div className="text-sm text-muted-foreground">Total LP Tokens</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-yellow-600" data-testid="text-available-amount">
+                      {availableLpAmount.toLocaleString()}
+                    </div>
+                    <div className="text-sm text-muted-foreground">Disponibles</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-green-600" data-testid="text-claimed-amount">
+                      {(totalLpAmount - availableLpAmount).toLocaleString()}
+                    </div>
+                    <div className="text-sm text-muted-foreground">Déjà réclamés</div>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Available LP Tokens for Claim */}
+            {pendingTokens.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-yellow-600">
+                    <Coins className="w-5 h-5" />
+                    LP Tokens disponibles ({pendingTokens.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {pendingTokens.map((token) => (
+                      <div
+                        key={token.id}
+                        className="border rounded-lg p-4 bg-yellow-50 border-yellow-200"
+                        data-testid={`available-token-${token.id}`}
+                      >
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                          <div className="flex items-center gap-2">
+                            {getStatusIcon(token.status)}
+                            <div>
+                              <p className="font-medium text-yellow-600">
+                                {parseFloat(token.amount).toLocaleString()} LP
+                              </p>
+                              <p className="text-xs text-muted-foreground">Montant</p>
+                            </div>
+                          </div>
+                          
+                          <div>
+                            <p className="text-sm" data-testid={`token-date-${token.id}`}>
+                              {formatDate(token.createdAt)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">Créé le</p>
+                          </div>
+                          
+                          <div>
+                            {getStatusBadge(token.status)}
+                          </div>
+                          
+                          <div className="flex justify-end">
+                            <Button
+                              onClick={() => claimLpToken(token)}
+                              disabled={claimingTokenIds.has(token.id)}
+                              size="sm"
+                              data-testid={`button-claim-${token.id}`}
+                            >
+                              {claimingTokenIds.has(token.id) ? (
+                                <>
+                                  <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                                  Réclamation...
+                                </>
+                              ) : (
+                                <>
+                                  <Coins className="w-4 h-4 mr-2" />
+                                  Réclamer
+                                </>
+                              )}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Claimed LP Tokens History */}
+            {claimedTokens.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-green-600">
+                    <CheckCircle className="w-5 h-5" />
+                    LP Tokens réclamés ({claimedTokens.length})
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {claimedTokens.map((token) => (
+                      <div
+                        key={token.id}
+                        className="border rounded-lg p-4 bg-green-50 border-green-200"
+                        data-testid={`claimed-token-${token.id}`}
+                      >
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                          <div className="flex items-center gap-2">
+                            {getStatusIcon(token.status)}
+                            <div>
+                              <p className="font-medium text-green-600">
+                                {parseFloat(token.amount).toLocaleString()} LP
+                              </p>
+                              <p className="text-xs text-muted-foreground">Montant réclamé</p>
+                            </div>
+                          </div>
+                          
+                          <div>
+                            <p className="text-sm">
+                              {formatDate(token.createdAt)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">Date de création</p>
+                          </div>
+                          
+                          <div>
+                            {getStatusBadge(token.status)}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* No tokens message */}
+            {lpTokens.length === 0 && (
+              <Card>
+                <CardContent className="text-center py-12">
+                  <Coins className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+                  <h3 className="text-xl font-semibold mb-2">Aucun LP token disponible</h3>
+                  <p className="text-muted-foreground">
+                    Vous n'avez pas encore de LP tokens associés à votre numéro de téléphone.
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

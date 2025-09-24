@@ -48,15 +48,26 @@ export default function Navbar() {
           {/* Navigation Links */}
           <nav className="hidden md:flex items-center gap-6">
             {!isAdmin && (
-              <Link 
-                href="/" 
-                className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                  location === "/" ? "text-primary-foreground" : "text-primary-foreground/60"
-                }`}
-                data-testid="link-home"
-              >
-                Inscription
-              </Link>
+              <>
+                <Link 
+                  href="/" 
+                  className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                    location === "/" ? "text-primary-foreground" : "text-primary-foreground/60"
+                  }`}
+                  data-testid="link-home"
+                >
+                  Inscription
+                </Link>
+                <Link 
+                  href="/claim-lp-tokens" 
+                  className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                    location === "/claim-lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
+                  }`}
+                  data-testid="link-claim-lp-tokens"
+                >
+                  Mes LP Tokens
+                </Link>
+              </>
             )}
             
             {isAdmin && (
