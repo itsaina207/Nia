@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, PieChart } from "lucide-react";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, PieChart, ArrowDownToLine } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 
@@ -60,6 +60,9 @@ export default function ClaimLpTokens() {
   const [hederaAccountInput, setHederaAccountInput] = useState("");
   const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
   const [tokenStats, setTokenStats] = useState<TokenStats | null>(null);
+  const [redeemDialogOpen, setRedeemDialogOpen] = useState(false);
+  const [redeemAmount, setRedeemAmount] = useState("");
+  const [isRedeeming, setIsRedeeming] = useState(false);
 
   const checkRegistrationAndFetchTokens = async () => {
     if (!accountId) {
@@ -200,6 +203,106 @@ export default function ClaimLpTokens() {
         newSet.delete(lpToken.id);
         return newSet;
       });
+    }
+  };
+
+  const redeemLpTokens = async () => {
+    if (!accountId || !registration) {
+      toast({
+        title: "Erreur",
+        description: "Wallet non connecté ou non enregistré",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const amount = parseFloat(redeemAmount);
+    if (isNaN(amount) || amount <= 0) {
+      toast({
+        title: "Erreur",
+        description: "Veuillez saisir une quantité valide",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const totalClaimedAmount = claimedTokens.reduce((sum, token) => sum + parseFloat(token.amount), 0);
+    if (amount > totalClaimedAmount) {
+      toast({
+        title: "Erreur",
+        description: `Quantité insuffisante. Vous avez ${totalClaimedAmount} LP tokens disponibles.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsRedeeming(true);
+
+    try {
+      const response = await fetch("/api/lp-tokens/redeem", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          walletAddress: accountId,
+          amount: amount.toString(),
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        // Create a detailed success toast with transaction info
+        const toastDescription = (
+          <div className="space-y-2">
+            <p>{result.message || `Vous avez racheté ${amount} LP tokens avec succès !`}</p>
+            {result.transactionId && (
+              <div className="text-sm space-y-1">
+                <p><strong>Transaction ID:</strong> {result.transactionId}</p>
+                <p><strong>Quantité brûlée:</strong> {result.burnedAmount} LP tokens</p>
+                <p><strong>Mobile money:</strong> {result.burnedAmount} unités vers {result.phoneNumber}</p>
+                {result.explorerUrl && (
+                  <p>
+                    <a 
+                      href={result.explorerUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:text-blue-800 underline"
+                    >
+                      🔍 Voir sur HashScan Explorer
+                    </a>
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        );
+        
+        toast({
+          title: "🔥 LP Tokens rachetés !",
+          description: toastDescription,
+          duration: 10000, // Show longer to let user read transaction details
+        });
+        
+        // Close dialog and reset form
+        setRedeemDialogOpen(false);
+        setRedeemAmount("");
+        
+        // Refresh the data to show updated balances
+        await checkRegistrationAndFetchTokens();
+      } else {
+        throw new Error(result.error || "Redemption failed");
+      }
+    } catch (error: any) {
+      console.error("Error redeeming LP tokens:", error);
+      toast({
+        title: "Erreur",
+        description: error.message || "Impossible de racheter les LP tokens",
+        variant: "destructive",
+      });
+    } finally {
+      setIsRedeeming(false);
     }
   };
 
@@ -691,6 +794,134 @@ export default function ClaimLpTokens() {
                         </div>
                       </div>
                     ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Redeem LP Tokens Section */}
+            {claimedTokens.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-orange-600">
+                    <ArrowDownToLine className="w-5 h-5" />
+                    Racheter mes LP Tokens
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    Échangez vos LP tokens réclamés contre du mobile money.
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="bg-orange-50 border border-orange-200 rounded-lg p-4">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="text-center">
+                          <div className="text-2xl font-bold text-orange-600" data-testid="text-redeemable-amount">
+                            {claimedTokens.reduce((sum, token) => sum + parseFloat(token.amount), 0).toLocaleString()}
+                          </div>
+                          <div className="text-sm text-muted-foreground">LP Tokens disponibles</div>
+                        </div>
+                        <div className="text-center">
+                          <div className="text-2xl font-bold text-green-600">
+                            1:1
+                          </div>
+                          <div className="text-sm text-muted-foreground">Taux de change</div>
+                        </div>
+                        <div className="text-center">
+                          <div className="text-lg font-medium text-muted-foreground">
+                            {registration?.phoneNumber}
+                          </div>
+                          <div className="text-sm text-muted-foreground">Mobile money vers</div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <Dialog open={redeemDialogOpen} onOpenChange={setRedeemDialogOpen}>
+                      <DialogTrigger asChild>
+                        <Button 
+                          variant="outline" 
+                          className="w-full border-orange-500 text-orange-600 hover:bg-orange-50"
+                          data-testid="button-open-redeem-dialog"
+                        >
+                          <ArrowDownToLine className="w-4 h-4 mr-2" />
+                          Racheter LP Tokens
+                        </Button>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Racheter LP Tokens</DialogTitle>
+                          <DialogDescription>
+                            Entrez le nombre de LP tokens que vous souhaitez racheter contre du mobile money.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="grid gap-4 py-4">
+                          <div className="space-y-2">
+                            <Label htmlFor="redeem-amount">Quantité à racheter</Label>
+                            <Input
+                              id="redeem-amount"
+                              type="number"
+                              placeholder="ex: 100"
+                              value={redeemAmount}
+                              onChange={(e) => setRedeemAmount(e.target.value)}
+                              min="1"
+                              max={claimedTokens.reduce((sum, token) => sum + parseFloat(token.amount), 0)}
+                              data-testid="input-redeem-amount"
+                            />
+                            <p className="text-sm text-muted-foreground">
+                              Maximum disponible: {claimedTokens.reduce((sum, token) => sum + parseFloat(token.amount), 0).toLocaleString()} LP tokens
+                            </p>
+                          </div>
+                          
+                          {redeemAmount && !isNaN(parseFloat(redeemAmount)) && parseFloat(redeemAmount) > 0 && (
+                            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                              <div className="text-sm space-y-1">
+                                <div className="flex justify-between">
+                                  <span>LP Tokens à racheter:</span>
+                                  <span className="font-medium">{parseFloat(redeemAmount).toLocaleString()}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Mobile money à recevoir:</span>
+                                  <span className="font-medium text-green-600">{parseFloat(redeemAmount).toLocaleString()} unités</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span>Téléphone destinataire:</span>
+                                  <span className="font-medium">{registration?.phoneNumber}</span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                        <DialogFooter>
+                          <Button
+                            variant="outline"
+                            onClick={() => {
+                              setRedeemDialogOpen(false);
+                              setRedeemAmount("");
+                            }}
+                          >
+                            Annuler
+                          </Button>
+                          <Button
+                            onClick={redeemLpTokens}
+                            disabled={isRedeeming || !redeemAmount || parseFloat(redeemAmount) <= 0}
+                            className="bg-orange-600 hover:bg-orange-700"
+                            data-testid="button-confirm-redeem"
+                          >
+                            {isRedeeming ? (
+                              <>
+                                <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                                Rachat en cours...
+                              </>
+                            ) : (
+                              <>
+                                <ArrowDownToLine className="w-4 h-4 mr-2" />
+                                Confirmer le rachat
+                              </>
+                            )}
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
                   </div>
                 </CardContent>
               </Card>
