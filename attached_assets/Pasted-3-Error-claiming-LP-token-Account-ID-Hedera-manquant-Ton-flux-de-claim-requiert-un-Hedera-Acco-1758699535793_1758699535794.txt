@@ -1,0 +1,87 @@
+3) Error claiming LP token: Account ID Hedera manquant…
+
+Ton flux de “claim” requiert un Hedera Account ID (0.0.x). Il faut :
+
+Soit le demander dans ton UI (champ obligatoire).
+
+Soit résoudre automatiquement une adresse 0x… → 0.0.x via Mirror Node si l’utilisateur colle une adresse EVM.
+
+A. Résolveur 0x → 0.0.x (prêt à l’emploi)
+// src/utils/hederaResolver.ts
+const MIRROR = {
+  mainnet: 'https://mainnet-public.mirrornode.hedera.com/api/v1',
+  testnet: 'https://testnet.mirrornode.hedera.com/api/v1',
+  previewnet: 'https://previewnet.mirrornode.hedera.com/api/v1',
+} as const;
+
+export async function resolveToAccountId(
+  input: string,
+  network: keyof typeof MIRROR = 'mainnet'
+): Promise<string> {
+  if (/^0\.0\.\d+$/.test(input)) return input; // déjà un Account ID
+  const res = await fetch(`${MIRROR[network]}/accounts/${encodeURIComponent(input)}`);
+  if (!res.ok) throw new Error(`Mirror lookup failed (${res.status})`);
+  const data = await res.json();
+  const account = data?.account;
+  if (!account || !/^0\.0\.\d+$/.test(account)) {
+    throw new Error('Impossible de résoudre en Hedera Account ID');
+  }
+  return account;
+}
+
+B. Garde-fou au moment du “claim”
+
+Dans ta page ClaimLpTokens.tsx, avant d’envoyer la tx :
+
+import { resolveToAccountId } from '../utils/hederaResolver';
+
+async function claimLpToken(rawInputFromUser: string, network: 'mainnet'|'testnet'|'previewnet'='mainnet') {
+  try {
+    // 1) Résoudre ce que l’utilisateur a fourni (0.0.x OU 0x...)
+    const accountId = await resolveToAccountId(rawInputFromUser, network);
+
+    // 2) (Optionnel mais recommandé) vérifier l’association au token
+    //    pour éviter les échecs d’airdrop
+    // const isAssoc = await isAssociated(accountId, TOKEN_ID, network);
+    // if (!isAssoc) throw new Error("Ce compte n'est pas associé au token HTS.");
+
+    // 3) Continuer le flux de claim/airdrop avec accountId
+    await actuallySendClaim(accountId); // ← ta fonction existante
+    return { ok: true, accountId };
+  } catch (e: any) {
+    console.error('Error claiming LP token:', e);
+    throw new Error(
+      e?.message ??
+      "Erreur inconnue pendant le claim. Vérifie l'Account ID Hedera (format 0.0.x)."
+    );
+  }
+}
+
+
+Et dans l’UI (formulaire) :
+
+Label : “Hedera Account ID (0.0.x) ou adresse EVM (0x…)”
+
+Place un hint “Si vous collez une adresse 0x, nous la convertirons automatiquement”.
+
+C. Si tu veux forcer la présence d’un Account ID côté “registration”
+
+Mets à jour le schéma (BDD) : hedera_account_id VARCHAR(32) non nul.
+
+Si un user saisit 0x…, résous et stocke 0.0.x.
+
+Lors du “claim”, n’utilise que 0.0.x (source de vérité).
+
+Checklist rapide
+
+ Ajout du polyfill buffer (vite config + main.tsx).
+
+ UI : champ unique “Hedera Account ID (0.0.x) ou 0x…”.
+
+ Backend/front : resolveToAccountId() avant toute création de “pending airdrop”/claim.
+
+ (Optionnel) Vérifier pré-association au token HTS pour réduire les erreurs.
+
+ (Prod) Builder l’app (pour faire disparaître le warning Lit).
+
+Si tu me donnes ton ClaimLpTokens.tsx (autour de la ligne ~183), je te renvoie la version corrigée complète avec ces gardes-fous intégrés.
