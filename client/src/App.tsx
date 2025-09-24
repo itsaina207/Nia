@@ -7,6 +7,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import TokenManagement from "@/pages/TokenManagement";
 import MobileMoneyLogs from "@/pages/MobileMoneyLogs";
+import LpTokenManagement from "@/pages/LpTokenManagement";
 import Registration from "@/pages/Registration";
 import AdminLogin from "@/pages/AdminLogin";
 import Navbar from "@/components/Navbar";
@@ -28,6 +29,11 @@ function Router() {
       <Route path="/admin/mobile-money-logs">
         <AdminRoute>
           <MobileMoneyLogs />
+        </AdminRoute>
+      </Route>
+      <Route path="/admin/lp-tokens">
+        <AdminRoute>
+          <LpTokenManagement />
         </AdminRoute>
       </Route>
       <Route component={NotFound} />

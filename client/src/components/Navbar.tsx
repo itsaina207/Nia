@@ -79,6 +79,15 @@ export default function Navbar() {
                 >
                   Mobile Money Logs
                 </Link>
+                <Link 
+                  href="/admin/lp-tokens" 
+                  className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                    location === "/admin/lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
+                  }`}
+                  data-testid="link-admin-lp-tokens"
+                >
+                  LP Tokens
+                </Link>
               </>
             )}
           </nav>
