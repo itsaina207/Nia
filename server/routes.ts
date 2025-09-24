@@ -935,6 +935,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Meta transaction: Redeem LP tokens without user paying gas fees
+  app.post("/api/tokens/redeem", async (req, res) => {
+    try {
+      const { walletAddress, amount } = req.body;
+      
+      if (!walletAddress || !amount) {
+        return res.status(400).json({
+          success: false,
+          error: "walletAddress and amount are required"
+        });
+      }
+
+      // Verify user has sufficient LP token claims
+      const lpTokenClaims = await storage.getLpTokenClaimsByWallet(walletAddress);
+      const totalClaimedTokens = lpTokenClaims.reduce(
+        (sum, claim) => sum + (claim.lpToken ? parseFloat(claim.lpToken.amount) : 0), 
+        0
+      );
+
+      if (amount > totalClaimedTokens) {
+        return res.status(400).json({
+          success: false,
+          error: `Insufficient LP tokens. You have ${totalClaimedTokens}, trying to redeem ${amount}`
+        });
+      }
+
+      // Get treasury account from environment
+      const treasuryAccountId = process.env.HEDERA_ACCOUNT_ID;
+      
+      if (!treasuryAccountId) {
+        return res.status(500).json({
+          success: false,
+          error: "Treasury account not configured"
+        });
+      }
+
+      // Use meta transaction to transfer from user to treasury
+      // Backend pays the gas fees, not the user
+      const result = await hederaService.transferTokenFromTreasury(
+        walletAddress, 
+        treasuryAccountId,
+        LP_TOKEN_ID, 
+        Math.floor(amount)
+      );
+
+      if (result.success) {
+        console.log(`Meta transaction successful: ${amount} LP tokens from ${walletAddress} to ${treasuryAccountId}`);
+        
+        res.json({
+          success: true,
+          transactionId: result.transactionId,
+          amount: Math.floor(amount),
+          from: walletAddress,
+          to: treasuryAccountId
+        });
+      } else {
+        throw new Error("Meta transaction failed");
+      }
+
+    } catch (error: any) {
+      console.error("Error in meta transaction redeem:", error);
+      res.status(500).json({
+        success: false,
+        error: error.message
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
