@@ -377,12 +377,12 @@ export default function RedeemLpTokens() {
                   </CardContent>
                 </Card>
 
-                {/* Simplified Process */}
+                {/* Meta-transaction Process */}
                 <Card className="border-green-200 bg-green-50/50">
                   <CardHeader>
                     <CardTitle className="flex items-center gap-2 text-green-600">
                       <AlertCircle className="w-5 h-5" />
-                      Transfert Direct Simplifié (HTS Native)
+                      Meta-transactions HTS (Scheduled Transactions)
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
@@ -390,15 +390,33 @@ export default function RedeemLpTokens() {
                       <div className="p-4 border rounded-lg bg-white border-green-200">
                         <div className="flex items-center gap-3 mb-2">
                           <div className="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold bg-green-600 text-white">
-                            ✓
+                            1
                           </div>
-                          <span className="font-medium">Transfert Direct</span>
+                          <span className="font-medium">Vous créez une scheduled transaction</span>
                         </div>
-                        <p className="text-sm text-muted-foreground mb-3">
-                          Transférez directement vos LP tokens au treasury pour l'échange
+                        <p className="text-sm text-gray-600 pl-9">
+                          Votre wallet signe la transaction programmée, mais ne paie pas les frais.
                         </p>
-                        <div className="text-sm text-green-600">
-                          ✅ Pas d'approbation nécessaire - HTS natif simplifié !
+                      </div>
+                      
+                      <div className="p-4 border rounded-lg bg-white border-green-200">
+                        <div className="flex items-center gap-3 mb-2">
+                          <div className="w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold bg-green-600 text-white">
+                            2
+                          </div>
+                          <span className="font-medium">Le backend exécute la transaction</span>
+                        </div>
+                        <p className="text-sm text-gray-600 pl-9">
+                          Notre service backend signe et exécute automatiquement la transaction programmée, en payant les frais pour vous.
+                        </p>
+                      </div>
+                      
+                      <div className="bg-green-100 border border-green-300 rounded-lg p-3 mt-4">
+                        <div className="flex items-center gap-2">
+                          <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                          <p className="text-sm font-semibold text-green-700">
+                            ✅ Meta-transactions activées - Frais payés automatiquement !
+                          </p>
                         </div>
                       </div>
                     </div>
