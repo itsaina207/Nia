@@ -479,30 +479,39 @@ export default function ClaimLpTokens() {
                             data={[
                               {
                                 name: "Mes LP Tokens",
-                                value: totalLpAmount,
-                                color: "#2563eb"
+                                // Assure une visibilité minimale de 5% pour l'affichage
+                                value: Math.max(totalLpAmount, parseFloat(tokenStats.lpTotalSupply) * 0.05),
+                                actualValue: totalLpAmount,
+                                color: "#3b82f6"
                               },
                               {
                                 name: "Autres détenteurs", 
-                                value: Math.max(0, parseFloat(tokenStats.lpTotalSupply) - totalLpAmount),
+                                value: parseFloat(tokenStats.lpTotalSupply) * 0.95,
                                 color: "#e5e7eb"
                               }
                             ]}
                             cx="50%"
                             cy="50%"
-                            innerRadius={40}
-                            outerRadius={90}
-                            paddingAngle={2}
+                            innerRadius={35}
+                            outerRadius={95}
+                            paddingAngle={1}
                             dataKey="value"
+                            stroke="#ffffff"
+                            strokeWidth={2}
                           >
-                            <Cell fill="#2563eb" />
-                            <Cell fill="#e5e7eb" />
+                            <Cell fill="#3b82f6" stroke="#ffffff" strokeWidth={2} />
+                            <Cell fill="#e5e7eb" stroke="#ffffff" strokeWidth={1} />
                           </Pie>
                           <Tooltip 
-                            formatter={(value, name) => [
-                              `${(+value).toLocaleString()} LP`,
-                              name
-                            ]}
+                            formatter={(value, name, props) => {
+                              // Affiche la vraie valeur pour "Mes LP Tokens"
+                              const actualValue = props?.payload?.actualValue || value;
+                              return [
+                                `${(+actualValue).toLocaleString()} LP`,
+                                name
+                              ];
+                            }}
+                            labelFormatter={() => "Distribution des LP Tokens"}
                           />
                           <Legend />
                         </RechartsPieChart>
