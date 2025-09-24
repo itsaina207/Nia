@@ -585,8 +585,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "LP token already claimed or invalid status" });
       }
       
-      // For now, simulate the token transfer (in real implementation, this would transfer actual Hedera LP tokens)
-      const transactionId = `CLAIM-${Date.now()}`;
+      // For real implementation, this would:
+      // 1. Create LP token on Hedera network
+      // 2. Transfer LP tokens to user's wallet
+      // 3. Get real transaction ID from Hedera
+      
+      // For now, simulate with a realistic transaction ID format
+      const transactionId = `0.0.${Math.floor(Math.random() * 1000000)}@${Math.floor(Date.now() / 1000)}.${Math.floor(Math.random() * 1000000000)}`;
       
       // Create claim record
       const claim = await storage.createLpTokenClaim({
