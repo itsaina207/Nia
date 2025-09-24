@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, users, paymentLogs, tokenOperations, registrations, admins } from "@shared/schema";
+import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type LpToken, type InsertLpToken, type LpTokenClaim, type InsertLpTokenClaim, users, paymentLogs, tokenOperations, registrations, admins, lpTokens, lpTokenClaims } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -29,6 +29,17 @@ export interface IStorage {
   createAdmin(admin: InsertAdmin): Promise<Admin>;
   getAdminByEmail(email: string): Promise<Admin | undefined>;
   getAdmins(): Promise<Admin[]>;
+  
+  // LP Token methods
+  createLpToken(lpToken: InsertLpToken): Promise<LpToken>;
+  getLpTokensByPhone(phoneNumber: string): Promise<LpToken[]>;
+  getLpTokens(): Promise<LpToken[]>;
+  updateLpTokenStatus(id: string, status: string): Promise<void>;
+  
+  // LP Token Claims methods
+  createLpTokenClaim(claim: InsertLpTokenClaim): Promise<LpTokenClaim>;
+  getLpTokenClaims(): Promise<LpTokenClaim[]>;
+  getLpTokenClaimsByWallet(walletAddress: string): Promise<LpTokenClaim[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -37,6 +48,8 @@ export class MemStorage implements IStorage {
   private tokenOperations: Map<string, TokenOperation>;
   private registrations: Map<string, Registration>;
   private admins: Map<string, Admin>;
+  private lpTokens: Map<string, LpToken>;
+  private lpTokenClaims: Map<string, LpTokenClaim>;
 
   constructor() {
     this.users = new Map();
@@ -44,6 +57,8 @@ export class MemStorage implements IStorage {
     this.tokenOperations = new Map();
     this.registrations = new Map();
     this.admins = new Map();
+    this.lpTokens = new Map();
+    this.lpTokenClaims = new Map();
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -144,6 +159,62 @@ export class MemStorage implements IStorage {
       (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
     );
   }
+
+  async createLpToken(insertLpToken: InsertLpToken): Promise<LpToken> {
+    const id = randomUUID();
+    const lpToken: LpToken = { 
+      ...insertLpToken,
+      status: insertLpToken.status ?? "pending",
+      baseTokenId: insertLpToken.baseTokenId ?? "0.0.6887879",
+      id, 
+      createdAt: new Date() 
+    };
+    this.lpTokens.set(id, lpToken);
+    return lpToken;
+  }
+
+  async getLpTokensByPhone(phoneNumber: string): Promise<LpToken[]> {
+    return Array.from(this.lpTokens.values()).filter(
+      (lpToken) => lpToken.phoneNumber === phoneNumber
+    ).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getLpTokens(): Promise<LpToken[]> {
+    return Array.from(this.lpTokens.values()).sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
+  }
+
+  async updateLpTokenStatus(id: string, status: string): Promise<void> {
+    const lpToken = this.lpTokens.get(id);
+    if (lpToken) {
+      lpToken.status = status;
+      this.lpTokens.set(id, lpToken);
+    }
+  }
+
+  async createLpTokenClaim(insertClaim: InsertLpTokenClaim): Promise<LpTokenClaim> {
+    const id = randomUUID();
+    const claim: LpTokenClaim = { 
+      ...insertClaim, 
+      id, 
+      claimedAt: new Date() 
+    };
+    this.lpTokenClaims.set(id, claim);
+    return claim;
+  }
+
+  async getLpTokenClaims(): Promise<LpTokenClaim[]> {
+    return Array.from(this.lpTokenClaims.values()).sort(
+      (a, b) => b.claimedAt.getTime() - a.claimedAt.getTime()
+    );
+  }
+
+  async getLpTokenClaimsByWallet(walletAddress: string): Promise<LpTokenClaim[]> {
+    return Array.from(this.lpTokenClaims.values()).filter(
+      (claim) => claim.walletAddress === walletAddress
+    ).sort((a, b) => b.claimedAt.getTime() - a.claimedAt.getTime());
+  }
 }
 
 // Database storage implementation
@@ -227,6 +298,44 @@ class DbStorage implements IStorage {
   async getAdmins(): Promise<Admin[]> {
     return await this.db.select().from(admins)
       .orderBy(desc(admins.createdAt));
+  }
+
+  async createLpToken(insertLpToken: InsertLpToken): Promise<LpToken> {
+    const result = await this.db.insert(lpTokens).values(insertLpToken).returning();
+    return result[0];
+  }
+
+  async getLpTokensByPhone(phoneNumber: string): Promise<LpToken[]> {
+    return await this.db.select().from(lpTokens)
+      .where(eq(lpTokens.phoneNumber, phoneNumber))
+      .orderBy(desc(lpTokens.createdAt));
+  }
+
+  async getLpTokens(): Promise<LpToken[]> {
+    return await this.db.select().from(lpTokens)
+      .orderBy(desc(lpTokens.createdAt));
+  }
+
+  async updateLpTokenStatus(id: string, status: string): Promise<void> {
+    await this.db.update(lpTokens)
+      .set({ status })
+      .where(eq(lpTokens.id, id));
+  }
+
+  async createLpTokenClaim(insertClaim: InsertLpTokenClaim): Promise<LpTokenClaim> {
+    const result = await this.db.insert(lpTokenClaims).values(insertClaim).returning();
+    return result[0];
+  }
+
+  async getLpTokenClaims(): Promise<LpTokenClaim[]> {
+    return await this.db.select().from(lpTokenClaims)
+      .orderBy(desc(lpTokenClaims.claimedAt));
+  }
+
+  async getLpTokenClaimsByWallet(walletAddress: string): Promise<LpTokenClaim[]> {
+    return await this.db.select().from(lpTokenClaims)
+      .where(eq(lpTokenClaims.walletAddress, walletAddress))
+      .orderBy(desc(lpTokenClaims.claimedAt));
   }
 }
 
