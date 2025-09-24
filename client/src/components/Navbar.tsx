@@ -125,17 +125,7 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              {/* Only show admin button on home page or when not on depositor routes */}
-              {location === '/' && (
-                <Button
-                  variant="ghost"
-                  onClick={() => setLocation("/admin/login")}
-                  className="text-primary-foreground hover:text-primary-foreground/80"
-                  data-testid="button-admin-login"
-                >
-                  Admin
-                </Button>
-              )}
+              {/* Admin button removed from home page since there's already "I am an Admin" card */}
               
               {/* Only show wallet features on depositor routes */}
               {isDepositorRoute && (
