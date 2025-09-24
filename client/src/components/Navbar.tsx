@@ -15,21 +15,29 @@ export default function Navbar() {
   const { isAdmin, admin, logout: adminLogout } = useAdmin();
   const [location, setLocation] = useLocation();
   
-  // Check if wallet is registered when on claim-lp-tokens page
+  // Check if wallet is registered when on depositor pages
   const { data: registrationCheck } = useQuery({
     queryKey: ["/api/registrations/wallet", accountId],
-    enabled: !!accountId && location === '/claim-lp-tokens',
+    enabled: !!accountId && (location === '/claim-lp-tokens' || location === '/redeem-lp-tokens'),
+  });
+  
+  // Check if wallet has claimed LP tokens for redeem functionality
+  const { data: lpTokenClaims } = useQuery({
+    queryKey: ["/api/lp-token-claims/wallet", accountId],
+    enabled: !!accountId && registrationCheck && typeof registrationCheck === 'object' && 'isRegistered' in registrationCheck && (registrationCheck as any).isRegistered,
   });
   
   const isAlreadyRegistered = registrationCheck && typeof registrationCheck === 'object' && registrationCheck !== null && 'isRegistered' in registrationCheck ? (registrationCheck as any).isRegistered : false;
+  const hasClaimedTokens = lpTokenClaims && typeof lpTokenClaims === 'object' && lpTokenClaims !== null && 'claims' in lpTokenClaims && Array.isArray((lpTokenClaims as any).claims) && (lpTokenClaims as any).claims.length > 0;
   
   // Show wallet and depositor features only on depositor routes
-  const isDepositorRoute = location === '/registration' || location === '/claim-lp-tokens';
+  const isDepositorRoute = location === '/registration' || location === '/claim-lp-tokens' || location === '/redeem-lp-tokens';
   const showWalletFeatures = isDepositorRoute || isAdmin;
   
   // Determine which depositor links to show based on registration status and wallet connection
   const showRegistrationLink = location === '/registration' || (location === '/claim-lp-tokens' && accountId && !isAlreadyRegistered);
-  const showLpTokensLink = (location === '/claim-lp-tokens' && accountId) || (location === '/registration' && accountId && isAlreadyRegistered);
+  const showLpTokensLink = (location === '/claim-lp-tokens' && accountId) || (location === '/registration' && accountId && isAlreadyRegistered) || (location === '/redeem-lp-tokens' && accountId);
+  const showRedeemLink = (location === '/redeem-lp-tokens' && accountId && hasClaimedTokens) || (location === '/claim-lp-tokens' && accountId && hasClaimedTokens);
 
   const handleConnect = async () => {
     setOpen(true);
@@ -87,6 +95,17 @@ export default function Navbar() {
                       data-testid="link-claim-lp-tokens"
                     >
                       My LP Tokens
+                    </Link>
+                  )}
+                  {showRedeemLink && (
+                    <Link 
+                      href="/redeem-lp-tokens" 
+                      className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                        location === "/redeem-lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
+                      }`}
+                      data-testid="link-redeem-lp-tokens"
+                    >
+                      Redeem LP Tokens
                     </Link>
                   )}
                 </>
