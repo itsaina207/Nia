@@ -1,0 +1,194 @@
+Vue d’ensemble (pattern validé MetaMask-only)
+
+MetaMask ne peut pas appeler HTS directement. La solution propre est :
+
+Déployer un contrat EVM “Router/Vault” qui parle à la precompile HTS (le “pont” EVM↔HTS).
+
+Donner au contrat les droits nécessaires sur ton LP HTS :
+
+supplyKey (= le contrat devient la supplyKey ou reçoit le rôle/clé qui lui permet de brûler),
+
+association au token, éventuellement KYC si activé.
+
+Flux en 2 clics MetaMask :
+
+(one-time) approveLP(amount) : l’utilisateur autorise le contrat à déplacer ses LP (HTS allowance via precompile).
+
+redeem(amount) : le contrat transfère les LP de l’utilisateur → trésorerie, brûle ces LP, puis envoie les sous-jacents à l’utilisateur.
+
+Tout est payé par l’appelant (gas HBAR) via MetaMask, et aucun SDK Hedera côté front n’est requis.
+
+1) Préparation réseau MetaMask (évite l’erreur ENS)
+
+Dans ton dApp (ethers v5), utilise le RPC Hedera testnet et neutralise ENS :
+
+import { ethers } from "ethers";
+
+const provider = new ethers.providers.JsonRpcProvider("https://testnet.hashio.io/api");
+(provider as any).resolveName = async () => null;  // Hedera n’a pas d’ENS
+const signer = await provider.send("eth_requestAccounts", []).then(
+  () => new ethers.providers.Web3Provider((window as any).ethereum).getSigner()
+);
+
+
+Ajoute aussi la chaîne Hedera Testnet à MetaMask si besoin (RPC: https://testnet.hashio.io/api, ChainId 0x128? MetaMask la proposera via le site HashPack/Blade ou ton dApp).
+
+2) Contrat EVM (Router/Vault) – squelette
+
+Le contrat appelle la precompile HTS pour : approve, transferFrom/transfer, burn, associate…
+
+NB : ci-dessous, je montre l’intention (interfaces + appels). Recopie l’interface IHederaTokenService de la doc Hedera (précompile HTS) dans ton code et lie-la à l’adresse de la precompile. Tu auras des fonctions du style transferToken, transferTokens, approve, burnToken, etc.
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+/**
+ * Minimaliste: à remplacer par l’interface officielle de la precompile HTS.
+ * (fonction signatures : approve(token, spender, amount), transferToken(token, from, to, amount),
+ *  burnToken(token, amount, serials[] pour NFT), associateToken(account, token), etc.)
+ */
+interface IHederaTokenService {
+    // Exemples d’empreintes attendues (à adapter depuis la doc Hedera)
+    function approve(address token, address spender, uint256 amount) external returns (int64);
+    function transferToken(address token, address from, address to, int64 amount) external returns (int64);
+    function burnToken(address token, int64 amount, int64[] calldata serials) external returns (int64);
+    function isToken(address token) external view returns (bool); // utile pour sanity checks
+}
+
+contract LPRedeemRouter {
+    address public immutable LP;         // adresse “EVM” du token HTS (format mirror)
+    address public immutable TREASURY;   // compte trésorerie (alias EVM du 0.0.xxxx)
+    address public owner;
+
+    // Precompile HTS (renseigne l’adresse officielle de la precompile ici)
+    IHederaTokenService constant hts = IHederaTokenService(0x1670000000000000000000000000000000000000); // <— remplace par l’adresse exacte de la HTS precompile
+
+    // Sous-jacents à envoyer à l’utilisateur après burn (HBAR ou autres HTS token mirror)
+    address public UNDERLYING_TOKEN; // optionnel si tu paies en HBAR, sinon setToken…
+
+    modifier onlyOwner() { require(msg.sender == owner, "not owner"); _; }
+
+    constructor(address _lp, address _treasury, address _underlying) {
+      owner = msg.sender;
+      LP = _lp;
+      TREASURY = _treasury;
+      UNDERLYING_TOKEN = _underlying; // peut être address(0) si HBAR (alors enverras HBAR en native)
+      // Assure-toi que le contrat est associé au LP et possède la supplyKey/role requis coté HTS.
+    }
+
+    /** 
+     * (1) L’utilisateur appelle approveLP côté dApp/ethers:
+     *     router.approveLP(amount) => le CONTRAT appelle la precompile pour mettre l’allowance user->router ?
+     *     NB: Approve doit être signé par l’USER; on expose plutôt un helper qui fait un call via delegate ?
+     *     En pratique: on fait directement l’approve côté front via une fonction du contrat qui wrappe la precompile
+     *     et forward `msg.sender` comme owner de l’allowance (la precompile infère le payer = msg.sender).
+     */
+    function approveLP(uint256 amount) external {
+        // l’utilisateur (msg.sender) autorise CE contrat (address(this)) à déplacer ses LP
+        int64 rc = hts.approve(LP, address(this), amount);
+        require(rc == 22 || rc == 0, "HTS approve failed"); // codes à ajuster selon retour HTS
+    }
+
+    /**
+     * (2) redeem:
+     *  - transfer LP user -> TREASURY (via allowance)
+     *  - burn LP depuis TREASURY
+     *  - envoyer sous-jacents à l’utilisateur
+     */
+    function redeem(uint256 amount) external {
+        // a) déplacer les LP (user -> treasury) via precompile (utilise l’allowance)
+        // Sur Hedera, selon l’API, tu peux avoir un `transferToken` qui consomme l’allowance
+        // ou un `transferFrom` dédié; adapte en fonction de l’interface réelle.
+        int64 rc1 = hts.transferToken(LP, msg.sender, TREASURY, int64(int256(amount)));
+        require(rc1 == 22 || rc1 == 0, "LP transfer failed");
+
+        // b) burn depuis la trésorerie (contrat doit détenir supplyKey/role)
+        int64 rc2 = hts.burnToken(LP, int64(int256(amount)), new int64);
+        require(rc2 == 22 || rc2 == 0, "LP burn failed");
+
+        // c) envoyer les sous-jacents à l’utilisateur
+        _payout(msg.sender, amount);
+    }
+
+    function _payout(address to, uint256 amount) internal {
+        if (UNDERLYING_TOKEN == address(0)) {
+            // Payer en HBAR: transfert natif
+            (bool ok, ) = to.call{value: _hbarAmount(amount)}("");
+            require(ok, "HBAR transfer failed");
+        } else {
+            // Payer en token HTS sous-jacent via precompile
+            int64 rc = hts.transferToken(UNDERLYING_TOKEN, TREASURY, to, int64(int256(_underlyingAmount(amount))));
+            require(rc == 22 || rc == 0, "Underlying transfer failed");
+        }
+    }
+
+    function setUnderlying(address t) external onlyOwner { UNDERLYING_TOKEN = t; }
+
+    function _hbarAmount(uint256 lp) internal pure returns (uint256) {
+        // ta formule de conversion LP -> HBAR
+        return lp; 
+    }
+    function _underlyingAmount(uint256 lp) internal pure returns (uint256) {
+        // ta formule LP -> token sous-jacent
+        return lp;
+    }
+
+    receive() external payable {}
+}
+
+
+Points cruciaux :
+
+Adresse de la precompile HTS : remplace 0x167…000 par l’adresse officielle (Hedera la documente).
+
+SupplyKey : dans la conf de ton token HTS LP, mets la supplyKey au contrat (ou accorde le rôle brûlage au contrat) pour que burnToken réussisse.
+
+Associations/KYC : assure-toi que le contrat, la trésorerie et les users sont associés au LP (et KYC si activé), sinon les transferts HTS échouent.
+
+Allowances : l’utilisateur doit faire approveLP(amount) (one-time ou à chaque fois) avant redeem(amount).
+
+3) Front (ethers + MetaMask) – 2 appels simples
+import { ethers } from "ethers";
+import RouterABI from "./RouterABI.json"; // ABI du contrat ci-dessus
+
+const provider = new ethers.providers.JsonRpcProvider("https://testnet.hashio.io/api");
+(provider as any).resolveName = async () => null;
+const web3 = new ethers.providers.Web3Provider((window as any).ethereum);
+await web3.send("eth_requestAccounts", []);
+const signer = web3.getSigner();
+
+const router = new ethers.Contract(ROUTER_ADDRESS, RouterABI, signer);
+
+async function approveLP(amount: string) {
+  const tx = await router.approveLP(ethers.BigNumber.from(amount));
+  const rcpt = await tx.wait();
+  console.log("approveLP ok", rcpt.transactionHash);
+}
+
+async function redeemLP(amount: string) {
+  const tx = await router.redeem(ethers.BigNumber.from(amount));
+  const rcpt = await tx.wait();
+  console.log("redeem ok", rcpt.transactionHash);
+}
+
+4) Résolution de TES erreurs actuelles
+
+transferToken is not a function : normal, MetaMask n’a pas transferToken. On appelle un contrat via ethers.Contract, et le contrat appelle transferToken sur la precompile HTS.
+
+ENS getResolver UNSUPPORTED_OPERATION : neutralise resolveName (snippet plus haut).
+
+401 Unauthorized : côté API, ajoute Authorization/cookies et credentials: 'include'; mais avec l’approche MetaMask-only, tu peux éviter l’API pour la partie on-chain (garde l’API pour la compta/historique si tu veux).
+
+5) Check-list de mise en production
+
+ LP HTS : supplyKey = contrat Router (ou rôle équivalent).
+
+ Associer contrat, trésorerie, users au LP (et aux sous-jacents si tokens).
+
+ Si KYC/Freeze activés, gérer les états (grant KYC, unfreeze).
+
+ Tester le parcours utilisateur : approveLP → redeem.
+
+ Désactiver toute logique ENS dans ethers.
+
+ Ajouter Hedera RPC dans MetaMask.
