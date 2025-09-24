@@ -27,9 +27,9 @@ export default function Navbar() {
   const isDepositorRoute = location === '/registration' || location === '/claim-lp-tokens';
   const showWalletFeatures = isDepositorRoute || isAdmin;
   
-  // Determine which depositor links to show based on registration status
+  // Determine which depositor links to show based on registration status and wallet connection
   const showRegistrationLink = location === '/registration' || (location === '/claim-lp-tokens' && accountId && !isAlreadyRegistered);
-  const showLpTokensLink = location === '/claim-lp-tokens' || (location === '/registration' && accountId && isAlreadyRegistered);
+  const showLpTokensLink = (location === '/claim-lp-tokens' && accountId) || (location === '/registration' && accountId && isAlreadyRegistered);
 
   const handleConnect = async () => {
     setOpen(true);
