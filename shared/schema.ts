@@ -71,6 +71,9 @@ export const insertRegistrationSchema = createInsertSchema(registrations).pick({
   walletAddress: true,
   hederaAccountId: true,
   phoneNumber: true,
+}).extend({
+  // Allow flexible input - can be EVM address (0x...) or Account ID (0.0.x)
+  walletInput: z.string().optional(), // Raw user input for resolution
 });
 
 export type InsertRegistration = z.infer<typeof insertRegistrationSchema>;

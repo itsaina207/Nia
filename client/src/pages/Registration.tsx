@@ -18,8 +18,13 @@ const registrationSchema = z.object({
     .min(1, "Le numéro de téléphone est obligatoire")
     .regex(/^[\+]?[1-9][\d]{0,15}$/, "Format de téléphone invalide"),
   hederaAccountId: z.string()
-    .min(1, "L'Account ID Hedera est obligatoire")
-    .regex(/^0\.0\.[0-9]+$/, "Format Account ID invalide (ex: 0.0.123456)")
+    .min(1, "L'Account ID Hedera ou adresse EVM est obligatoire")
+    .refine((value) => {
+      // Accept both Hedera Account ID (0.0.x) and EVM address (0x...)
+      const accountIdPattern = /^0\.0\.[0-9]+$/;
+      const evmAddressPattern = /^0x[a-fA-F0-9]{40}$/;
+      return accountIdPattern.test(value) || evmAddressPattern.test(value);
+    }, "Format invalide. Utilisez un Account ID Hedera (0.0.123456) ou une adresse EVM (0x...)")
 });
 
 type RegistrationForm = z.infer<typeof registrationSchema>;
@@ -188,17 +193,17 @@ export default function Registration() {
                       name="hederaAccountId"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Account ID Hedera</FormLabel>
+                          <FormLabel>Account ID Hedera ou Adresse EVM</FormLabel>
                           <FormControl>
                             <Input
-                              placeholder="0.0.123456"
+                              placeholder="0.0.123456 ou 0x1234..."
                               {...field}
                               data-testid="input-hedera-account"
                             />
                           </FormControl>
                           <FormMessage />
                           <p className="text-xs text-muted-foreground">
-                            📝 Votre Account ID Hedera (requis pour recevoir les airdrops LP tokens)
+                            📝 Votre Account ID Hedera (0.0.x) ou adresse EVM (0x...). L'adresse sera automatiquement résolue.
                           </p>
                         </FormItem>
                       )}

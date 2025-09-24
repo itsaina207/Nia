@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { hederaService } from "./hederaService";
 import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema } from "@shared/schema";
+import { resolveToAccountId, isAssociated, validateAccountInput, type HederaNetwork } from "./hederaResolver";
 
 // Phone number normalization utilities for Madagascar
 function normalizePhoneNumber(phone: string): { international: string; local: string } {
@@ -599,11 +600,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      console.log(`🪂 Airdropping ${lpToken.amount} LP tokens (${LP_TOKEN_ID}) to Hedera account ${registration.hederaAccountId}...`);
+      console.log(`🪂 Preparing airdrop of ${lpToken.amount} LP tokens (${LP_TOKEN_ID}) to Hedera account ${registration.hederaAccountId}...`);
+      
+      const network: HederaNetwork = "testnet";
+      
+      // Step 1: Verify token association before airdrop
+      try {
+        const associated = await isAssociated(registration.hederaAccountId, LP_TOKEN_ID, network);
+        if (!associated) {
+          return res.status(400).json({
+            error: `Le compte Hedera ${registration.hederaAccountId} n'est pas associé au token ${LP_TOKEN_ID}. L'utilisateur doit d'abord associer le token dans son wallet.`,
+            tokenId: LP_TOKEN_ID,
+            accountId: registration.hederaAccountId,
+            associationRequired: true
+          });
+        }
+        console.log(`✅ Token ${LP_TOKEN_ID} is associated with account ${registration.hederaAccountId}`);
+      } catch (error: any) {
+        console.error(`❌ Failed to verify token association:`, error);
+        return res.status(500).json({
+          error: "Impossible de vérifier l'association du token. Vérifiez que votre Account ID Hedera est valide.",
+          details: error.message
+        });
+      }
       
       let transactionId, pendingAirdrops;
       try {
-        // Airdrop the exact amount of LP tokens to user's Hedera account
+        // Step 2: Airdrop the exact amount of LP tokens to user's Hedera account
+        console.log(`🪂 Airdropping ${lpToken.amount} LP tokens to ${registration.hederaAccountId}...`);
         const airdropResult = await hederaService.airdropTokens(LP_TOKEN_ID, registration.hederaAccountId, parseInt(lpToken.amount));
         
         if (!airdropResult.success) {
@@ -694,6 +718,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/registrations", async (req, res) => {
     try {
       const validatedData = insertRegistrationSchema.parse(req.body);
+      const network: HederaNetwork = "testnet";
+      
+      let resolvedAccountId: string;
+      
+      // If user provided hederaAccountId, validate and use it
+      if (validatedData.hederaAccountId) {
+        const validation = validateAccountInput(validatedData.hederaAccountId);
+        if (!validation.isValid) {
+          return res.status(400).json({ 
+            error: "Format d'Account ID Hedera invalide. Utilisez le format 0.0.123456 ou une adresse EVM 0x..."
+          });
+        }
+        
+        try {
+          resolvedAccountId = await resolveToAccountId(validatedData.hederaAccountId, network);
+        } catch (error: any) {
+          return res.status(400).json({ 
+            error: `Impossible de résoudre l'Account ID: ${error.message}`
+          });
+        }
+      } else {
+        return res.status(400).json({ 
+          error: "Account ID Hedera requis pour l'inscription"
+        });
+      }
       
       // Check if wallet address is already registered
       const existingRegistration = await storage.getRegistrationByWallet(validatedData.walletAddress);
@@ -704,8 +753,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      const registration = await storage.createRegistration(validatedData);
-      res.json({ success: true, registration });
+      // Create registration with resolved Account ID
+      const registrationData = {
+        ...validatedData,
+        hederaAccountId: resolvedAccountId
+      };
+      
+      const registration = await storage.createRegistration(registrationData);
+      
+      console.log(`\u2705 New registration: wallet ${validatedData.walletAddress} -> Hedera ${resolvedAccountId}`);
+      
+      res.json({ 
+        success: true, 
+        registration,
+        resolvedAccountId
+      });
     } catch (error: any) {
       console.error("Registration error:", error);
       res.status(500).json({ error: error.message || "Inscription échouée" });
