@@ -1,7 +1,7 @@
 import { WalletConnectContext } from "../../../contexts/WalletConnectContext";
 import { useCallback, useContext, useEffect } from 'react';
 import { WalletInterface } from "../walletInterface";
-import { AccountId, ContractExecuteTransaction, ContractId, LedgerId, TokenAssociateTransaction, TokenId, Transaction, TransactionId, TransferTransaction, Client, Hbar, TokenCreateTransaction, TokenMintTransaction, TokenBurnTransaction, TokenSupplyType, TokenType, PrivateKey, PublicKey } from "@hashgraph/sdk";
+import { AccountId, ContractExecuteTransaction, ContractId, LedgerId, TokenAssociateTransaction, TokenId, Transaction, TransactionId, TransferTransaction, Client, Hbar, TokenCreateTransaction, TokenMintTransaction, TokenBurnTransaction, TokenSupplyType, TokenType, PrivateKey, PublicKey, AccountAllowanceApproveTransaction } from "@hashgraph/sdk";
 import { ContractFunctionParameterBuilder } from "../contractFunctionParameterBuilder";
 import { appConfig } from "../../../config";
 import { SignClientTypes } from "@walletconnect/types";
@@ -166,6 +166,19 @@ class WalletConnectWallet implements WalletInterface {
 
     await tokenBurnTx.freezeWithSigner(signer);
     const txResult = await tokenBurnTx.executeWithSigner(signer);
+    return txResult ? txResult.transactionId.toString() : null;
+  }
+
+  async approveTokenAllowance(spenderAccountId: string, tokenId: string, amount: number): Promise<TransactionId | string | null> {
+    const signer = this.getSigner();
+    const ownerAccountId = this.getAccountId();
+
+    const allowanceTx = new AccountAllowanceApproveTransaction()
+      .approveTokenAllowance(tokenId, ownerAccountId, spenderAccountId, amount)
+      .setMaxTransactionFee(new Hbar(20));
+
+    await allowanceTx.freezeWithSigner(signer);
+    const txResult = await allowanceTx.executeWithSigner(signer);
     return txResult ? txResult.transactionId.toString() : null;
   }
 

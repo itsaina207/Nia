@@ -257,6 +257,28 @@ class MetaMaskWallet implements WalletInterface {
     }
   }
 
+  async approveTokenAllowance(spenderAccountId: string, tokenId: string, amount: number) {
+    // For MetaMask, use ERC-20 approve function
+    const hash = await this.executeContractFunction(
+      ContractId.fromString(tokenId),
+      'approve',
+      new ContractFunctionParameterBuilder()
+        .addParam({
+          type: "address",
+          name: "spender",
+          value: spenderAccountId
+        })
+        .addParam({
+          type: "uint256",
+          name: "amount",
+          value: amount
+        }),
+      appConfig.constants.METAMASK_GAS_LIMIT_TRANSFER_FT
+    );
+
+    return hash;
+  }
+
   async disconnect() {
     try {
       const { ethereum } = window as any;

@@ -70,6 +70,8 @@ export default function RedeemLpTokens() {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isRedeeming, setIsRedeeming] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
+  const [isApproved, setIsApproved] = useState(false);
 
   const form = useForm<RedeemFormData>({
     resolver: zodResolver(redeemFormSchema),
@@ -137,11 +139,70 @@ export default function RedeemLpTokens() {
     fetchData();
   }, [accountId]);
 
+  const approveTokens = async () => {
+    if (!accountId || !treasuryInfo || !walletInterface) {
+      toast({
+        title: "Erreur",
+        description: "Wallet non connecté ou treasury introuvable",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsApproving(true);
+
+    try {
+      // Approve a large amount (e.g., 1000000) so user doesn't need to approve again
+      const approvalAmount = 1000000;
+      
+      toast({
+        title: "Approbation en cours...",
+        description: "Veuillez signer la transaction d'approbation dans votre wallet",
+      });
+
+      // Use wallet to approve treasury to spend LP tokens
+      // This requires the user to sign and pay gas fees once
+      const result = await walletInterface.approveTokenAllowance(
+        treasuryInfo.accountId,
+        treasuryInfo.lpTokenId,
+        approvalAmount
+      );
+
+      if (result) {
+        setIsApproved(true);
+        toast({
+          title: "✅ Approbation réussie !",
+          description: "Vous pouvez maintenant racheter vos LP tokens sans frais supplémentaires.",
+        });
+      } else {
+        throw new Error("L'approbation a échoué");
+      }
+    } catch (error: any) {
+      console.error("Error approving tokens:", error);
+      toast({
+        title: "Erreur d'approbation",
+        description: error.message || "Impossible d'approuver les tokens",
+        variant: "destructive",
+      });
+    } finally {
+      setIsApproving(false);
+    }
+  };
+
   const onSubmit = async (data: RedeemFormData) => {
     if (!accountId || !treasuryInfo || !walletInterface) {
       toast({
         title: "Erreur",
         description: "Wallet non connecté ou treasury introuvable",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (!isApproved) {
+      toast({
+        title: "Approbation requise",
+        description: "Vous devez d'abord approuver le treasury à dépenser vos LP tokens",
         variant: "destructive",
       });
       return;
@@ -351,6 +412,67 @@ export default function RedeemLpTokens() {
                   </CardContent>
                 </Card>
 
+                {/* Meta Transaction Steps */}
+                <Card className="border-blue-200 bg-blue-50/50">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2 text-blue-600">
+                      <AlertCircle className="w-5 h-5" />
+                      Processus de Meta Transaction (Sans frais de gas)
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className={`p-4 border rounded-lg ${isApproved ? 'bg-green-50 border-green-200' : 'bg-gray-50 border-gray-200'}`}>
+                          <div className="flex items-center gap-3 mb-2">
+                            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold ${isApproved ? 'bg-green-600 text-white' : 'bg-gray-300 text-gray-600'}`}>
+                              {isApproved ? '✓' : '1'}
+                            </div>
+                            <span className="font-medium">Approbation</span>
+                          </div>
+                          <p className="text-sm text-muted-foreground mb-3">
+                            Autorisez le treasury à dépenser vos LP tokens (frais uniques)
+                          </p>
+                          <Button 
+                            onClick={approveTokens}
+                            disabled={isApproving || isApproved}
+                            variant={isApproved ? "secondary" : "default"}
+                            size="sm"
+                            className="w-full"
+                            data-testid="button-approve-tokens"
+                          >
+                            {isApproving ? (
+                              <>
+                                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                                Approbation...
+                              </>
+                            ) : isApproved ? (
+                              "✅ Approuvé"
+                            ) : (
+                              "Approuver les tokens"
+                            )}
+                          </Button>
+                        </div>
+                        
+                        <div className={`p-4 border rounded-lg ${isApproved ? 'bg-white border-green-200' : 'bg-gray-50 border-gray-200'}`}>
+                          <div className="flex items-center gap-3 mb-2">
+                            <div className={`w-6 h-6 rounded-full flex items-center justify-center text-sm font-bold ${isApproved ? 'bg-blue-600 text-white' : 'bg-gray-300 text-gray-600'}`}>
+                              2
+                            </div>
+                            <span className="font-medium">Rachat</span>
+                          </div>
+                          <p className="text-sm text-muted-foreground mb-3">
+                            Rachetez vos tokens sans payer de frais (backend paie)
+                          </p>
+                          <div className={`text-sm ${isApproved ? 'text-green-600' : 'text-gray-500'}`}>
+                            {isApproved ? "✅ Sans frais de gas pour vous !" : "Approbation requise d'abord"}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
                 {/* Redeem Form */}
                 <Card>
                   <CardHeader>
@@ -360,6 +482,16 @@ export default function RedeemLpTokens() {
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
+                    {!isApproved && (
+                      <Alert className="mb-6 border-orange-200 bg-orange-50/50">
+                        <AlertCircle className="h-4 w-4 text-orange-600" />
+                        <AlertDescription className="text-orange-800">
+                          <strong>Approbation requise:</strong> Vous devez d'abord approuver le treasury dans l'étape 1 
+                          avant de pouvoir racheter vos tokens sans frais.
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                    
                     <Alert className="mb-6">
                       <AlertCircle className="h-4 w-4" />
                       <AlertDescription>
@@ -414,7 +546,7 @@ export default function RedeemLpTokens() {
 
                         <Button
                           type="submit"
-                          disabled={isRedeeming || !treasuryInfo}
+                          disabled={isRedeeming || !treasuryInfo || !isApproved}
                           className="w-full"
                           data-testid="button-redeem-tokens"
                         >

@@ -13,4 +13,7 @@ export interface WalletInterface {
   createToken: (name: string, symbol: string, initialSupply: number) => Promise<TransactionId | string | null>;
   mintToken: (tokenId: TokenId, amount: number) => Promise<TransactionId | string | null>;
   burnToken: (tokenId: TokenId, amount: number) => Promise<TransactionId | string | null>;
+  
+  // Token Allowance
+  approveTokenAllowance: (spenderAccountId: string, tokenId: string, amount: number) => Promise<TransactionId | string | null>;
 }
