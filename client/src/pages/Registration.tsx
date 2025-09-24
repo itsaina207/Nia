@@ -16,7 +16,10 @@ import { CheckCircle, Wallet, Phone } from "lucide-react";
 const registrationSchema = z.object({
   phoneNumber: z.string()
     .min(1, "Le numéro de téléphone est obligatoire")
-    .regex(/^[\+]?[1-9][\d]{0,15}$/, "Format de téléphone invalide")
+    .regex(/^[\+]?[1-9][\d]{0,15}$/, "Format de téléphone invalide"),
+  hederaAccountId: z.string()
+    .min(1, "L'Account ID Hedera est obligatoire")
+    .regex(/^0\.0\.[0-9]+$/, "Format Account ID invalide (ex: 0.0.123456)")
 });
 
 type RegistrationForm = z.infer<typeof registrationSchema>;
@@ -30,7 +33,8 @@ export default function Registration() {
   const form = useForm<RegistrationForm>({
     resolver: zodResolver(registrationSchema),
     defaultValues: {
-      phoneNumber: ""
+      phoneNumber: "",
+      hederaAccountId: ""
     }
   });
 
@@ -41,7 +45,7 @@ export default function Registration() {
   });
 
   const registrationMutation = useMutation({
-    mutationFn: async (data: { walletAddress: string; phoneNumber: string }) => {
+    mutationFn: async (data: { walletAddress: string; phoneNumber: string; hederaAccountId: string }) => {
       const response = await apiRequest("POST", "/api/registrations", data);
       return response.json();
     },
@@ -75,6 +79,7 @@ export default function Registration() {
     registrationMutation.mutate({
       walletAddress: accountId,
       phoneNumber: data.phoneNumber,
+      hederaAccountId: data.hederaAccountId,
     });
   };
 
@@ -174,6 +179,27 @@ export default function Registration() {
                             />
                           </FormControl>
                           <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="hederaAccountId"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Account ID Hedera</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="0.0.123456"
+                              {...field}
+                              data-testid="input-hedera-account"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                          <p className="text-xs text-muted-foreground">
+                            📝 Votre Account ID Hedera (requis pour recevoir les airdrops LP tokens)
+                          </p>
                         </FormItem>
                       )}
                     />

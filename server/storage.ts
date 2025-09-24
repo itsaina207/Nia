@@ -118,7 +118,8 @@ export class MemStorage implements IStorage {
   async createRegistration(insertRegistration: InsertRegistration): Promise<Registration> {
     const id = randomUUID();
     const registration: Registration = { 
-      ...insertRegistration, 
+      ...insertRegistration,
+      hederaAccountId: insertRegistration.hederaAccountId ?? null,
       id, 
       createdAt: new Date() 
     };

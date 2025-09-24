@@ -61,13 +61,15 @@ export type TokenOperation = typeof tokenOperations.$inferSelect;
 
 export const registrations = pgTable("registrations", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  walletAddress: text("wallet_address").notNull().unique(),
+  walletAddress: text("wallet_address").notNull().unique(), // Ethereum wallet address (keep for compatibility)
+  hederaAccountId: text("hedera_account_id"), // Hedera Account ID (0.0.XXXXX) for airdrops - nullable for existing records
   phoneNumber: text("phone_number").notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
 export const insertRegistrationSchema = createInsertSchema(registrations).pick({
   walletAddress: true,
+  hederaAccountId: true,
   phoneNumber: true,
 });
 

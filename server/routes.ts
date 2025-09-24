@@ -592,12 +592,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Real implementation: Airdrop LP tokens on Hedera blockchain
       const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
       
-      console.log(`🪂 Airdropping ${lpToken.amount} LP tokens (${LP_TOKEN_ID}) to wallet ${registration.walletAddress}...`);
+      // Check if user has Hedera Account ID for airdrops
+      if (!registration.hederaAccountId) {
+        return res.status(400).json({ 
+          error: "Account ID Hedera manquant. Veuillez mettre à jour votre inscription avec votre Account ID Hedera pour recevoir les airdrops."
+        });
+      }
+      
+      console.log(`🪂 Airdropping ${lpToken.amount} LP tokens (${LP_TOKEN_ID}) to Hedera account ${registration.hederaAccountId}...`);
       
       let transactionId, pendingAirdrops;
       try {
-        // Airdrop the exact amount of LP tokens to user's wallet
-        const airdropResult = await hederaService.airdropTokens(LP_TOKEN_ID, registration.walletAddress, parseInt(lpToken.amount));
+        // Airdrop the exact amount of LP tokens to user's Hedera account
+        const airdropResult = await hederaService.airdropTokens(LP_TOKEN_ID, registration.hederaAccountId, parseInt(lpToken.amount));
         
         if (!airdropResult.success) {
           throw new Error(`Failed to airdrop LP tokens`);
@@ -641,7 +648,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update LP token status to airdropped (not claimed yet)
       await storage.updateLpTokenStatus(lpToken.id, "airdropped");
       
-      console.log(`✅ ${lpToken.amount} LP aMGA tokens airdropped to ${walletAddress} for phone ${registration.phoneNumber}. TX: ${transactionId}`);
+      console.log(`✅ ${lpToken.amount} LP aMGA tokens airdropped to ${registration.hederaAccountId} for phone ${registration.phoneNumber}. TX: ${transactionId}`);
       
       res.json({
         success: true,
