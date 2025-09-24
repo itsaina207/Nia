@@ -479,28 +479,28 @@ export default function ClaimLpTokens() {
                             data={[
                               {
                                 name: "Mes LP Tokens",
-                                // Assure une visibilité minimale de 5% pour l'affichage
-                                value: Math.max(totalLpAmount, parseFloat(tokenStats.lpTotalSupply) * 0.05),
+                                // Trait minimal mais visible : 0.8% minimum pour l'affichage
+                                value: Math.max(totalLpAmount, parseFloat(tokenStats.lpTotalSupply) * 0.008),
                                 actualValue: totalLpAmount,
-                                color: "#3b82f6"
+                                color: "#2563eb"
                               },
                               {
                                 name: "Autres détenteurs", 
-                                value: parseFloat(tokenStats.lpTotalSupply) * 0.95,
-                                color: "#e5e7eb"
+                                value: parseFloat(tokenStats.lpTotalSupply) - Math.max(totalLpAmount, parseFloat(tokenStats.lpTotalSupply) * 0.008),
+                                color: "#f3f4f6"
                               }
                             ]}
                             cx="50%"
                             cy="50%"
-                            innerRadius={35}
-                            outerRadius={95}
-                            paddingAngle={1}
+                            innerRadius={45}
+                            outerRadius={85}
+                            paddingAngle={0.5}
                             dataKey="value"
                             stroke="#ffffff"
-                            strokeWidth={2}
+                            strokeWidth={1}
                           >
-                            <Cell fill="#3b82f6" stroke="#ffffff" strokeWidth={2} />
-                            <Cell fill="#e5e7eb" stroke="#ffffff" strokeWidth={1} />
+                            <Cell fill="#2563eb" stroke="#ffffff" strokeWidth={1} />
+                            <Cell fill="#f3f4f6" stroke="#ffffff" strokeWidth={0.5} />
                           </Pie>
                           <Tooltip 
                             formatter={(value, name, props) => {
