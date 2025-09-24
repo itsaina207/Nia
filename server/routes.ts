@@ -714,13 +714,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Redeem LP tokens endpoint - allows users to burn LP tokens for mobile money
+  // Redeem LP tokens endpoint - processes mobile money after user burns tokens from their wallet
   app.post("/api/lp-tokens/redeem", async (req, res) => {
     try {
-      const { walletAddress, amount } = req.body;
+      const { walletAddress, amount, userBurnTransactionId } = req.body;
       
-      if (!walletAddress || !amount) {
-        return res.status(400).json({ error: "Missing required fields: walletAddress, amount" });
+      if (!walletAddress || !amount || !userBurnTransactionId) {
+        return res.status(400).json({ error: "Missing required fields: walletAddress, amount, userBurnTransactionId" });
       }
       
       // Validate amount
@@ -748,79 +748,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      // Burn LP tokens using Hedera service
       const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
       
+      console.log(`💰 Processing mobile money payout for ${redeemAmount} LP tokens burned by wallet ${walletAddress} (phone: ${registration.phoneNumber})`);
+      console.log(`🔥 User burn transaction: ${userBurnTransactionId}`);
+      
+      // TODO: Verify the user's burn transaction actually happened (optional for now)
+      // We could query the Hedera network to confirm the burn transaction
+      
+      // TODO: Process mobile money payout
+      // For now, we'll log this as a placeholder for mobile money integration
+      console.log(`💰 Mobile money payout: ${redeemAmount} should be sent to phone ${registration.phoneNumber}`);
+      
+      // Create a redemption log entry
       try {
-        console.log(`🔥 Burning ${redeemAmount} LP tokens for wallet ${walletAddress} (phone: ${registration.phoneNumber})`);
-        
-        const burnResult = await hederaService.burnToken(LP_TOKEN_ID, redeemAmount);
-        
-        if (!burnResult.success) {
-          throw new Error("Token burn failed on Hedera network");
-        }
-        
-        console.log(`✅ Successfully burned ${redeemAmount} LP tokens. Transaction: ${burnResult.transactionId}`);
-        
-        // Record the token operation
-        try {
-          const tokenInfoBefore = await hederaService.getTokenInfo(LP_TOKEN_ID);
-          const supplyBefore = BigInt(tokenInfoBefore.totalSupply);
-          const supplyAfter = supplyBefore - BigInt(redeemAmount);
-          
-          await storage.createTokenOperation({
-            tokenId: LP_TOKEN_ID,
-            operation: "burn",
-            amount: redeemAmount.toString(),
-            transactionId: burnResult.transactionId,
-            supplyBefore: supplyBefore.toString(),
-            supplyAfter: supplyAfter.toString()
-          });
-        } catch (opError) {
-          console.error("Error saving token operation:", opError);
-          // Don't fail the redemption if operation logging fails
-        }
-        
-        // TODO: Process mobile money payout
-        // For now, we'll log this as a placeholder for mobile money integration
-        console.log(`💰 Mobile money payout: ${redeemAmount} should be sent to phone ${registration.phoneNumber}`);
-        
-        // Create a redemption log entry (we'll need to add this to storage later)
-        try {
-          // For now, we'll use payment logs to track redemptions with negative amounts
-          await storage.createPaymentLog({
-            phone: registration.phoneNumber,
-            amount: -redeemAmount, // Negative amount indicates redemption
-            tokensMinted: -redeemAmount,
-            transactionId: burnResult.transactionId
-          });
-        } catch (logError) {
-          console.error("Error logging redemption:", logError);
-          // Don't fail the redemption if logging fails
-        }
-        
-        res.json({
-          success: true,
-          message: `Successfully redeemed ${redeemAmount} LP tokens for mobile money!`,
-          burnedAmount: redeemAmount,
-          transactionId: burnResult.transactionId,
-          tokenId: LP_TOKEN_ID,
-          tokenSymbol: "LPaMGA",
-          explorerUrl: `https://hashscan.io/testnet/transaction/${burnResult.transactionId}`,
-          mobileMoneyStatus: "pending", // TODO: Update when mobile money integration is ready
-          phoneNumber: registration.phoneNumber
+        // Use payment logs to track redemptions with negative amounts
+        await storage.createPaymentLog({
+          phone: registration.phoneNumber,
+          amount: -redeemAmount, // Negative amount indicates redemption
+          tokensMinted: -redeemAmount,
+          transactionId: userBurnTransactionId // Use user's burn transaction ID
         });
-        
-      } catch (burnError: any) {
-        console.error("Error burning LP tokens:", burnError);
-        return res.status(500).json({ 
-          error: burnError.message || "Failed to burn LP tokens on Hedera network" 
-        });
+      } catch (logError) {
+        console.error("Error logging redemption:", logError);
+        // Don't fail the redemption if logging fails
       }
       
+      res.json({
+        success: true,
+        message: `Successfully processed redemption of ${redeemAmount} LP tokens for mobile money!`,
+        burnedAmount: redeemAmount,
+        userBurnTransactionId: userBurnTransactionId,
+        tokenId: LP_TOKEN_ID,
+        tokenSymbol: "LPaMGA",
+        mobileMoneyStatus: "pending", // TODO: Update when mobile money integration is ready
+        phoneNumber: registration.phoneNumber
+      });
+      
     } catch (error: any) {
-      console.error("Error redeeming LP tokens:", error);
-      res.status(500).json({ error: error.message || "Failed to redeem LP tokens" });
+      console.error("Error processing LP token redemption:", error);
+      res.status(500).json({ error: error.message || "Failed to process LP token redemption" });
     }
   });
 

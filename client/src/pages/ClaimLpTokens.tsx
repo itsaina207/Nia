@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, PieChart, ArrowDownToLine } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
+import { TokenId } from "@hashgraph/sdk";
 import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 
 interface LpTokenClaim {
@@ -207,7 +208,7 @@ export default function ClaimLpTokens() {
   };
 
   const redeemLpTokens = async () => {
-    if (!accountId || !registration) {
+    if (!accountId || !registration || !walletInterface) {
       toast({
         title: "Erreur",
         description: "Wallet non connecté ou non enregistré",
@@ -239,6 +240,27 @@ export default function ClaimLpTokens() {
     setIsRedeeming(true);
 
     try {
+      // First, user burns tokens from their wallet
+      const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
+      
+      console.log(`🔥 User burning ${amount} LP tokens from wallet ${accountId}`);
+      
+      toast({
+        title: "🔥 Signature requise",
+        description: "Signez la transaction dans votre wallet pour brûler vos LP tokens",
+        duration: 5000,
+      });
+
+      // Use wallet interface to burn tokens from user's wallet
+      const burnTransactionId = await walletInterface.burnToken(TokenId.fromString(LP_TOKEN_ID), amount);
+      
+      if (!burnTransactionId) {
+        throw new Error("Transaction de burn annulée ou échouée");
+      }
+
+      console.log(`✅ User burned ${amount} LP tokens. Transaction: ${burnTransactionId}`);
+
+      // Then, notify backend about the successful burn for mobile money processing
       const response = await fetch("/api/lp-tokens/redeem", {
         method: "POST",
         headers: {
@@ -247,6 +269,7 @@ export default function ClaimLpTokens() {
         body: JSON.stringify({
           walletAddress: accountId,
           amount: amount.toString(),
+          userBurnTransactionId: burnTransactionId.toString(), // Include user's burn transaction
         }),
       });
 
@@ -257,25 +280,21 @@ export default function ClaimLpTokens() {
         const toastDescription = (
           <div className="space-y-2">
             <p>{result.message || `Vous avez racheté ${amount} LP tokens avec succès !`}</p>
-            {result.transactionId && (
-              <div className="text-sm space-y-1">
-                <p><strong>Transaction ID:</strong> {result.transactionId}</p>
-                <p><strong>Quantité brûlée:</strong> {result.burnedAmount} LP tokens</p>
-                <p><strong>Mobile money:</strong> {result.burnedAmount} unités vers {result.phoneNumber}</p>
-                {result.explorerUrl && (
-                  <p>
-                    <a 
-                      href={result.explorerUrl} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:text-blue-800 underline"
-                    >
-                      🔍 Voir sur HashScan Explorer
-                    </a>
-                  </p>
-                )}
-              </div>
-            )}
+            <div className="text-sm space-y-1">
+              <p><strong>Transaction de burn:</strong> {burnTransactionId.toString()}</p>
+              <p><strong>Quantité brûlée:</strong> {amount} LP tokens</p>
+              <p><strong>Mobile money:</strong> {amount} unités vers {registration.phoneNumber}</p>
+              <p>
+                <a 
+                  href={`https://hashscan.io/testnet/transaction/${burnTransactionId.toString()}`} 
+                  target="_blank" 
+                  rel="noopener noreferrer"
+                  className="text-blue-600 hover:text-blue-800 underline"
+                >
+                  🔍 Voir sur HashScan Explorer
+                </a>
+              </p>
+            </div>
           </div>
         );
         
@@ -292,7 +311,7 @@ export default function ClaimLpTokens() {
         // Refresh the data to show updated balances
         await checkRegistrationAndFetchTokens();
       } else {
-        throw new Error(result.error || "Redemption failed");
+        throw new Error(result.error || "Processing of mobile money failed");
       }
     } catch (error: any) {
       console.error("Error redeeming LP tokens:", error);
