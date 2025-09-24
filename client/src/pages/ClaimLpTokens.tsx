@@ -7,8 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle } from "lucide-react";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, PieChart } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
+import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
 
 interface LpTokenClaim {
   id: string;
@@ -39,6 +40,14 @@ interface Registration {
   createdAt: string;
 }
 
+interface TokenStats {
+  mgaTotalSupply: string;
+  lpTotalSupply: string;
+  totalUserLpTokens: number;
+  mgaTokenId: string;
+  lpTokenId: string;
+}
+
 export default function ClaimLpTokens() {
   const { toast } = useToast();
   const { accountId, walletInterface } = useWalletInterface();
@@ -50,6 +59,7 @@ export default function ClaimLpTokens() {
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
   const [hederaAccountInput, setHederaAccountInput] = useState("");
   const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
+  const [tokenStats, setTokenStats] = useState<TokenStats | null>(null);
 
   const checkRegistrationAndFetchTokens = async () => {
     if (!accountId) {
@@ -79,6 +89,18 @@ export default function ClaimLpTokens() {
         setLpTokens(tokensResult.lpTokens);
       } else {
         setLpTokens([]);
+      }
+
+      // Fetch MGA token statistics
+      try {
+        const statsResponse = await fetch('/api/tokens/mga/stats');
+        const statsResult = await statsResponse.json();
+        
+        if (statsResult.success) {
+          setTokenStats(statsResult.stats);
+        }
+      } catch (error: any) {
+        console.error("Error fetching token stats:", error);
       }
     } catch (error: any) {
       console.error("Error fetching data:", error);
@@ -438,6 +460,94 @@ export default function ClaimLpTokens() {
                 </div>
               </CardContent>
             </Card>
+
+            {/* Portfolio Distribution Pie Chart */}
+            {tokenStats && registration && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <PieChart className="w-5 h-5" />
+                    Ma part dans le MGA Stablecoin
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div className="flex items-center justify-center">
+                      <ResponsiveContainer width="100%" height={250}>
+                        <RechartsPieChart>
+                          <Pie
+                            data={[
+                              {
+                                name: "Mes LP Tokens",
+                                value: totalLpAmount,
+                                color: "#2563eb"
+                              },
+                              {
+                                name: "Autres détenteurs", 
+                                value: Math.max(0, parseFloat(tokenStats.lpTotalSupply) - totalLpAmount),
+                                color: "#e5e7eb"
+                              }
+                            ]}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={40}
+                            outerRadius={90}
+                            paddingAngle={2}
+                            dataKey="value"
+                          >
+                            <Cell fill="#2563eb" />
+                            <Cell fill="#e5e7eb" />
+                          </Pie>
+                          <Tooltip 
+                            formatter={(value, name) => [
+                              `${(+value).toLocaleString()} LP`,
+                              name
+                            ]}
+                          />
+                          <Legend />
+                        </RechartsPieChart>
+                      </ResponsiveContainer>
+                    </div>
+                    <div className="flex flex-col justify-center space-y-4">
+                      <div className="text-center">
+                        <div className="text-3xl font-bold text-primary mb-2">
+                          {totalLpAmount > 0 && parseFloat(tokenStats.lpTotalSupply) > 0 
+                            ? ((totalLpAmount / parseFloat(tokenStats.lpTotalSupply)) * 100).toFixed(2)
+                            : "0.00"
+                          }%
+                        </div>
+                        <div className="text-sm text-muted-foreground">de la supply totale</div>
+                      </div>
+                      
+                      <div className="space-y-2 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Mes LP Tokens:</span>
+                          <span className="font-medium text-blue-600">
+                            {totalLpAmount.toLocaleString()} LP
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Supply totale:</span>
+                          <span className="font-medium">
+                            {parseFloat(tokenStats.lpTotalSupply).toLocaleString()} LP
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Token ID:</span>
+                          <span className="font-mono text-xs">
+                            {tokenStats.lpTokenId}
+                          </span>
+                        </div>
+                      </div>
+                      
+                      <div className="text-xs text-muted-foreground pt-2 border-t">
+                        💡 Plus vous contribuez au mobile money, plus votre part augmente
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* Available LP Tokens for Claim */}
             {pendingTokens.length > 0 && (

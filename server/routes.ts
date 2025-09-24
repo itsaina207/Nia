@@ -861,6 +861,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get MGA token statistics for portfolio pie chart
+  app.get("/api/tokens/mga/stats", async (req, res) => {
+    try {
+      const MGA_TOKEN_ID = "0.0.6887879"; // Real MGA Stablecoin token
+      const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
+      
+      // Get token information from Hedera
+      const [mgaInfo, lpInfo] = await Promise.all([
+        hederaService.getTokenInfo(MGA_TOKEN_ID),
+        hederaService.getTokenInfo(LP_TOKEN_ID)
+      ]);
+      
+      // Calculate total LP tokens distributed to users
+      const allLpTokens = await storage.getLpTokens();
+      const totalUserLpTokens = allLpTokens.reduce((sum, token) => {
+        return sum + parseFloat(token.amount);
+      }, 0);
+      
+      res.json({
+        success: true,
+        stats: {
+          mgaTotalSupply: mgaInfo?.totalSupply || "0",
+          lpTotalSupply: lpInfo?.totalSupply || "0",
+          totalUserLpTokens,
+          mgaTokenId: MGA_TOKEN_ID,
+          lpTokenId: LP_TOKEN_ID
+        }
+      });
+    } catch (error: any) {
+      console.error("Error fetching MGA token stats:", error);
+      res.status(500).json({ 
+        error: error.message || "Erreur lors de la récupération des statistiques du token",
+        stats: {
+          mgaTotalSupply: "0",
+          lpTotalSupply: "0", 
+          totalUserLpTokens: 0,
+          mgaTokenId: "0.0.6887879",
+          lpTokenId: "0.0.6890233"
+        }
+      });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
