@@ -13,6 +13,10 @@ export default function Navbar() {
   const { accountId, walletInterface } = useWalletInterface();
   const { isAdmin, admin, logout: adminLogout } = useAdmin();
   const [location, setLocation] = useLocation();
+  
+  // Show wallet and depositor features only on depositor routes
+  const isDepositorRoute = location === '/registration' || location === '/claim-lp-tokens';
+  const showWalletFeatures = isDepositorRoute || isAdmin;
 
   const handleConnect = async () => {
     setOpen(true);
@@ -45,63 +49,65 @@ export default function Navbar() {
             <h1 className="text-xl font-semibold">Nia</h1>
           </div>
           
-          {/* Navigation Links */}
-          <nav className="hidden md:flex items-center gap-6">
-            {!isAdmin && (
-              <>
-                <Link 
-                  href="/" 
-                  className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                    location === "/" ? "text-primary-foreground" : "text-primary-foreground/60"
-                  }`}
-                  data-testid="link-home"
-                >
-                  Inscription
-                </Link>
-                <Link 
-                  href="/claim-lp-tokens" 
-                  className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                    location === "/claim-lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
-                  }`}
-                  data-testid="link-claim-lp-tokens"
-                >
-                  Mes LP Tokens
-                </Link>
-              </>
-            )}
-            
-            {isAdmin && (
-              <>
-                <Link 
-                  href="/admin/tokens" 
-                  className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                    location === "/admin/tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
-                  }`}
-                  data-testid="link-admin-tokens"
-                >
-                  MGA Token
-                </Link>
-                <Link 
-                  href="/admin/mobile-money-logs" 
-                  className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                    location === "/admin/mobile-money-logs" ? "text-primary-foreground" : "text-primary-foreground/60"
-                  }`}
-                  data-testid="link-admin-mobile-money-logs"
-                >
-                  Mobile Money Logs
-                </Link>
-                <Link 
-                  href="/admin/lp-tokens" 
-                  className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                    location === "/admin/lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
-                  }`}
-                  data-testid="link-admin-lp-tokens"
-                >
-                  LP Tokens
-                </Link>
-              </>
-            )}
-          </nav>
+          {/* Navigation Links - Only show when on relevant routes */}
+          {showWalletFeatures && (
+            <nav className="hidden md:flex items-center gap-6">
+              {!isAdmin && isDepositorRoute && (
+                <>
+                  <Link 
+                    href="/registration" 
+                    className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                      location === "/registration" ? "text-primary-foreground" : "text-primary-foreground/60"
+                    }`}
+                    data-testid="link-registration"
+                  >
+                    Registration
+                  </Link>
+                  <Link 
+                    href="/claim-lp-tokens" 
+                    className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                      location === "/claim-lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
+                    }`}
+                    data-testid="link-claim-lp-tokens"
+                  >
+                    My LP Tokens
+                  </Link>
+                </>
+              )}
+              
+              {isAdmin && (
+                <>
+                  <Link 
+                    href="/admin/tokens" 
+                    className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                      location === "/admin/tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
+                    }`}
+                    data-testid="link-admin-tokens"
+                  >
+                    MGA Token
+                  </Link>
+                  <Link 
+                    href="/admin/mobile-money-logs" 
+                    className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                      location === "/admin/mobile-money-logs" ? "text-primary-foreground" : "text-primary-foreground/60"
+                    }`}
+                    data-testid="link-admin-mobile-money-logs"
+                  >
+                    Mobile Money Logs
+                  </Link>
+                  <Link 
+                    href="/admin/lp-tokens" 
+                    className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                      location === "/admin/lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
+                    }`}
+                    data-testid="link-admin-lp-tokens"
+                  >
+                    LP Tokens
+                  </Link>
+                </>
+              )}
+            </nav>
+          )}
         </div>
         <div className="flex items-center gap-3">
           {isAdmin ? (
@@ -114,42 +120,51 @@ export default function Navbar() {
                 onClick={adminLogout}
                 data-testid="button-admin-logout"
               >
-                Déconnexion
+                Logout
               </Button>
             </>
           ) : (
             <>
-              <Button
-                variant="ghost"
-                onClick={() => setLocation("/admin/login")}
-                className="text-primary-foreground hover:text-primary-foreground/80"
-                data-testid="button-admin-login"
-              >
-                Admin
-              </Button>
-              {accountId ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-sm text-primary-foreground/80">
-                    Connected: {formatAccountId(accountId)}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={handleDisconnectWallet}
-                    className="h-8 w-8 text-primary-foreground hover:text-primary-foreground/80 hover:bg-primary-foreground/10"
-                    data-testid="button-disconnect-wallet"
-                  >
-                    <LogOut className="h-4 w-4" />
-                  </Button>
-                </div>
-              ) : (
+              {/* Only show admin button on home page or when not on depositor routes */}
+              {location === '/' && (
                 <Button
-                  variant="secondary"
-                  onClick={handleConnect}
-                  data-testid="button-connect-wallet"
+                  variant="ghost"
+                  onClick={() => setLocation("/admin/login")}
+                  className="text-primary-foreground hover:text-primary-foreground/80"
+                  data-testid="button-admin-login"
                 >
-                  Connect Wallet
+                  Admin
                 </Button>
+              )}
+              
+              {/* Only show wallet features on depositor routes */}
+              {isDepositorRoute && (
+                <>
+                  {accountId ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-primary-foreground/80">
+                        Connected: {formatAccountId(accountId)}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={handleDisconnectWallet}
+                        className="h-8 w-8 text-primary-foreground hover:text-primary-foreground/80 hover:bg-primary-foreground/10"
+                        data-testid="button-disconnect-wallet"
+                      >
+                        <LogOut className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      onClick={handleConnect}
+                      data-testid="button-connect-wallet"
+                    >
+                      Connect Wallet
+                    </Button>
+                  )}
+                </>
               )}
             </>
           )}
