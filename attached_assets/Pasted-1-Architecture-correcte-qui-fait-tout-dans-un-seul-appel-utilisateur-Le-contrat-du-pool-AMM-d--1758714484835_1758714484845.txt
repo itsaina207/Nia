@@ -1,0 +1,73 @@
+1) Architecture correcte (qui fait tout dans un seul appel utilisateur)
+
+Le contrat du pool (AMM) détient :
+
+le Supply Key du LP token (ou est autorisé à brûler),
+
+les réserves des tokens sous-jacents (ex : aMGA et l’autre actif),
+
+la logique removeLiquidity.
+
+Le LP token a pour Treasury = le contrat du pool (ou un compte opérateur du pool).
+
+2) Parcours utilisateur (front)
+
+L’utilisateur clique “Remove / Redeem LP”.
+
+Le front vérifie que le wallet est associé aux tokens à recevoir (si HTS : association pour chacun des sous-jacents).
+
+Le front demande approve au contrat du pool pour N LP tokens (si tu utilises transferFrom).
+
+Le front appelle pool.removeLiquidity(amountLP, minA, minB, receiver) (un seul call).
+
+3) Logique dans removeLiquidity (contrat du pool)
+
+Recevoir les LP du user :
+
+soit par transferFrom(user → pool, amountLP) (après approve),
+
+soit en exigeant que l’utilisateur t’envoie amountLP juste avant l’appel (moins pratique).
+
+Calculer la part à retourner :
+
+share = amountLP / totalSupplyLP
+
+Montants dus :
+
+amountA = share * reserveA
+
+amountB = share * reserveB
+
+Appliquer frais éventuels / slippage / limites minA, minB.
+
+Brûler les LP :
+
+Comme le Treasury = pool, le contrat appelle HTS burn (via le precompile 0x167) pour réduire la totalSupply de amountLP.
+
+Transférer les sous-jacents du pool → user :
+
+Si HTS : transferToken (ou via precompile), après s’être assuré que le user est associé aux tokens à recevoir.
+
+Émettre événements (Logs) pour l’indexation et le front.
+
+➡️ Résultat : l’utilisateur rend ses parts (LP), le pool détruit ces parts (burn) et lui renvoie sa quote-part des réserves.
+
+4) Cas MetaMask vs Wallet Hedera
+
+Wallet Hedera natif (HashPack/WalletConnect) : le pool peut appeler HTS directement (mint/burn/transfer).
+
+MetaMask : l’appel HTS doit passer via un wrapper Solidity (ton pool ou un helper interne) qui appelle le precompile 0x167.
+
+C’est transparent pour l’utilisateur : il signe juste une tx EVM vers ton contrat, et le contrat fait le burn/transfers HTS.
+
+5) Cas particulier : LP dans le wallet du provider (très courant)
+
+C’est ok. Le contrat du pool :
+
+prend les LP au provider via transferFrom (après approve),
+
+burn ces LP depuis le Treasury (pool),
+
+transfère les sous-jacents au provider.
+
+Tu n’as pas besoin que le provider te “donne” d’abord les LP au Treasury manuellement : l’appel du pool orchestre tout.
