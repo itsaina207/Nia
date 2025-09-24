@@ -5,6 +5,8 @@ import {
   TokenCreateTransaction, 
   TokenMintTransaction, 
   TokenBurnTransaction,
+  TokenAirdropTransaction,
+  TokenClaimAirdropTransaction,
   TokenSupplyType,
   TokenType,
   Hbar,
@@ -198,6 +200,65 @@ class HederaService {
       };
     } catch (error) {
       console.error("Failed to get token info:", error);
+      throw error;
+    }
+  }
+
+  async airdropTokens(tokenId: string, recipientAccountId: string, amount: number) {
+    this.initialize();
+    
+    try {
+      console.log(`🪂 Airdropping ${amount} tokens (${tokenId}) to account ${recipientAccountId}`);
+      
+      const airdropTx = new TokenAirdropTransaction()
+        .addTokenTransfer(tokenId, this.accountId!, -amount) // From treasury
+        .addTokenTransfer(tokenId, recipientAccountId, amount) // To recipient
+        .setMaxTransactionFee(new Hbar(20))
+        .freezeWith(this.client!);
+
+      const signedTx = await airdropTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const record = await txResponse.getRecord(this.client!);
+      
+      console.log(`✅ Airdrop completed. Transaction: ${txResponse.transactionId}`);
+      console.log(`📨 Pending airdrops: ${record.newPendingAirdrops.length}`);
+      
+      return {
+        transactionId: txResponse.transactionId.toString(),
+        pendingAirdrops: record.newPendingAirdrops,
+        success: true
+      };
+      
+    } catch (error) {
+      console.error("Token airdrop failed:", error);
+      throw error;
+    }
+  }
+
+  async claimAirdrop(pendingAirdropId: any) {
+    this.initialize();
+    
+    try {
+      console.log(`🎯 Claiming airdrop with ID:`, pendingAirdropId);
+      
+      const claimTx = new TokenClaimAirdropTransaction()
+        .addPendingAirdropId(pendingAirdropId)
+        .setMaxTransactionFee(new Hbar(10))
+        .freezeWith(this.client!);
+
+      const signedTx = await claimTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const receipt = await txResponse.getReceipt(this.client!);
+      
+      console.log(`✅ Airdrop claimed successfully. Transaction: ${txResponse.transactionId}`);
+      
+      return {
+        transactionId: txResponse.transactionId.toString(),
+        success: true
+      };
+      
+    } catch (error) {
+      console.error("Airdrop claim failed:", error);
       throw error;
     }
   }

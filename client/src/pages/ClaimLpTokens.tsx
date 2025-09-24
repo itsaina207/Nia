@@ -188,6 +188,8 @@ export default function ClaimLpTokens() {
     switch (status) {
       case "pending":
         return <Badge variant="secondary" className="text-yellow-600 bg-yellow-50">Disponible</Badge>;
+      case "airdropped":
+        return <Badge variant="default" className="text-blue-600 bg-blue-50">Airdroppé</Badge>;
       case "claimed":
         return <Badge variant="default" className="text-green-600 bg-green-50">Réclamé</Badge>;
       default:
@@ -199,6 +201,8 @@ export default function ClaimLpTokens() {
     switch (status) {
       case "pending":
         return <Coins className="w-4 h-4 text-yellow-500" />;
+      case "airdropped":
+        return <CheckCircle className="w-4 h-4 text-blue-500" />;
       case "claimed":
         return <CheckCircle className="w-4 h-4 text-green-500" />;
       default:
@@ -245,9 +249,11 @@ export default function ClaimLpTokens() {
   }
 
   const pendingTokens = lpTokens.filter(token => token.status === "pending");
+  const airdropedTokens = lpTokens.filter(token => token.status === "airdropped");
   const claimedTokens = lpTokens.filter(token => token.status === "claimed");
   const totalLpAmount = lpTokens.reduce((sum, token) => sum + parseFloat(token.amount), 0);
   const availableLpAmount = pendingTokens.reduce((sum, token) => sum + parseFloat(token.amount), 0);
+  const airdropedAmount = airdropedTokens.reduce((sum, token) => sum + parseFloat(token.amount), 0);
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -304,10 +310,16 @@ export default function ClaimLpTokens() {
                     <div className="text-sm text-muted-foreground">Disponibles</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-green-600" data-testid="text-claimed-amount">
-                      {(totalLpAmount - availableLpAmount).toLocaleString()}
+                    <div className="text-2xl font-bold text-blue-600" data-testid="text-airdropped-amount">
+                      {airdropedAmount.toLocaleString()}
                     </div>
-                    <div className="text-sm text-muted-foreground">Déjà réclamés</div>
+                    <div className="text-sm text-muted-foreground">Airdroppés</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-green-600" data-testid="text-claimed-amount">
+                      {claimedTokens.reduce((sum, token) => sum + parseFloat(token.amount), 0).toLocaleString()}
+                    </div>
+                    <div className="text-sm text-muted-foreground">Réclamés</div>
                   </div>
                 </div>
               </CardContent>
@@ -371,6 +383,77 @@ export default function ClaimLpTokens() {
                                 </>
                               )}
                             </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Airdropped LP Tokens - Waiting for wallet claim */}
+            {airdropedTokens.length > 0 && (
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-blue-600">
+                    <CheckCircle className="w-5 h-5" />
+                    LP Tokens airdroppés ({airdropedTokens.length})
+                  </CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    Ces tokens ont été airdroppés vers votre wallet. Vous devez peut-être les réclamer dans votre wallet Hedera.
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {airdropedTokens.map((token) => (
+                      <div
+                        key={token.id}
+                        className="border rounded-lg p-4 bg-blue-50 border-blue-200"
+                        data-testid={`airdropped-token-${token.id}`}
+                      >
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
+                          <div className="flex items-center gap-2">
+                            {getStatusIcon(token.status)}
+                            <div>
+                              <p className="font-medium text-blue-600">
+                                {parseFloat(token.amount).toLocaleString()} LP
+                              </p>
+                              <p className="text-xs text-muted-foreground">Airdroppé</p>
+                            </div>
+                          </div>
+                          
+                          <div>
+                            <p className="text-sm">
+                              {formatDate(token.createdAt)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">Airdroppé le</p>
+                          </div>
+                          
+                          <div>
+                            {getStatusBadge(token.status)}
+                          </div>
+                          
+                          <div className="flex flex-col gap-1">
+                            {token.claim && token.claim.transactionId ? (
+                              <>
+                                <p className="text-xs text-muted-foreground truncate" title={token.claim.transactionId}>
+                                  TX: {token.claim.transactionId.split('@')[0]}...
+                                </p>
+                                <a
+                                  href={`https://hashscan.io/testnet/transaction/${token.claim.transactionId}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 hover:underline"
+                                  data-testid={`link-airdrop-transaction-${token.id}`}
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                  Explorer
+                                </a>
+                              </>
+                            ) : (
+                              <p className="text-xs text-blue-600">Vérifiez wallet</p>
+                            )}
                           </div>
                         </div>
                       </div>

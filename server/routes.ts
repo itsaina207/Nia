@@ -589,28 +589,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "LP token already claimed or invalid status" });
       }
       
-      // Real implementation: Mint LP tokens on Hedera blockchain
+      // Real implementation: Airdrop LP tokens on Hedera blockchain
       const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
       
-      console.log(`🪙 Minting ${lpToken.amount} LP tokens (${LP_TOKEN_ID}) for wallet ${registration.walletAddress}...`);
+      console.log(`🪂 Airdropping ${lpToken.amount} LP tokens (${LP_TOKEN_ID}) to wallet ${registration.walletAddress}...`);
       
-      let transactionId;
+      let transactionId, pendingAirdrops;
       try {
-        // Mint the exact amount of LP tokens
-        const mintResult = await hederaService.mintToken(LP_TOKEN_ID, parseInt(lpToken.amount));
+        // Airdrop the exact amount of LP tokens to user's wallet
+        const airdropResult = await hederaService.airdropTokens(LP_TOKEN_ID, registration.walletAddress, parseInt(lpToken.amount));
         
-        if (!mintResult.success) {
-          throw new Error(`Failed to mint LP tokens`);
+        if (!airdropResult.success) {
+          throw new Error(`Failed to airdrop LP tokens`);
         }
         
-        console.log(`✅ Successfully minted ${lpToken.amount} LP tokens. Transaction: ${mintResult.transactionId}`);
+        console.log(`✅ Successfully airdropped ${lpToken.amount} LP tokens. Transaction: ${airdropResult.transactionId}`);
+        console.log(`📨 Pending airdrops created: ${airdropResult.pendingAirdrops.length}`);
         
         // Use the real transaction ID from Hedera
-        transactionId = mintResult.transactionId;
+        transactionId = airdropResult.transactionId;
+        pendingAirdrops = airdropResult.pendingAirdrops;
         
-      } catch (mintError: any) {
-        console.error("❌ Error minting LP tokens:", mintError);
-        throw new Error(`Failed to mint LP tokens: ${mintError.message}`);
+      } catch (airdropError: any) {
+        console.error("❌ Error airdropping LP tokens:", airdropError);
+        throw new Error(`Failed to airdrop LP tokens: ${airdropError.message}`);
       }
       
       // Create claim record
@@ -625,7 +627,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         await storage.createTokenOperation({
           tokenId: LP_TOKEN_ID,
-          operation: "mint",
+          operation: "airdrop",
           amount: lpToken.amount,
           transactionId: transactionId,
           supplyBefore: null,
@@ -636,19 +638,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Don't fail the claim if operation logging fails
       }
       
-      // Update LP token status to claimed
-      await storage.updateLpTokenStatus(lpToken.id, "claimed");
+      // Update LP token status to airdropped (not claimed yet)
+      await storage.updateLpTokenStatus(lpToken.id, "airdropped");
       
-      console.log(`✅ ${lpToken.amount} LP aMGA tokens claimed by ${walletAddress} for phone ${registration.phoneNumber}. TX: ${transactionId}`);
+      console.log(`✅ ${lpToken.amount} LP aMGA tokens airdropped to ${walletAddress} for phone ${registration.phoneNumber}. TX: ${transactionId}`);
       
       res.json({
         success: true,
-        message: `Successfully minted ${parseInt(lpToken.amount).toLocaleString()} LP aMGA Stablecoin tokens to your wallet!`,
+        message: `Successfully airdropped ${parseInt(lpToken.amount).toLocaleString()} LP aMGA tokens! \n\n📨 ${pendingAirdrops.length} airdrop(s) are pending - you may need to claim them in your Hedera wallet.`,
         claim,
-        lpToken: { ...lpToken, status: "claimed" },
+        lpToken: { ...lpToken, status: "airdropped" },
         transactionId,
         tokenId: LP_TOKEN_ID,
         tokenSymbol: "LPaMGA",
+        pendingAirdrops: pendingAirdrops.length,
         explorerUrl: `https://hashscan.io/testnet/transaction/${transactionId}`
       });
       
