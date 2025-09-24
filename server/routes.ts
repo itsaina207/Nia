@@ -4,6 +4,63 @@ import { storage } from "./storage";
 import { hederaService } from "./hederaService";
 import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema } from "@shared/schema";
 
+// Phone number normalization utilities for Madagascar
+function normalizePhoneNumber(phone: string): { international: string; local: string } {
+  // Remove all spaces, dashes, and non-numeric characters except +
+  const cleanPhone = phone.replace(/[^\d+]/g, '');
+  
+  if (cleanPhone.startsWith('+261')) {
+    // International format: +261XXXXXXXXX -> local: 0XXXXXXXXX
+    const localNumber = '0' + cleanPhone.substring(4);
+    return {
+      international: cleanPhone,
+      local: localNumber
+    };
+  } else if (cleanPhone.startsWith('261')) {
+    // International without +: 261XXXXXXXXX -> local: 0XXXXXXXXX
+    const localNumber = '0' + cleanPhone.substring(3);
+    const international = '+' + cleanPhone;
+    return {
+      international,
+      local: localNumber
+    };
+  } else if (cleanPhone.startsWith('0')) {
+    // Local format: 0XXXXXXXXX -> international: +261XXXXXXXXX
+    const international = '+261' + cleanPhone.substring(1);
+    return {
+      international,
+      local: cleanPhone
+    };
+  } else if (cleanPhone.startsWith('3') && cleanPhone.length === 9) {
+    // Local without 0: 3XXXXXXXX -> 03XXXXXXXX and +2613XXXXXXXX
+    const localNumber = '0' + cleanPhone;
+    const international = '+261' + cleanPhone;
+    return {
+      international,
+      local: localNumber
+    };
+  }
+  
+  // If none of the patterns match, return as-is
+  return {
+    international: phone,
+    local: phone
+  };
+}
+
+// Check if two phone numbers match (regardless of format)
+function phoneNumbersMatch(phone1: string, phone2: string): boolean {
+  const normalized1 = normalizePhoneNumber(phone1);
+  const normalized2 = normalizePhoneNumber(phone2);
+  
+  return (
+    normalized1.international === normalized2.international ||
+    normalized1.local === normalized2.local ||
+    normalized1.international === normalized2.local ||
+    normalized1.local === normalized2.international
+  );
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Initialize default admin if not exists
   const initDefaultAdmin = async () => {
@@ -351,16 +408,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Create LP token ID (for now, we'll use a placeholder - in real implementation this would be a real Hedera token)
           const lpTokenId = `LP-${MGA_TOKEN_ID}-${Date.now()}`;
           
+          // Normalize phone number - store in international format for consistency
+          const normalizedPhone = normalizePhoneNumber(phone);
+          
           const lpToken = await storage.createLpToken({
             paymentLogId: paymentLog.id,
             tokenId: lpTokenId,
             baseTokenId: MGA_TOKEN_ID,
             amount: tokensToMint.toString(),
-            phoneNumber: phone,
+            phoneNumber: normalizedPhone.international, // Store in international format
             status: "pending"
           });
           
-          console.log(`LP token created for phone ${phone}: ${lpToken.id} (${tokensToMint} LP tokens)`);
+          console.log(`LP token created for phone ${phone} -> ${normalizedPhone.international}: ${lpToken.id} (${tokensToMint} LP tokens)`);
         } catch (lpError) {
           console.error("Error creating LP token:", lpError);
           // Don't fail the main payment if LP token creation fails
@@ -428,17 +488,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           try {
             const lpTokenId = `LP-${MGA_TOKEN_ID}-${Date.now()}-${paymentLog.id}`;
             
+            // Normalize phone number - store in international format for consistency
+            const normalizedPhone = normalizePhoneNumber(paymentLog.phone);
+            
             await storage.createLpToken({
               paymentLogId: paymentLog.id,
               tokenId: lpTokenId,
               baseTokenId: MGA_TOKEN_ID,
               amount: paymentLog.tokensMinted.toString(),
-              phoneNumber: paymentLog.phone,
+              phoneNumber: normalizedPhone.international, // Store in international format
               status: "pending"
             });
             
             createdCount++;
-            console.log(`Created LP token for payment log ${paymentLog.id} - phone: ${paymentLog.phone}, amount: ${paymentLog.tokensMinted}`);
+            console.log(`Created LP token for payment log ${paymentLog.id} - phone: ${paymentLog.phone} -> ${normalizedPhone.international}, amount: ${paymentLog.tokensMinted}`);
           } catch (error) {
             console.error(`Error creating LP token for payment log ${paymentLog.id}:`, error);
           }
@@ -473,8 +536,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/lp-tokens/phone/:phoneNumber", async (req, res) => {
     try {
       const { phoneNumber } = req.params;
-      const lpTokens = await storage.getLpTokensByPhone(phoneNumber);
-      res.json({ success: true, lpTokens });
+      
+      // Get all LP tokens and filter by phone number matching
+      const allLpTokens = await storage.getLpTokens();
+      
+      // Filter LP tokens that match the phone number (in any format)
+      const matchingTokens = allLpTokens.filter(token => {
+        return phoneNumbersMatch(token.phoneNumber, phoneNumber);
+      });
+      
+      console.log(`Searching LP tokens for phone ${phoneNumber}:`);
+      console.log(`Found ${matchingTokens.length} matching tokens`);
+      if (matchingTokens.length > 0) {
+        console.log(`Token phone numbers: ${matchingTokens.map(t => t.phoneNumber).join(', ')}`);
+      }
+      
+      res.json({ success: true, lpTokens: matchingTokens });
     } catch (error: any) {
       console.error("Error fetching LP tokens by phone:", error);
       res.status(500).json({ error: error.message || "Failed to fetch LP tokens" });
