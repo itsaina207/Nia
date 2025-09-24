@@ -111,9 +111,35 @@ export default function ClaimLpTokens() {
       const result = await response.json();
 
       if (result.success) {
+        // Create a detailed success toast with transaction info
+        const toastDescription = (
+          <div className="space-y-2">
+            <p>{result.message || `Vous avez réclamé ${lpToken.amount} LP tokens avec succès !`}</p>
+            {result.transactionId && (
+              <div className="text-sm space-y-1">
+                <p><strong>Transaction ID:</strong> {result.transactionId}</p>
+                <p><strong>Token ID:</strong> {result.tokenId} ({result.tokenSymbol || 'LPaMGA'})</p>
+                {result.explorerUrl && (
+                  <p>
+                    <a 
+                      href={result.explorerUrl} 
+                      target="_blank" 
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:text-blue-800 underline"
+                    >
+                      🔍 Voir sur HashScan Explorer
+                    </a>
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        );
+        
         toast({
-          title: "Succès !",
-          description: `Vous avez réclamé ${lpToken.amount} LP tokens avec succès !`,
+          title: "🎉 LP Tokens réclamés !",
+          description: toastDescription,
+          duration: 10000, // Show longer to let user read transaction details
         });
         
         // Refresh the data to show updated status
