@@ -538,13 +538,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { phoneNumber } = req.params;
       
-      // Get all LP tokens and filter by phone number matching
+      // Get all LP tokens with claims and filter by phone number matching
       const allLpTokens = await storage.getLpTokens();
+      const allLpTokensWithClaims = await storage.getLpTokensWithClaims(phoneNumber);
       
       // Filter LP tokens that match the phone number (in any format)
-      const matchingTokens = allLpTokens.filter(token => {
-        return phoneNumbersMatch(token.phoneNumber, phoneNumber);
-      });
+      const matchingTokens = allLpTokensWithClaims.length > 0 
+        ? allLpTokensWithClaims
+        : allLpTokens.filter(token => {
+            return phoneNumbersMatch(token.phoneNumber, phoneNumber);
+          });
       
       console.log(`Searching LP tokens for phone ${phoneNumber}:`);
       console.log(`Found ${matchingTokens.length} matching tokens`);

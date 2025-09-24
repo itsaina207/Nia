@@ -3,8 +3,17 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet } from "lucide-react";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
+
+interface LpTokenClaim {
+  id: string;
+  lpTokenId: string;
+  walletAddress: string;
+  phoneNumber: string;
+  transactionId: string;
+  claimedAt: string;
+}
 
 interface LpToken {
   id: string;
@@ -15,6 +24,7 @@ interface LpToken {
   phoneNumber: string;
   status: string;
   createdAt: string;
+  claim?: LpTokenClaim;
 }
 
 interface Registration {
@@ -382,7 +392,7 @@ export default function ClaimLpTokens() {
                         className="border rounded-lg p-4 bg-green-50 border-green-200"
                         data-testid={`claimed-token-${token.id}`}
                       >
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-center">
                           <div className="flex items-center gap-2">
                             {getStatusIcon(token.status)}
                             <div>
@@ -402,6 +412,28 @@ export default function ClaimLpTokens() {
                           
                           <div>
                             {getStatusBadge(token.status)}
+                          </div>
+                          
+                          <div className="flex flex-col gap-1">
+                            {token.claim && token.claim.transactionId ? (
+                              <>
+                                <p className="text-xs text-muted-foreground truncate" title={token.claim.transactionId}>
+                                  TX: {token.claim.transactionId.split('@')[0]}...
+                                </p>
+                                <a
+                                  href={`https://hashscan.io/testnet/transaction/${token.claim.transactionId}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800 hover:underline"
+                                  data-testid={`link-transaction-${token.id}`}
+                                >
+                                  <ExternalLink className="w-3 h-3" />
+                                  Explorer
+                                </a>
+                              </>
+                            ) : (
+                              <p className="text-xs text-muted-foreground">Pas de TX ID</p>
+                            )}
                           </div>
                         </div>
                       </div>

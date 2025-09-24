@@ -33,6 +33,7 @@ export interface IStorage {
   // LP Token methods
   createLpToken(lpToken: InsertLpToken): Promise<LpToken>;
   getLpTokensByPhone(phoneNumber: string): Promise<LpToken[]>;
+  getLpTokensWithClaims(phoneNumber: string): Promise<(LpToken & { claim?: LpTokenClaim })[]>;
   getLpTokens(): Promise<LpToken[]>;
   updateLpTokenStatus(id: string, status: string): Promise<void>;
   
@@ -179,6 +180,20 @@ export class MemStorage implements IStorage {
     ).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
+  async getLpTokensWithClaims(phoneNumber: string): Promise<(LpToken & { claim?: LpTokenClaim })[]> {
+    const lpTokensByPhone = Array.from(this.lpTokens.values()).filter(
+      (lpToken) => lpToken.phoneNumber === phoneNumber
+    ).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    
+    // For each LP token, find its associated claim (if any)
+    return lpTokensByPhone.map(lpToken => {
+      const claim = Array.from(this.lpTokenClaims.values()).find(
+        claim => claim.lpTokenId === lpToken.id
+      );
+      return { ...lpToken, claim };
+    });
+  }
+
   async getLpTokens(): Promise<LpToken[]> {
     return Array.from(this.lpTokens.values()).sort(
       (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
@@ -309,6 +324,51 @@ class DbStorage implements IStorage {
     return await this.db.select().from(lpTokens)
       .where(eq(lpTokens.phoneNumber, phoneNumber))
       .orderBy(desc(lpTokens.createdAt));
+  }
+
+  async getLpTokensWithClaims(phoneNumber: string): Promise<(LpToken & { claim?: LpTokenClaim })[]> {
+    // Get LP tokens with left join on claims to include claim data
+    const result = await this.db.select({
+      // LP Token fields
+      id: lpTokens.id,
+      paymentLogId: lpTokens.paymentLogId,
+      tokenId: lpTokens.tokenId,
+      baseTokenId: lpTokens.baseTokenId,
+      amount: lpTokens.amount,
+      phoneNumber: lpTokens.phoneNumber,
+      status: lpTokens.status,
+      createdAt: lpTokens.createdAt,
+      // Claim fields (nullable)
+      claimId: lpTokenClaims.id,
+      claimWalletAddress: lpTokenClaims.walletAddress,
+      claimPhoneNumber: lpTokenClaims.phoneNumber,
+      claimTransactionId: lpTokenClaims.transactionId,
+      claimedAt: lpTokenClaims.claimedAt
+    })
+    .from(lpTokens)
+    .leftJoin(lpTokenClaims, eq(lpTokens.id, lpTokenClaims.lpTokenId))
+    .where(eq(lpTokens.phoneNumber, phoneNumber))
+    .orderBy(desc(lpTokens.createdAt));
+    
+    // Transform the result to include claim as an optional property
+    return result.map(row => ({
+      id: row.id,
+      paymentLogId: row.paymentLogId,
+      tokenId: row.tokenId,
+      baseTokenId: row.baseTokenId,
+      amount: row.amount,
+      phoneNumber: row.phoneNumber,
+      status: row.status,
+      createdAt: row.createdAt,
+      claim: row.claimId ? {
+        id: row.claimId,
+        lpTokenId: row.id,
+        walletAddress: row.claimWalletAddress!,
+        phoneNumber: row.claimPhoneNumber!,
+        transactionId: row.claimTransactionId!,
+        claimedAt: row.claimedAt!
+      } : undefined
+    }));
   }
 
   async getLpTokens(): Promise<LpToken[]> {
