@@ -971,9 +971,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Use meta transaction to transfer from user to treasury
-      // Backend pays the gas fees, not the user
-      const result = await hederaService.transferTokenFromTreasury(
+      // Use meta transaction with allowance to transfer from user to treasury
+      // Backend pays the gas fees, user must have pre-approved the treasury
+      const result = await hederaService.transferTokenFromAllowance(
         walletAddress, 
         treasuryAccountId,
         LP_TOKEN_ID, 

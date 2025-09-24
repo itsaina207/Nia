@@ -163,15 +163,16 @@ class HederaService {
     }
   }
 
-  // Meta transaction: Backend transfers tokens without user paying gas fees
-  async transferTokenFromTreasury(fromAccountId: string, toAccountId: string, tokenId: string, amount: number) {
+  // Meta transaction using allowance: Backend transfers tokens from user using pre-approved allowance
+  async transferTokenFromAllowance(fromAccountId: string, toAccountId: string, tokenId: string, amount: number) {
     this.initialize();
     
     try {
-      console.log(`Meta transaction: Transferring ${amount} tokens from ${fromAccountId} to ${toAccountId}`);
+      console.log(`Meta transaction (allowance): Transferring ${amount} tokens from ${fromAccountId} to ${toAccountId}`);
       
+      // Use TransferTransaction with allowance - backend pays fees, transfers user's approved tokens
       const transferTx = new TransferTransaction()
-        .addTokenTransfer(tokenId, fromAccountId, -amount)
+        .addApprovedTokenTransfer(tokenId, fromAccountId, -amount)
         .addTokenTransfer(tokenId, toAccountId, amount)
         .setMaxTransactionFee(new Hbar(20))
         .freezeWith(this.client!);
@@ -180,7 +181,7 @@ class HederaService {
       const txResponse = await signedTx.execute(this.client!);
       const receipt = await txResponse.getReceipt(this.client!);
       
-      console.log(`Meta transaction successful. Transaction: ${txResponse.transactionId}`);
+      console.log(`Meta transaction (allowance) successful. Transaction: ${txResponse.transactionId}`);
       
       return {
         transactionId: txResponse.transactionId.toString(),
@@ -188,7 +189,7 @@ class HederaService {
       };
       
     } catch (error) {
-      console.error("Meta transaction failed:", error);
+      console.error("Meta transaction (allowance) failed:", error);
       throw error;
     }
   }
