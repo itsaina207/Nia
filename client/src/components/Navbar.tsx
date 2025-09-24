@@ -19,7 +19,11 @@ export default function Navbar() {
   };
 
   const handleDisconnectWallet = async () => {
-    walletInterface?.disconnect();
+    try {
+      await walletInterface?.disconnect();
+    } catch (error) {
+      console.error("Erreur lors de la déconnexion du wallet:", error);
+    }
   };
 
   useEffect(() => {

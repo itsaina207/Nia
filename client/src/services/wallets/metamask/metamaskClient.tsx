@@ -257,8 +257,28 @@ class MetaMaskWallet implements WalletInterface {
     }
   }
 
-  disconnect() {
-    alert("Please disconnect using the Metamask extension.")
+  async disconnect() {
+    try {
+      const { ethereum } = window as any;
+      if (ethereum) {
+        // Révoquer les permissions sur MetaMask
+        await ethereum.request({
+          method: "wallet_revokePermissions",
+          params: [
+            {
+              eth_accounts: {}
+            }
+          ]
+        });
+        console.log("Permissions révoquées, utilisateur déconnecté.");
+      }
+    } catch (error: any) {
+      console.error("Erreur lors de la déconnexion :", error);
+      // Fallback: afficher le message si wallet_revokePermissions n'est pas supporté
+      if (error.code === -32601) {
+        alert("Please disconnect using the Metamask extension.");
+      }
+    }
   }
 };
 
