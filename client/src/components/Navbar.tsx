@@ -67,6 +67,15 @@ export default function Navbar() {
             >
               Mobile Money Logs
             </Link>
+            <Link 
+              href="/inscription" 
+              className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                location === "/inscription" ? "text-primary-foreground" : "text-primary-foreground/60"
+              }`}
+              data-testid="link-inscription"
+            >
+              Inscription
+            </Link>
           </nav>
         </div>
         <Button

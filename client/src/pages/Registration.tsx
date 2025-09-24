@@ -1,0 +1,204 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { useWalletInterface } from "../services/wallets/useWalletInterface";
+import { WalletSelectionDialog } from "../components/WalletSelectionDialog";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { CheckCircle, Wallet, Phone } from "lucide-react";
+
+const registrationSchema = z.object({
+  phoneNumber: z.string()
+    .min(1, "Le numéro de téléphone est obligatoire")
+    .regex(/^[\+]?[1-9][\d]{0,15}$/, "Format de téléphone invalide")
+});
+
+type RegistrationForm = z.infer<typeof registrationSchema>;
+
+export default function Registration() {
+  const [walletDialogOpen, setWalletDialogOpen] = useState(false);
+  const { accountId } = useWalletInterface();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const form = useForm<RegistrationForm>({
+    resolver: zodResolver(registrationSchema),
+    defaultValues: {
+      phoneNumber: ""
+    }
+  });
+
+  // Check if wallet is already registered
+  const { data: registrationCheck, isLoading: checkingRegistration } = useQuery({
+    queryKey: ["/api/registrations/wallet", accountId],
+    enabled: !!accountId,
+  });
+
+  const registrationMutation = useMutation({
+    mutationFn: async (data: { walletAddress: string; phoneNumber: string }) => {
+      const response = await apiRequest("POST", "/api/registrations", data);
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Inscription réussie !",
+        description: "Votre wallet a été inscrit avec succès.",
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/registrations/wallet", accountId] });
+      form.reset();
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Erreur d'inscription",
+        description: error.message || "L'inscription a échoué",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const onSubmit = (data: RegistrationForm) => {
+    if (!accountId) {
+      toast({
+        title: "Wallet non connecté",
+        description: "Veuillez connecter votre wallet avant de vous inscrire",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    registrationMutation.mutate({
+      walletAddress: accountId,
+      phoneNumber: data.phoneNumber,
+    });
+  };
+
+  const isAlreadyRegistered = registrationCheck && typeof registrationCheck === 'object' && registrationCheck !== null && 'isRegistered' in registrationCheck ? (registrationCheck as any).isRegistered : false;
+
+  return (
+    <div className="container mx-auto px-4 py-8 max-w-2xl">
+      <div className="space-y-6">
+        <div className="text-center">
+          <h1 className="text-3xl font-bold">Inscription</h1>
+          <p className="text-muted-foreground mt-2">
+            Connectez votre wallet et renseignez votre numéro de téléphone pour vous inscrire
+          </p>
+        </div>
+
+        {/* Wallet Connection Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Wallet className="w-5 h-5" />
+              Connexion Wallet
+            </CardTitle>
+            <CardDescription>
+              Connectez votre wallet Hedera pour commencer l'inscription
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {!accountId ? (
+              <Button 
+                onClick={() => setWalletDialogOpen(true)}
+                className="w-full"
+                data-testid="button-connect-wallet"
+              >
+                Connecter le Wallet
+              </Button>
+            ) : (
+              <div className="flex items-center gap-2 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+                <CheckCircle className="w-5 h-5 text-green-600" />
+                <div>
+                  <p className="font-medium text-green-800 dark:text-green-200">
+                    Wallet connecté
+                  </p>
+                  <p className="text-sm text-green-600 dark:text-green-300 font-mono">
+                    {accountId}
+                  </p>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Registration Status or Form */}
+        {accountId && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Phone className="w-5 h-5" />
+                Informations d'inscription
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {checkingRegistration ? (
+                <div className="text-center py-4">
+                  <p className="text-muted-foreground">Vérification du statut d'inscription...</p>
+                </div>
+              ) : isAlreadyRegistered ? (
+                <div className="text-center py-4 space-y-3">
+                  <CheckCircle className="w-12 h-12 text-green-600 mx-auto" />
+                  <div>
+                    <h3 className="text-lg font-semibold text-green-800 dark:text-green-200">
+                      Déjà inscrit !
+                    </h3>
+                    <p className="text-muted-foreground">
+                      Cette adresse wallet est déjà inscrite dans le système.
+                    </p>
+                    {registrationCheck && typeof registrationCheck === 'object' && registrationCheck !== null && 'registration' in registrationCheck && (registrationCheck as any).registration && (
+                      <p className="text-sm text-muted-foreground mt-2">
+                        Téléphone: {(registrationCheck as any).registration.phoneNumber}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <Form {...form}>
+                  <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <FormField
+                      control={form.control}
+                      name="phoneNumber"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Numéro de téléphone</FormLabel>
+                          <FormControl>
+                            <Input
+                              placeholder="+33123456789"
+                              {...field}
+                              data-testid="input-phone"
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={registrationMutation.isPending}
+                      data-testid="button-submit-registration"
+                    >
+                      {registrationMutation.isPending ? "Inscription en cours..." : "S'inscrire"}
+                    </Button>
+                  </form>
+                </Form>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+
+      <WalletSelectionDialog
+        open={walletDialogOpen}
+        setOpen={setWalletDialogOpen}
+        onClose={() => setWalletDialogOpen(false)}
+      />
+    </div>
+  );
+}

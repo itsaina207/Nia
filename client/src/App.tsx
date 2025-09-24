@@ -7,6 +7,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import TokenManagement from "@/pages/TokenManagement";
 import MobileMoneyLogs from "@/pages/MobileMoneyLogs";
+import Registration from "@/pages/Registration";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { AllWalletsProvider } from "./services/wallets/AllWalletsProvider";
@@ -17,6 +18,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/tokens" component={TokenManagement} />
       <Route path="/mobile-money-logs" component={MobileMoneyLogs} />
+      <Route path="/inscription" component={Registration} />
       <Route component={NotFound} />
     </Switch>
   );
