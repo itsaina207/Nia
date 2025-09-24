@@ -258,25 +258,42 @@ class MetaMaskWallet implements WalletInterface {
   }
 
   async approveTokenAllowance(spenderAccountId: string, tokenId: string, amount: number) {
-    // For MetaMask, use ERC-20 approve function
-    const hash = await this.executeContractFunction(
-      ContractId.fromString(tokenId),
-      'approve',
-      new ContractFunctionParameterBuilder()
-        .addParam({
-          type: "address",
-          name: "spender",
-          value: spenderAccountId
-        })
-        .addParam({
-          type: "uint256",
-          name: "amount",
-          value: amount
-        }),
-      appConfig.constants.METAMASK_GAS_LIMIT_TRANSFER_FT
-    );
+    try {
+      const provider = getProvider();
+      
+      // Configure provider to avoid ENS resolution errors on Hedera
+      if (provider.resolveName) {
+        provider.resolveName = async (name: string) => null;
+      }
+      
+      // For Hedera HTS tokens, convert account ID to proper format
+      const spenderAddress = spenderAccountId.startsWith('0x') 
+        ? spenderAccountId 
+        : `0x${AccountId.fromString(spenderAccountId).toSolidityAddress()}`;
+      
+      // Use ERC-20 approve function for HTS tokens via HSCS
+      const hash = await this.executeContractFunction(
+        ContractId.fromString(tokenId),
+        'approve',
+        new ContractFunctionParameterBuilder()
+          .addParam({
+            type: "address",
+            name: "spender",
+            value: spenderAddress
+          })
+          .addParam({
+            type: "uint256",
+            name: "amount",
+            value: amount
+          }),
+        appConfig.constants.METAMASK_GAS_LIMIT_TRANSFER_FT
+      );
 
-    return hash;
+      return hash;
+    } catch (error: any) {
+      console.error("MetaMask approval error:", error);
+      throw new Error("Impossible d'approuver via MetaMask. Les tokens HTS natifs nécessitent WalletConnect.");
+    }
   }
 
   async disconnect() {

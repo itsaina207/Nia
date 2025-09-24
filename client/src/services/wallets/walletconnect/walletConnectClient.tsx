@@ -170,16 +170,22 @@ class WalletConnectWallet implements WalletInterface {
   }
 
   async approveTokenAllowance(spenderAccountId: string, tokenId: string, amount: number): Promise<TransactionId | string | null> {
-    const signer = this.getSigner();
-    const ownerAccountId = this.getAccountId();
+    try {
+      const signer = this.getSigner();
+      const ownerAccountId = this.getAccountId();
 
-    const allowanceTx = new AccountAllowanceApproveTransaction()
-      .approveTokenAllowance(tokenId, ownerAccountId, spenderAccountId, amount)
-      .setMaxTransactionFee(new Hbar(20));
+      // Use HTS TokenApprove transaction for native Hedera tokens
+      const allowanceTx = new AccountAllowanceApproveTransaction()
+        .approveTokenAllowance(tokenId, ownerAccountId, spenderAccountId, amount)
+        .setMaxTransactionFee(new Hbar(20));
 
-    await allowanceTx.freezeWithSigner(signer);
-    const txResult = await allowanceTx.executeWithSigner(signer);
-    return txResult ? txResult.transactionId.toString() : null;
+      await allowanceTx.freezeWithSigner(signer);
+      const txResult = await allowanceTx.executeWithSigner(signer);
+      return txResult ? txResult.transactionId.toString() : null;
+    } catch (error: any) {
+      console.error("WalletConnect approval error:", error);
+      throw error;
+    }
   }
 
   // Purpose: build contract execute transaction and send to wallet for signing and execution
