@@ -1,125 +1,111 @@
-import { AccountId } from "@hashgraph/sdk";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useWalletInterface } from "../services/wallets/useWalletInterface";
-import { parseRecipient } from "../utils/hedera";
-import { Send } from "lucide-react";
-import { useState } from "react";
-import { useToast } from "@/hooks/use-toast";
+import { Button } from "@/components/ui/button";
+import { useLocation } from "wouter";
+import { Coins, Shield, Wallet, BarChart3, Users, TrendingUp } from "lucide-react";
 
 export default function Home() {
-  const { walletInterface, accountId } = useWalletInterface();
-  const [toAccountId, setToAccountId] = useState("");
-  const [amount, setAmount] = useState(1.0);
-  const [isLoading, setIsLoading] = useState(false);
-  const { toast } = useToast();
-
-  const handleTransfer = async () => {
-    if (!walletInterface || !toAccountId) return;
-    
-    setIsLoading(true);
-    try {
-      const recipientAccountId = parseRecipient(toAccountId);
-      const txId = await walletInterface.transferHBAR(recipientAccountId, amount);
-      if (txId) {
-        toast({
-          title: "Transfer Successful",
-          description: `Successfully transferred ${amount} HBAR. Transaction ID: ${txId}`,
-        });
-        // Clear form
-        setToAccountId("");
-        setAmount(1.0);
-      } else {
-        toast({
-          title: "Transfer Failed",
-          description: "Transaction was cancelled or failed",
-          variant: "destructive",
-        });
-      }
-    } catch (error: any) {
-      toast({
-        title: "Transfer Error",
-        description: error.message || "An error occurred during transfer",
-        variant: "destructive",
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [, setLocation] = useLocation();
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex flex-col items-center space-y-8">
-        <div className="text-center space-y-2">
-          <h1 className="text-4xl font-bold text-foreground">
-            Let's build a dApp on Hedera
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800">
+      <div className="container mx-auto px-4 py-16">
+        <div className="text-center mb-16">
+          <h1 className="text-5xl font-bold text-gray-900 dark:text-white mb-4">
+            Bienvenue sur Nia
           </h1>
-          <p className="text-muted-foreground text-lg">
-            Connect your wallet to start transferring HBAR
+          <p className="text-xl text-gray-600 dark:text-gray-300 max-w-2xl mx-auto">
+            Plateforme MGA Stablecoin sur Hedera - Choisissez votre rôle pour commencer
           </p>
         </div>
 
-        {accountId && walletInterface ? (
-          <Card className="w-full max-w-md">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Send className="w-5 h-5" />
-                Transfer HBAR
+        <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+          {/* Depositor Card */}
+          <Card className="group hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 border-2 hover:border-blue-500">
+            <CardHeader className="text-center pb-4">
+              <div className="w-20 h-20 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:bg-blue-500 transition-colors duration-300">
+                <Wallet className="w-10 h-10 text-blue-600 dark:text-blue-400 group-hover:text-white" />
+              </div>
+              <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
+                Je suis un Déposant
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="amount">Amount (HBAR)</Label>
-                <Input
-                  id="amount"
-                  type="number"
-                  value={amount}
-                  onChange={(e) => setAmount(parseFloat(e.target.value) || 1.0)}
-                  min="0.00000001"
-                  step="0.00000001"
-                  data-testid="input-amount"
-                />
-              </div>
+            <CardContent className="text-center space-y-6">
+              <p className="text-gray-600 dark:text-gray-300 text-lg">
+                Je veux déposer du Mobile Money et gagner des LP tokens en retour
+              </p>
               
-              <div className="space-y-2">
-                <Label htmlFor="recipient">Recipient Account ID or EVM Address</Label>
-                <Input
-                  id="recipient"
-                  value={toAccountId}
-                  onChange={(e) => setToAccountId(e.target.value)}
-                  placeholder="0.0.123456 or 0x..."
-                  data-testid="input-recipient"
-                />
+              <div className="space-y-3 text-sm text-gray-500 dark:text-gray-400">
+                <div className="flex items-center justify-center gap-2">
+                  <Coins className="w-4 h-4" />
+                  <span>Déposer du Mobile Money</span>
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <TrendingUp className="w-4 h-4" />
+                  <span>Gagner des LP tokens</span>
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <BarChart3 className="w-4 h-4" />
+                  <span>Suivre mes investissements</span>
+                </div>
               </div>
 
-              <Button
-                onClick={handleTransfer}
-                disabled={!toAccountId || isLoading}
-                className="w-full"
-                data-testid="button-transfer"
+              <Button 
+                onClick={() => setLocation('/registration')}
+                className="w-full py-3 text-lg font-semibold bg-blue-600 hover:bg-blue-700"
+                data-testid="button-depositor"
               >
-                {isLoading ? "Transferring..." : (
-                  <>
-                    <Send className="w-4 h-4 mr-2" />
-                    Transfer {amount} HBAR
-                  </>
-                )}
+                Commencer en tant que Déposant
               </Button>
             </CardContent>
           </Card>
-        ) : (
-          <Card className="w-full max-w-md">
-            <CardContent className="pt-6">
-              <div className="text-center space-y-4">
-                <p className="text-muted-foreground">
-                  Please connect your wallet to start using the dApp
-                </p>
+
+          {/* Admin Card */}
+          <Card className="group hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2 border-2 hover:border-purple-500">
+            <CardHeader className="text-center pb-4">
+              <div className="w-20 h-20 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:bg-purple-500 transition-colors duration-300">
+                <Shield className="w-10 h-10 text-purple-600 dark:text-purple-400 group-hover:text-white" />
               </div>
+              <CardTitle className="text-2xl font-bold text-gray-900 dark:text-white">
+                Je suis un Admin
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="text-center space-y-6">
+              <p className="text-gray-600 dark:text-gray-300 text-lg">
+                Je veux gérer le stablecoin et consulter les logs système
+              </p>
+              
+              <div className="space-y-3 text-sm text-gray-500 dark:text-gray-400">
+                <div className="flex items-center justify-center gap-2">
+                  <Coins className="w-4 h-4" />
+                  <span>Gérer les tokens MGA</span>
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <Users className="w-4 h-4" />
+                  <span>Administrer les LP tokens</span>
+                </div>
+                <div className="flex items-center justify-center gap-2">
+                  <BarChart3 className="w-4 h-4" />
+                  <span>Consulter les logs et stats</span>
+                </div>
+              </div>
+
+              <Button 
+                onClick={() => setLocation('/admin/login')}
+                className="w-full py-3 text-lg font-semibold bg-purple-600 hover:bg-purple-700"
+                data-testid="button-admin"
+              >
+                Accéder à l'Administration
+              </Button>
             </CardContent>
           </Card>
-        )}
+        </div>
+
+        {/* Footer Info */}
+        <div className="text-center mt-16 text-gray-500 dark:text-gray-400">
+          <p className="text-sm">
+            🔗 Construit sur Hedera Testnet • 🔒 Sécurisé par la blockchain
+          </p>
+        </div>
       </div>
     </div>
   );

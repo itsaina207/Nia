@@ -20,7 +20,8 @@ import { AdminProvider } from "./contexts/AdminContext";
 function Router() {
   return (
     <Switch>
-      <Route path="/" component={Registration} />
+      <Route path="/" component={Home} />
+      <Route path="/registration" component={Registration} />
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/admin/tokens">
         <AdminRoute>
