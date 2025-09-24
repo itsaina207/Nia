@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { hederaService } from "./hederaService";
-import { insertRegistrationSchema, insertAdminSchema } from "@shared/schema";
+import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Initialize default admin if not exists
@@ -339,12 +339,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`Successfully minted ${tokensToMint} MGA tokens for phone ${phone}. Transaction: ${mintResult.transactionId}`);
         
         // Save payment log
-        await storage.createPaymentLog({
+        const paymentLog = await storage.createPaymentLog({
           phone: phone,
           amount: tokensToMint,
           tokensMinted: tokensToMint,
           transactionId: mintResult.transactionId
         });
+        
+        // Create LP token for this payment - user can claim this with their phone number
+        try {
+          // Create LP token ID (for now, we'll use a placeholder - in real implementation this would be a real Hedera token)
+          const lpTokenId = `LP-${MGA_TOKEN_ID}-${Date.now()}`;
+          
+          const lpToken = await storage.createLpToken({
+            paymentLogId: paymentLog.id,
+            tokenId: lpTokenId,
+            baseTokenId: MGA_TOKEN_ID,
+            amount: tokensToMint.toString(),
+            phoneNumber: phone,
+            status: "pending"
+          });
+          
+          console.log(`LP token created for phone ${phone}: ${lpToken.id} (${tokensToMint} LP tokens)`);
+        } catch (lpError) {
+          console.error("Error creating LP token:", lpError);
+          // Don't fail the main payment if LP token creation fails
+        }
         
         res.json({
           success: true,
@@ -386,6 +406,107 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error fetching token operations:", error);
       res.status(500).json({ error: error.message || "Failed to fetch token operations" });
+    }
+  });
+
+  // LP Token endpoints
+  app.get("/api/lp-tokens", async (req, res) => {
+    try {
+      const lpTokens = await storage.getLpTokens();
+      res.json({ success: true, lpTokens });
+    } catch (error: any) {
+      console.error("Error fetching LP tokens:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch LP tokens" });
+    }
+  });
+
+  app.get("/api/lp-tokens/phone/:phoneNumber", async (req, res) => {
+    try {
+      const { phoneNumber } = req.params;
+      const lpTokens = await storage.getLpTokensByPhone(phoneNumber);
+      res.json({ success: true, lpTokens });
+    } catch (error: any) {
+      console.error("Error fetching LP tokens by phone:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch LP tokens" });
+    }
+  });
+
+  // Claim LP tokens endpoint - allows registered users to claim their LP tokens
+  app.post("/api/lp-tokens/claim", async (req, res) => {
+    try {
+      const { lpTokenId, walletAddress } = req.body;
+      
+      if (!lpTokenId || !walletAddress) {
+        return res.status(400).json({ error: "Missing required fields: lpTokenId, walletAddress" });
+      }
+      
+      // Check if user is registered
+      const registration = await storage.getRegistrationByWallet(walletAddress);
+      if (!registration) {
+        return res.status(403).json({ error: "Wallet address not registered. Please register first." });
+      }
+      
+      // Get LP token details
+      const lpTokens = await storage.getLpTokensByPhone(registration.phoneNumber);
+      const lpToken = lpTokens.find(token => token.id === lpTokenId);
+      
+      if (!lpToken) {
+        return res.status(404).json({ error: "LP token not found for this phone number" });
+      }
+      
+      if (lpToken.status !== "pending") {
+        return res.status(400).json({ error: "LP token already claimed or invalid status" });
+      }
+      
+      // For now, simulate the token transfer (in real implementation, this would transfer actual Hedera LP tokens)
+      const transactionId = `CLAIM-${Date.now()}`;
+      
+      // Create claim record
+      const claim = await storage.createLpTokenClaim({
+        lpTokenId: lpToken.id,
+        walletAddress: registration.walletAddress,
+        phoneNumber: registration.phoneNumber,
+        transactionId: transactionId
+      });
+      
+      // Update LP token status to claimed
+      await storage.updateLpTokenStatus(lpToken.id, "claimed");
+      
+      console.log(`LP tokens claimed by ${walletAddress} for phone ${registration.phoneNumber}`);
+      
+      res.json({
+        success: true,
+        message: "LP tokens claimed successfully",
+        claim,
+        lpToken: { ...lpToken, status: "claimed" },
+        transactionId
+      });
+      
+    } catch (error: any) {
+      console.error("Error claiming LP tokens:", error);
+      res.status(500).json({ error: error.message || "Failed to claim LP tokens" });
+    }
+  });
+
+  // Get LP token claims
+  app.get("/api/lp-token-claims", async (req, res) => {
+    try {
+      const claims = await storage.getLpTokenClaims();
+      res.json({ success: true, claims });
+    } catch (error: any) {
+      console.error("Error fetching LP token claims:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch LP token claims" });
+    }
+  });
+
+  app.get("/api/lp-token-claims/wallet/:walletAddress", async (req, res) => {
+    try {
+      const { walletAddress } = req.params;
+      const claims = await storage.getLpTokenClaimsByWallet(walletAddress);
+      res.json({ success: true, claims });
+    } catch (error: any) {
+      console.error("Error fetching LP token claims by wallet:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch LP token claims" });
     }
   });
 
