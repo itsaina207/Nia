@@ -1,4 +1,4 @@
-import { Request, Response, NextFunction } from "express";
+import type { Request, Response, NextFunction } from "express";
 
 // Rate limiting simple (en production, utiliser redis + rate-limiter plus sophistiqué)
 const rateLimitStore = new Map<string, { count: number; resetTime: number }>();

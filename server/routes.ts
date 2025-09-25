@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { hederaService } from "./hederaService";
 import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema } from "@shared/schema";
 import { resolveToAccountId, isAssociated, validateAccountInput, type HederaNetwork } from "./hederaResolver";
+import { rateLimitMiddleware, requireAuthUser, validateHederaAccount, validateHederaToken } from "./middleware/security";
+import { storeScheduleRecord, findExistingSchedule } from "./store";
 
 // Token constants
 const MGA_TOKEN_ID = "0.0.6887879"; // Real MGA Stablecoin token
@@ -681,9 +683,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Import security middleware
-  const { rateLimitMiddleware, requireAuthUser, validateHederaAccount, validateHederaToken } = require("./middleware/security");
-  const { storeScheduleRecord, findExistingSchedule } = require("./store");
 
   // Create sponsored scheduled token association endpoint
   app.post("/api/scheduled-associations/create", requireAuthUser, rateLimitMiddleware, async (req, res) => {

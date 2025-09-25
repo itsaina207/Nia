@@ -1,6 +1,6 @@
 // Simple in-memory store for schedule records (en production, utiliser une vraie DB)
 
-interface ScheduleRecord {
+export interface ScheduleRecord {
   idempotencyKey?: string;
   kind: string;
   accountId: string;
