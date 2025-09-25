@@ -10,7 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, PieChart, Plus } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
-import { ScheduledAssociationDialog } from "@/components/ScheduledAssociationDialog";
+import { DirectAssociationDialog } from "@/components/DirectAssociationDialog";
 
 // Constants
 const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
@@ -816,12 +816,24 @@ export default function ClaimLpTokens() {
         )}
       </div>
 
-      {/* Scheduled Association Dialog */}
-      <ScheduledAssociationDialog
+      {/* Direct Association Dialog */}
+      <DirectAssociationDialog
         open={showAssociationDialog}
         onOpenChange={(open) => setShowAssociationDialog(open)}
         accountId={accountId}
         tokenIds={[LP_TOKEN_ID]}
+        walletType={
+          walletInterface === null 
+            ? "unknown" 
+            : accountId?.startsWith("0x") 
+              ? "metamask" 
+              : "walletconnect"
+        }
+        walletApi={walletInterface}
+        onSuccess={() => {
+          // Rafraîchir les données après association réussie
+          checkRegistrationAndFetchTokens();
+        }}
       />
     </div>
   );
