@@ -8,7 +8,25 @@ import {
   ScheduleSignTransaction,
   ScheduleInfoQuery,
   Status,
+  AccountInfoQuery,
+  TransactionId,
+  StatusError,
+  PrecheckStatusError,
+  ReceiptStatusError,
 } from "@hashgraph/sdk";
+
+// Utilitaire pour voir le vrai code d'erreur Hedera
+function dumpHederaError(e: any) {
+  const status = e?.status?.toString?.();
+  const txId = e?.transactionId?.toString?.();
+  console.error("🚨 Hedera Error Details:", {
+    name: e?.name,
+    message: e?.message,
+    status,
+    txId,
+    raw: e
+  });
+}
 
 /** Types de transactions "programmables" prises en charge */
 export type SchedulableBuilder = (args: any) => Transaction;
@@ -60,35 +78,72 @@ export class ScheduledTxService {
     buildArgs: any,
     memo = "Sponsored scheduled transaction"
   ): Promise<ScheduleCreateResult> {
+    // 0) Sanity checks rapides
     try {
-      console.log(`🔗 Creating sponsored schedule: ${memo}`);
-      
-      // 1) Construire la tx schedulable
-      const tx = buildTx(buildArgs);
-
-      // 2) Créer le schedule (backend paie)
-      const scheduleCreate = await new ScheduleCreateTransaction()
-        .setScheduledTransaction(tx)
-        .setPayerAccountId(this.payerId)
-        .setScheduleMemo(memo)
-        .setMaxTransactionFee(this.maxFee)
-        .freezeWith(this.client)
-        .sign(this.payerKey);
-
-      const resp = await scheduleCreate.execute(this.client);
-      const receipt = await resp.getReceipt(this.client);
-
-      console.log(`✅ Sponsored schedule created. Schedule ID: ${receipt.scheduleId}, Transaction: ${resp.transactionId}`);
-
-      return {
-        scheduleId: receipt.scheduleId!.toString(),
-        transactionId: resp.transactionId.toString(),
-        userSignatureRequired: true,
-      };
-    } catch (error) {
-      console.error("Sponsored schedule creation failed:", error);
-      throw error;
+      const payerInfo = await new AccountInfoQuery()
+        .setAccountId(this.payerId)
+        .execute(this.client);
+      console.log("🧾 Payer balance (HBAR):", payerInfo.balance.toString());
+    } catch (e: any) {
+      console.error("❌ Unable to fetch payer AccountInfo:", e?.message || e);
     }
+
+    // 1) Construire la tx schedulable
+    const tx = buildTx(buildArgs);
+    console.log(`🔗 Creating sponsored schedule: ${memo}`);
+    console.log(`💰 Max fee: ${this.maxFee.toString()}`);
+    console.log(`👤 Payer: ${this.payerId.toString()}`);
+
+    // 2) Créer le schedule (backend paie)
+    const scheduleCreate = new ScheduleCreateTransaction()
+      .setScheduledTransaction(tx)
+      .setPayerAccountId(this.payerId)
+      .setScheduleMemo(memo)
+      .setMaxTransactionFee(this.maxFee)
+      .freezeWith(this.client);
+
+    const signedScheduleTx = await scheduleCreate.sign(this.payerKey);
+
+    let resp;
+    try {
+      resp = await signedScheduleTx.execute(this.client);
+      console.log("🟩 ScheduleCreate submitted. txId =", resp.transactionId.toString());
+    } catch (e: any) {
+      console.error("🚨 execute() failed");
+      dumpHederaError(e);
+      throw new Error("Échec de la création de l'association sponsorisée (execute)");
+    }
+
+    let receipt;
+    try {
+      receipt = await resp.getReceipt(this.client);
+      console.log("🟩 receipt.status =", receipt.status.toString());
+      console.log("🟩 scheduleId     =", receipt.scheduleId?.toString());
+    } catch (e: any) {
+      console.error("🚨 getReceipt() failed");
+      dumpHederaError(e);
+      throw new Error("Échec de la création de l'association sponsorisée (receipt)");
+    }
+
+    if (!receipt.scheduleId) {
+      throw new Error(`Création du schedule sans scheduleId. status=${receipt.status?.toString()}`);
+    }
+
+    // Optionnel: vérifier l'info du schedule
+    try {
+      const sInfo = await new ScheduleInfoQuery()
+        .setScheduleId(receipt.scheduleId)
+        .execute(this.client);
+      console.log("📄 scheduleInfo: executed =", sInfo.executed?.toString(), "deleted =", sInfo.deleted);
+    } catch (e: any) {
+      console.warn("⚠️ ScheduleInfoQuery failed:", e?.message || e);
+    }
+
+    return {
+      scheduleId: receipt.scheduleId.toString(),
+      transactionId: resp.transactionId.toString(),
+      userSignatureRequired: true,
+    };
   }
 
   /**
