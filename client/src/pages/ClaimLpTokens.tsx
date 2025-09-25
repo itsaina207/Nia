@@ -60,6 +60,12 @@ export default function ClaimLpTokens() {
   const [hederaAccountInput, setHederaAccountInput] = useState("");
   const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
   const [tokenStats, setTokenStats] = useState<TokenStats | null>(null);
+  const [associationDialogOpen, setAssociationDialogOpen] = useState(false);
+  const [associationInstructions, setAssociationInstructions] = useState<{
+    tokenId: string;
+    accountId: string;
+    instructions: string[];
+  } | null>(null);
 
   const checkRegistrationAndFetchTokens = async () => {
     if (!accountId) {
@@ -184,6 +190,15 @@ export default function ClaimLpTokens() {
         
         // Refresh the data to show updated status
         await checkRegistrationAndFetchTokens();
+      } else if (result.associationRequired) {
+        // Handle token association requirement
+        setAssociationInstructions({
+          tokenId: result.tokenId,
+          accountId: result.accountId,
+          instructions: result.instructions || []
+        });
+        setAssociationDialogOpen(true);
+        return; // Don't show error toast, show instructions dialog instead
       } else {
         throw new Error(result.error || "Claim failed");
       }
@@ -418,6 +433,91 @@ export default function ClaimLpTokens() {
             </div>
           </Alert>
         )}
+
+        {/* Token Association Instructions Dialog */}
+        <Dialog open={associationDialogOpen} onOpenChange={setAssociationDialogOpen}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-amber-500" />
+                Association de token requise
+              </DialogTitle>
+              <DialogDescription>
+                Vous devez d'abord associer le token LP aMGA à votre wallet Hedera pour pouvoir le recevoir.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              {associationInstructions && (
+                <>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
+                      <div>
+                        <h4 className="font-medium text-amber-800">Token à associer</h4>
+                        <p className="text-sm text-amber-700 mt-1">
+                          <strong>Token ID:</strong> {associationInstructions.tokenId}
+                        </p>
+                        <p className="text-sm text-amber-700">
+                          <strong>Votre Account ID:</strong> {associationInstructions.accountId}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h4 className="font-medium">Instructions étape par étape :</h4>
+                    <ol className="space-y-2">
+                      {associationInstructions.instructions.map((instruction, index) => (
+                        <li key={index} className="flex items-start gap-3">
+                          <span className="flex items-center justify-center w-6 h-6 bg-blue-100 text-blue-600 rounded-full text-sm font-medium flex-shrink-0 mt-0.5">
+                            {index + 1}
+                          </span>
+                          <span className="text-sm">{instruction}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div className="flex items-start gap-3">
+                      <Wallet className="w-5 h-5 text-blue-600 mt-0.5" />
+                      <div>
+                        <h4 className="font-medium text-blue-800">Wallets compatibles</h4>
+                        <p className="text-sm text-blue-700 mt-1">
+                          HashPack, Blade Wallet, Kabila, ou tout autre wallet supportant Hedera
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <DialogFooter className="gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setAssociationDialogOpen(false)}
+              >
+                Annuler
+              </Button>
+              <Button
+                onClick={() => {
+                  setAssociationDialogOpen(false);
+                  toast({
+                    title: "Information",
+                    description: "Après avoir associé le token dans votre wallet, revenez ici et cliquez à nouveau sur 'Réclamer'.",
+                    duration: 8000,
+                  });
+                }}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                <ExternalLink className="w-4 h-4 mr-2" />
+                J'ai compris, aller associer
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {isLoading ? (
           <div className="text-center py-8">
