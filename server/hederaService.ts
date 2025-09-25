@@ -244,35 +244,37 @@ class HederaService {
     this.initialize();
     
     try {
-      console.log(`🔗 Creating scheduled token association for ${tokenId} to account ${accountId}...`);
+      console.log(`🔗 Creating sponsored scheduled token association for ${tokenId} to account ${accountId}...`);
       
-      // Create token association transaction
+      // Create token association transaction (to be scheduled)
       const associateTx = new TokenAssociateTransaction()
         .setAccountId(accountId)
-        .setTokenIds([tokenId])
-        .setMaxTransactionFee(new Hbar(20));
+        .setTokenIds([tokenId]);
 
-      // Create scheduled transaction (user will sign, backend will execute and pay fees)
+      // Create scheduled transaction - backend sponsors the fees
       const scheduleTx = new ScheduleCreateTransaction()
         .setScheduledTransaction(associateTx)
-        .setScheduleMemo(`Token association ${tokenId} for ${accountId}`)
+        .setPayerAccountId(this.accountId!)  // Backend pays fees
+        .setScheduleMemo(`Sponsored association ${tokenId} for ${accountId}`)
         .setMaxTransactionFee(new Hbar(20))
         .freezeWith(this.client!);
 
-      const signedScheduleTx = await scheduleTx.sign(this.privateKey!);
+      const signedScheduleTx = await scheduleTx.sign(this.privateKey!);  // Backend signs as payer
       const txResponse = await signedScheduleTx.execute(this.client!);
       const receipt = await txResponse.getReceipt(this.client!);
       
-      console.log(`✅ Scheduled token association created. Schedule ID: ${receipt.scheduleId}, Transaction: ${txResponse.transactionId}`);
+      console.log(`✅ Sponsored scheduled association created. Schedule ID: ${receipt.scheduleId}, Transaction: ${txResponse.transactionId}`);
+      console.log(`📝 User must sign ScheduleSignTransaction to complete association`);
       
       return {
         scheduleId: receipt.scheduleId!.toString(),
         transactionId: txResponse.transactionId.toString(),
-        success: true
+        success: true,
+        userSignatureRequired: true
       };
       
     } catch (error) {
-      console.error("Scheduled token association creation failed:", error);
+      console.error("Sponsored scheduled token association creation failed:", error);
       throw error;
     }
   }

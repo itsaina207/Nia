@@ -681,7 +681,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Create scheduled token association endpoint (backend creates, user signs later)
+  // Create sponsored scheduled token association endpoint
   app.post("/api/scheduled-associations/create", async (req, res) => {
     try {
       const { tokenId, accountId } = req.body;
@@ -690,21 +690,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Missing required fields: tokenId, accountId" });
       }
 
-      // Create scheduled association (backend creates but user needs to sign)
+      // Create sponsored scheduled association (backend pays fees, user must sign)
       const result = await hederaService.createScheduledTokenAssociation(tokenId, accountId);
       
       res.json({
         success: true,
         scheduleId: result.scheduleId,
         transactionId: result.transactionId,
-        message: "Transaction programmée créée. Vous devez maintenant la signer.",
+        message: "Association programmée créée et sponsorisée ! Signez maintenant dans votre wallet avec ScheduleSignTransaction.",
         tokenId: tokenId,
-        accountId: accountId
+        accountId: accountId,
+        userSignatureRequired: true,
+        instructions: [
+          `1. Dans votre wallet Hedera, trouvez l'option "Sign Scheduled Transaction"`,
+          `2. Entrez le Schedule ID: ${result.scheduleId}`,
+          `3. Confirmez la signature`,
+          `4. L'association s'exécutera automatiquement (aucun frais pour vous)`
+        ]
       });
     } catch (error: any) {
-      console.error("Failed to create scheduled association:", error);
+      console.error("Failed to create sponsored scheduled association:", error);
       res.status(500).json({ 
-        error: "Échec de la création de l'association programmée",
+        error: "Échec de la création de l'association sponsorisée",
         details: error.message 
       });
     }

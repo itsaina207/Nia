@@ -1,0 +1,105 @@
+Parfait — voici la mise en œuvre concrète pour sponsoriser les frais d’une association HTS via ScheduleCreate (ton service paie) tout en collectant la signature de l’utilisateur avec ScheduleSign.
+
+⚙️ Principe
+
+Tu crées un ScheduleCreateTransaction dont le transaction body est une TokenAssociateTransaction ciblant le compte de l’utilisateur.
+
+Tu définis ton compte comme payer des frais du schedule.
+
+L’utilisateur doit ajouter sa signature via ScheduleSignTransaction. Dès que toutes les signatures requises sont réunies, l’association s’exécute. (La signature du compte destinataire est obligatoire pour TokenAssociate.) 
+Hedera
++2
+Hedera
++2
+
+🧩 Exemple Node.js (SDK Hedera JS)
+import {
+  AccountId,
+  Client,
+  PrivateKey,
+  ScheduleCreateTransaction,
+  ScheduleInfoQuery,
+  ScheduleSignTransaction,
+  TokenAssociateTransaction,
+  TransactionReceiptQuery,
+} from "@hashgraph/sdk";
+
+// 1) Client opérateur = TON service (paie les frais du schedule)
+const OPERATOR_ID = AccountId.fromString(process.env.OPERATOR_ID);
+const OPERATOR_KEY = PrivateKey.fromString(process.env.OPERATOR_KEY);
+const client = Client.forName("testnet").setOperator(OPERATOR_ID, OPERATOR_KEY);
+
+// 2) Paramètres d’association
+const userAccountId = AccountId.fromString("0.0.123456");   // compte HBAR de l’utilisateur
+const tokenIds = ["0.0.111111", "0.0.222222"];              // 1..N tokens à associer
+
+// 3) Construire la transaction D’ASSOCIATION à programmer
+const assocTx = new TokenAssociateTransaction()
+  .setAccountId(userAccountId)
+  .setTokenIds(tokenIds);
+
+// 4) Créer le SCHEDULE qui contient l’association (TON service paie)
+const scheduleCreate = await new ScheduleCreateTransaction()
+  .setScheduledTransaction(assocTx)
+  .setPayerAccountId(OPERATOR_ID)           // <- tu sponsorises les frais du schedule
+  .setScheduleMemo("Associate tokens for user")
+  .freezeWith(client)                       // bonne pratique : geler avant signature
+  .sign(OPERATOR_KEY);                      // payer du schedule signe la création
+
+const scheduleCreateSubmit = await scheduleCreate.execute(client);
+const scheduleCreateRcpt = await scheduleCreateSubmit.getReceipt(client);
+
+const scheduleId = scheduleCreateRcpt.scheduleId;
+console.log("Schedule created:", scheduleId.toString());
+
+// (Optionnel) Vérifier qui doit signer encore
+const info = await new ScheduleInfoQuery().setScheduleId(scheduleId).execute(client);
+console.log("Signatures requises restantes:", info.signers?.toString());
+
+// 5) — Côté UTILISATEUR —
+// L’utilisateur doit ajouter SA signature sur le schedule.
+// S’il signe depuis ton backend (ex demo), tu aurais sa clé privée (en prod: via wallet).
+// Exemple purement démonstratif :
+/*
+const USER_KEY = PrivateKey.fromString(process.env.USER_PRIVATE_KEY);
+const userClient = Client.forName("testnet").setOperator(userAccountId, USER_KEY);
+
+const signTx = await new ScheduleSignTransaction()
+  .setScheduleId(scheduleId)
+  .freezeWith(userClient)
+  .sign(USER_KEY);
+
+const signSubmit = await signTx.execute(userClient);
+const signRcpt = await signSubmit.getReceipt(userClient);
+console.log("ScheduleSign status:", signRcpt.status.toString());
+*/
+
+// 6) (Optionnel) Interroger l’exécution / reçu final
+// Une fois toutes les signatures ajoutées, l’associate s’exécute automatiquement.
+// Tu peux ensuite requêter le record/receipt via le TxId retourné dans les logs du node.
+
+
+À intégrer côté front/wallet :
+
+Expose un bouton « Signer l’association » qui déclenche une ScheduleSignTransaction dans le wallet de l’utilisateur (HashPack / Blade, etc.).
+
+Certains wallets n’ont pas encore une UI spécifique “ScheduleSign” ; valide leur support avant de verrouiller ton UX. 
+Hedera
+
+✅ Points d’attention
+
+Signature requise de l’utilisateur : TokenAssociate doit être signée par la clé du compte destinataire. Le schedule ne supprime pas cette exigence ; il la met en attente jusqu’à ce que l’utilisateur signe. 
+Hedera
+
+Tu paies les frais du schedule (création + exécution), ce qui épargne l’utilisateur côté HBAR pour cette étape. (Les frais du réseau sont fixés en USD et payés en HBAR.) 
+Hedera
++2
+Hedera
++2
+
+UX alternative “sans friction” à l’onboarding : profiter des slots d’auto-association (frictionless airdrop/HIP-542) pour associer automatiquement au premier transfert (le payeur couvre les coûts). Utile surtout lors de la création / premier airdrop. 
+Hedera
++1
+
+HashPack “Unlimited Auto-Association” peut simplifier la réception côté user sans HBAR, mais c’est spécifique au wallet choisi. 
+hashpack.app
