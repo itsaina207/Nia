@@ -7,23 +7,23 @@ import {
   TokenBurnTransaction,
   TokenAirdropTransaction,
   TokenClaimAirdropTransaction,
-  TokenAssociateTransaction,
   TransferTransaction,
   TokenSupplyType,
   TokenType,
   Hbar,
   AccountBalanceQuery,
-  TokenInfoQuery,
-  ScheduleCreateTransaction,
-  ScheduleSignTransaction,
-  ScheduleInfoQuery
+  TokenInfoQuery
 } from "@hashgraph/sdk";
+import { ScheduledTxService } from "./services/scheduledTxService";
+import { buildTokenAssociateTx } from "./services/builders/tokenAssociateBuilder";
+import { getMissingTokenAssociations, areAllTokensAssociated } from "./utils/tokenChecks";
 
 class HederaService {
   private client: Client | null = null;
   private accountId: AccountId | null = null;
   private privateKey: PrivateKey | null = null;
   private initialized = false;
+  private scheduled?: ScheduledTxService;
 
   private initialize() {
     if (this.initialized) {
@@ -68,6 +68,15 @@ class HederaService {
     
     // Set operator
     this.client.setOperator(this.accountId, this.privateKey);
+    
+    // Initialize scheduled transaction service
+    this.scheduled = new ScheduledTxService({
+      client: this.client,
+      payerId: this.accountId.toString(),
+      payerKey: this.privateKey.toString(),
+      maxFeeHbar: 20
+    });
+    
     this.initialized = true;
   }
 
@@ -240,43 +249,46 @@ class HederaService {
     }
   }
 
-  async createScheduledTokenAssociation(tokenId: string, accountId: string) {
+  /** Association sponsorisée (multi-token support + idempotence basique) */
+  async createSponsoredTokenAssociation(tokenIds: string[], accountId: string) {
     this.initialize();
-    
+
     try {
-      console.log(`🔗 Creating sponsored scheduled token association for ${tokenId} to account ${accountId}...`);
-      
-      // Create token association transaction (to be scheduled)
-      const associateTx = new TokenAssociateTransaction()
-        .setAccountId(accountId)
-        .setTokenIds([tokenId]);
+      // 1) Vérifier si déjà associé -> ne pas recréer un schedule inutile
+      const missing = await getMissingTokenAssociations(this.client!, accountId, tokenIds); 
+      if (missing.length === 0) {
+        return {
+          success: true,
+          alreadyAssociated: true,
+          userSignatureRequired: false,
+          message: "Compte déjà associé à tous les tokens.",
+        };
+      }
 
-      // Create scheduled transaction - backend sponsors the fees
-      const scheduleTx = new ScheduleCreateTransaction()
-        .setScheduledTransaction(associateTx)
-        .setPayerAccountId(this.accountId!)  // Backend pays fees
-        .setScheduleMemo(`Sponsored association ${tokenId} for ${accountId}`)
-        .setMaxTransactionFee(new Hbar(20))
-        .freezeWith(this.client!);
+      // 2) Créer le schedule une seule fois (utilise un hash idempotent si tu stockes en DB)
+      const result = await this.scheduled!.createSponsoredSchedule(
+        buildTokenAssociateTx,
+        { accountId, tokenIds: missing },
+        `Sponsored association for ${accountId}`
+      );
 
-      const signedScheduleTx = await scheduleTx.sign(this.privateKey!);  // Backend signs as payer
-      const txResponse = await signedScheduleTx.execute(this.client!);
-      const receipt = await txResponse.getReceipt(this.client!);
-      
-      console.log(`✅ Sponsored scheduled association created. Schedule ID: ${receipt.scheduleId}, Transaction: ${txResponse.transactionId}`);
-      console.log(`📝 User must sign ScheduleSignTransaction to complete association`);
-      
       return {
-        scheduleId: receipt.scheduleId!.toString(),
-        transactionId: txResponse.transactionId.toString(),
         success: true,
-        userSignatureRequired: true
+        scheduleId: result.scheduleId,
+        transactionId: result.transactionId,
+        userSignatureRequired: true,
+        tokensToAssociate: missing,
       };
-      
     } catch (error) {
       console.error("Sponsored scheduled token association creation failed:", error);
       throw error;
     }
+  }
+
+  // Legacy method pour compatibilité (single token)
+  async createScheduledTokenAssociation(tokenId: string, accountId: string) {
+    const result = await this.createSponsoredTokenAssociation([tokenId], accountId);
+    return result;
   }
 
   async airdropTokens(tokenId: string, recipientAccountId: string, amount: number) {
@@ -338,56 +350,15 @@ class HederaService {
     }
   }
 
-  // Scheduled Transactions for Meta-Transactions
+  // Scheduled Transactions for Meta-Transactions (via factorized service)
   async signAndExecuteScheduledTransaction(scheduleId: string) {
     this.initialize();
-    
-    try {
-      console.log(`🕒 Signing and executing scheduled transaction: ${scheduleId}`);
-      
-      const scheduleSignTx = new ScheduleSignTransaction()
-        .setScheduleId(scheduleId)
-        .setMaxTransactionFee(new Hbar(20))
-        .freezeWith(this.client!);
-
-      const signedTx = await scheduleSignTx.sign(this.privateKey!);
-      const txResponse = await signedTx.execute(this.client!);
-      const receipt = await txResponse.getReceipt(this.client!);
-      
-      console.log(`✅ Scheduled transaction executed. Transaction: ${txResponse.transactionId}`);
-      
-      return {
-        transactionId: txResponse.transactionId.toString(),
-        status: receipt.status.toString(),
-        success: true
-      };
-      
-    } catch (error) {
-      console.error("Scheduled transaction execution failed:", error);
-      throw error;
-    }
+    return this.scheduled!.signSchedule(scheduleId);
   }
 
   async getScheduleInfo(scheduleId: string) {
     this.initialize();
-    
-    try {
-      const scheduleInfo = await new ScheduleInfoQuery()
-        .setScheduleId(scheduleId)
-        .execute(this.client!);
-      
-      return {
-        scheduleId: scheduleInfo.scheduleId?.toString(),
-        scheduledTransactionId: scheduleInfo.scheduledTransactionId?.toString(),
-        adminKey: scheduleInfo.adminKey?.toString(),
-        executed: scheduleInfo.executed,
-        deleted: scheduleInfo.deleted
-      };
-      
-    } catch (error) {
-      console.error("Failed to get schedule info:", error);
-      throw error;
-    }
+    return this.scheduled!.getScheduleInfo(scheduleId);
   }
 
   close() {
