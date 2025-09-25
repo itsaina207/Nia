@@ -7,9 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, PieChart } from "lucide-react";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, PieChart, Plus } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
+import { ScheduledAssociationDialog } from "@/components/ScheduledAssociationDialog";
+
+// Constants
+const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
 
 interface LpTokenClaim {
   id: string;
@@ -60,6 +64,7 @@ export default function ClaimLpTokens() {
   const [hederaAccountInput, setHederaAccountInput] = useState("");
   const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
   const [tokenStats, setTokenStats] = useState<TokenStats | null>(null);
+  const [showAssociationDialog, setShowAssociationDialog] = useState(false);
 
   const checkRegistrationAndFetchTokens = async () => {
     if (!accountId) {
@@ -685,9 +690,31 @@ export default function ClaimLpTokens() {
                                   <ExternalLink className="w-3 h-3" />
                                   Explorer
                                 </a>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setShowAssociationDialog(true)}
+                                  className="mt-1 text-xs"
+                                  data-testid={`button-associate-${token.id}`}
+                                >
+                                  <Plus className="w-3 h-3 mr-1" />
+                                  Ajouter au Wallet
+                                </Button>
                               </>
                             ) : (
-                              <p className="text-xs text-blue-600">Vérifiez wallet</p>
+                              <>
+                                <p className="text-xs text-blue-600 mb-1">Vérifiez wallet</p>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setShowAssociationDialog(true)}
+                                  className="text-xs"
+                                  data-testid={`button-associate-${token.id}`}
+                                >
+                                  <Plus className="w-3 h-3 mr-1" />
+                                  Ajouter au Wallet
+                                </Button>
+                              </>
                             )}
                           </div>
                         </div>
@@ -788,6 +815,15 @@ export default function ClaimLpTokens() {
           </>
         )}
       </div>
+
+      {/* Scheduled Association Dialog */}
+      <ScheduledAssociationDialog
+        isOpen={showAssociationDialog}
+        onClose={() => setShowAssociationDialog(false)}
+        accountId={accountId}
+        tokenIds={[LP_TOKEN_ID]}
+        defaultTokenIds={[LP_TOKEN_ID]}
+      />
     </div>
   );
 }
