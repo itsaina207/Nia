@@ -240,33 +240,39 @@ class HederaService {
     }
   }
 
-  async associateTokenToAccount(tokenId: string, accountId: string) {
+  async createScheduledTokenAssociation(tokenId: string, accountId: string) {
     this.initialize();
     
     try {
-      console.log(`🔗 Auto-associating token ${tokenId} to account ${accountId}...`);
+      console.log(`🔗 Creating scheduled token association for ${tokenId} to account ${accountId}...`);
       
-      // Create token association transaction (backend pays fees)
+      // Create token association transaction
       const associateTx = new TokenAssociateTransaction()
         .setAccountId(accountId)
         .setTokenIds([tokenId])
+        .setMaxTransactionFee(new Hbar(20));
+
+      // Create scheduled transaction (user will sign, backend will execute and pay fees)
+      const scheduleTx = new ScheduleCreateTransaction()
+        .setScheduledTransaction(associateTx)
+        .setScheduleMemo(`Token association ${tokenId} for ${accountId}`)
         .setMaxTransactionFee(new Hbar(20))
         .freezeWith(this.client!);
 
-      // Backend signs and pays for the association (this is allowable for known accounts)
-      const signedTx = await associateTx.sign(this.privateKey!);
-      const txResponse = await signedTx.execute(this.client!);
+      const signedScheduleTx = await scheduleTx.sign(this.privateKey!);
+      const txResponse = await signedScheduleTx.execute(this.client!);
       const receipt = await txResponse.getReceipt(this.client!);
       
-      console.log(`✅ Token association completed. Transaction: ${txResponse.transactionId}`);
+      console.log(`✅ Scheduled token association created. Schedule ID: ${receipt.scheduleId}, Transaction: ${txResponse.transactionId}`);
       
       return {
+        scheduleId: receipt.scheduleId!.toString(),
         transactionId: txResponse.transactionId.toString(),
         success: true
       };
       
     } catch (error) {
-      console.error("Token association failed:", error);
+      console.error("Scheduled token association creation failed:", error);
       throw error;
     }
   }

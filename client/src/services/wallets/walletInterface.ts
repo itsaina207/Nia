@@ -19,4 +19,10 @@ export interface WalletInterface {
   
   // Scheduled Transactions for Meta-Transactions
   createScheduledTokenTransfer: (tokenId: string, toAccountId: string, amount: number) => Promise<TransactionId | string | null>;
+  
+  // Create and sign scheduled token association
+  createScheduledTokenAssociation: (tokenId: string) => Promise<{
+    scheduleId: string;
+    transactionId: string;
+  }>;
 }

@@ -608,26 +608,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const network: HederaNetwork = "testnet";
       
-      // Step 1: Check and auto-associate token if needed
+      // Step 1: Check token association
       try {
         const associated = await isAssociated(registration.hederaAccountId, LP_TOKEN_ID, network);
         if (!associated) {
-          console.log(`🔗 Token ${LP_TOKEN_ID} not associated. Attempting auto-association...`);
+          console.log(`🔗 Token ${LP_TOKEN_ID} not associated with account ${registration.hederaAccountId}`);
           
-          try {
-            // Auto-associate the token using backend service (backend pays fees)
-            await hederaService.associateTokenToAccount(LP_TOKEN_ID, registration.hederaAccountId);
-            console.log(`✅ Auto-association successful for account ${registration.hederaAccountId}`);
-          } catch (associationError: any) {
-            console.error(`❌ Auto-association failed:`, associationError);
-            return res.status(400).json({
-              error: `Impossible d'associer automatiquement le token ${LP_TOKEN_ID}. Veuillez associer le token manuellement dans votre wallet.`,
-              tokenId: LP_TOKEN_ID,
-              accountId: registration.hederaAccountId,
-              associationRequired: true,
-              details: associationError.message
-            });
-          }
+          return res.status(400).json({
+            associationRequired: true,
+            tokenId: LP_TOKEN_ID,
+            accountId: registration.hederaAccountId,
+            error: `Le token LP aMGA n'est pas associé à votre compte Hedera. Veuillez associer le token ${LP_TOKEN_ID} dans votre wallet, puis réessayer.`,
+            instructions: [
+              "1. Ouvrez votre wallet Hedera (HashPack, Blade, etc.)",
+              "2. Trouvez l'option 'Associer un token' ou 'Associate Token'",
+              `3. Entrez l'ID du token : ${LP_TOKEN_ID}`,
+              "4. Confirmez l'association",
+              "5. Revenez ici et cliquez à nouveau sur 'Réclamer'"
+            ],
+            nextStep: "manual_association"
+          });
         } else {
           console.log(`✅ Token ${LP_TOKEN_ID} is already associated with account ${registration.hederaAccountId}`);
         }
@@ -704,6 +704,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error claiming LP tokens:", error);
       res.status(500).json({ error: error.message || "Failed to claim LP tokens" });
+    }
+  });
+
+  // Sign scheduled token association endpoint  
+  app.post("/api/scheduled-associations/sign", async (req, res) => {
+    try {
+      const { scheduleId } = req.body;
+      
+      if (!scheduleId) {
+        return res.status(400).json({ error: "Missing required field: scheduleId" });
+      }
+
+      // Sign and execute the scheduled association (backend pays fees)
+      const result = await hederaService.signAndExecuteScheduledTransaction(scheduleId);
+      
+      res.json({
+        success: true,
+        transactionId: result.transactionId,
+        message: "Association du token réalisée avec succès ! Vous pouvez maintenant réclamer vos LP tokens.",
+        scheduleId: scheduleId
+      });
+    } catch (error: any) {
+      console.error("Failed to sign scheduled association:", error);
+      res.status(500).json({ 
+        error: "Échec de l'association du token",
+        details: error.message 
+      });
     }
   });
 
