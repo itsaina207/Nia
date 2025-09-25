@@ -301,6 +301,14 @@ class MetaMaskWallet implements WalletInterface {
     throw new Error("Les transactions programmées HTS natives nécessitent WalletConnect. Utilisez WalletConnect pour cette fonctionnalité.");
   }
 
+  async createScheduledTokenAssociation(tokenId: string): Promise<{
+    scheduleId: string;
+    transactionId: string;
+  }> {
+    // MetaMask cannot create native HTS scheduled transactions
+    throw new Error("L'association programmée de tokens HTS nécessite WalletConnect. Utilisez WalletConnect pour cette fonctionnalité.");
+  }
+
   async disconnect() {
     try {
       const { ethereum } = window as any;

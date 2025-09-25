@@ -144,35 +144,48 @@ export default function ClaimLpTokens() {
     setIsAssociatingToken(true);
 
     try {
-      // Import TokenId from Hedera SDK
-      const { TokenId } = await import("@hashgraph/sdk");
+      // Use scheduled token association to avoid gas fees
+      const result = await walletInterface.createScheduledTokenAssociation(associationInstructions.tokenId);
       
-      // Create TokenId from string
-      const tokenId = TokenId.fromString(associationInstructions.tokenId);
-      
-      // Call the wallet interface to associate the token
-      const transactionId = await walletInterface.associateToken(tokenId);
-      
-      if (transactionId) {
-        toast({
-          title: "✅ Association réussie !",
-          description: `Token ${associationInstructions.tokenId} associé avec succès. Transaction ID: ${transactionId}`,
-          duration: 8000,
+      if (result.scheduleId) {
+        // Send the schedule to backend for execution (backend pays fees)
+        const response = await fetch("/api/scheduled-associations/sign", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            scheduleId: result.scheduleId,
+            tokenId: associationInstructions.tokenId,
+            accountId: associationInstructions.accountId,
+          }),
         });
+
+        const backendResult = await response.json();
         
-        // Close the association dialog
-        setAssociationDialogOpen(false);
-        
-        // Wait a moment for the transaction to be processed
-        setTimeout(() => {
+        if (backendResult.success) {
           toast({
-            title: "Information",
-            description: "Vous pouvez maintenant essayer de réclamer vos LP tokens.",
-            duration: 5000,
+            title: "✅ Association réussie !",
+            description: `Token ${associationInstructions.tokenId} associé avec succès sans frais ! Transaction ID: ${backendResult.transactionId}`,
+            duration: 8000,
           });
-        }, 2000);
+          
+          // Close the association dialog
+          setAssociationDialogOpen(false);
+          
+          // Wait a moment for the transaction to be processed
+          setTimeout(() => {
+            toast({
+              title: "Information",
+              description: "Vous pouvez maintenant essayer de réclamer vos LP tokens.",
+              duration: 5000,
+            });
+          }, 2000);
+        } else {
+          throw new Error(backendResult.error || "Association échouée côté serveur");
+        }
       } else {
-        throw new Error("Transaction d'association échouée");
+        throw new Error("Échec de création de la transaction programmée");
       }
     } catch (error: any) {
       console.error("Error associating token:", error);
@@ -581,7 +594,7 @@ export default function ClaimLpTokens() {
                 ) : (
                   <>
                     <Wallet className="w-4 h-4 mr-2" />
-                    Associer automatiquement
+                    Associer sans frais
                   </>
                 )}
               </Button>

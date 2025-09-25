@@ -216,6 +216,44 @@ class WalletConnectWallet implements WalletInterface {
     }
   }
 
+  async createScheduledTokenAssociation(tokenId: string): Promise<{
+    scheduleId: string;
+    transactionId: string;
+  }> {
+    try {
+      const signer = this.getSigner();
+      const accountId = this.getAccountId();
+
+      // Create a token association transaction that will be scheduled
+      const associateTx = new TokenAssociateTransaction()
+        .setAccountId(accountId)
+        .setTokenIds([tokenId])
+        .setMaxTransactionFee(new Hbar(20));
+
+      // Create scheduled transaction (user signs but backend executes and pays fees)
+      const scheduleTx = new ScheduleCreateTransaction()
+        .setScheduledTransaction(associateTx)
+        .setScheduleMemo(`Token association ${tokenId} for ${accountId}`)
+        .setMaxTransactionFee(new Hbar(20));
+
+      await scheduleTx.freezeWithSigner(signer);
+      const txResult = await scheduleTx.executeWithSigner(signer);
+      const receipt = await txResult.getReceipt(hederaClient);
+      
+      if (!receipt.scheduleId) {
+        throw new Error("Failed to create scheduled association - no schedule ID received");
+      }
+
+      return {
+        scheduleId: receipt.scheduleId.toString(),
+        transactionId: txResult.transactionId.toString()
+      };
+    } catch (error: any) {
+      console.error("WalletConnect scheduled token association error:", error);
+      throw error;
+    }
+  }
+
   // Purpose: build contract execute transaction and send to wallet for signing and execution
   // Returns: Promise<TransactionId | null>
   async executeContractFunction(contractId: ContractId, functionName: string, functionParameters: ContractFunctionParameterBuilder, gasLimit: number) {
