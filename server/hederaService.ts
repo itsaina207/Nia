@@ -239,6 +239,37 @@ class HederaService {
     }
   }
 
+  async associateTokenToAccount(tokenId: string, accountId: string) {
+    this.initialize();
+    
+    try {
+      console.log(`🔗 Auto-associating token ${tokenId} to account ${accountId}...`);
+      
+      // Create token association transaction (backend pays fees)
+      const associateTx = new TokenAssociateTransaction()
+        .setAccountId(accountId)
+        .setTokenIds([tokenId])
+        .setMaxTransactionFee(new Hbar(20))
+        .freezeWith(this.client!);
+
+      // Backend signs and pays for the association (this is allowable for known accounts)
+      const signedTx = await associateTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const receipt = await txResponse.getReceipt(this.client!);
+      
+      console.log(`✅ Token association completed. Transaction: ${txResponse.transactionId}`);
+      
+      return {
+        transactionId: txResponse.transactionId.toString(),
+        success: true
+      };
+      
+    } catch (error) {
+      console.error("Token association failed:", error);
+      throw error;
+    }
+  }
+
   async airdropTokens(tokenId: string, recipientAccountId: string, amount: number) {
     this.initialize();
     

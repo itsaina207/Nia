@@ -608,18 +608,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const network: HederaNetwork = "testnet";
       
-      // Step 1: Verify token association before airdrop
+      // Step 1: Check and auto-associate token if needed
       try {
         const associated = await isAssociated(registration.hederaAccountId, LP_TOKEN_ID, network);
         if (!associated) {
-          return res.status(400).json({
-            error: `Le compte Hedera ${registration.hederaAccountId} n'est pas associé au token ${LP_TOKEN_ID}. L'utilisateur doit d'abord associer le token dans son wallet.`,
-            tokenId: LP_TOKEN_ID,
-            accountId: registration.hederaAccountId,
-            associationRequired: true
-          });
+          console.log(`🔗 Token ${LP_TOKEN_ID} not associated. Attempting auto-association...`);
+          
+          try {
+            // Auto-associate the token using backend service (backend pays fees)
+            await hederaService.associateTokenToAccount(LP_TOKEN_ID, registration.hederaAccountId);
+            console.log(`✅ Auto-association successful for account ${registration.hederaAccountId}`);
+          } catch (associationError: any) {
+            console.error(`❌ Auto-association failed:`, associationError);
+            return res.status(400).json({
+              error: `Impossible d'associer automatiquement le token ${LP_TOKEN_ID}. Veuillez associer le token manuellement dans votre wallet.`,
+              tokenId: LP_TOKEN_ID,
+              accountId: registration.hederaAccountId,
+              associationRequired: true,
+              details: associationError.message
+            });
+          }
+        } else {
+          console.log(`✅ Token ${LP_TOKEN_ID} is already associated with account ${registration.hederaAccountId}`);
         }
-        console.log(`✅ Token ${LP_TOKEN_ID} is associated with account ${registration.hederaAccountId}`);
       } catch (error: any) {
         console.error(`❌ Failed to verify token association:`, error);
         return res.status(500).json({
