@@ -1,0 +1,436 @@
+Réflexion durant 14s
+
+Top ! On va factoriser ça proprement pour éviter tout “copier-coller” et pouvoir réutiliser la même logique de Schedule + Sign pour l’association… mais aussi pour n’importe quelle tx HTS/HSCS plus tard.
+
+Je te propose :
+
+un ScheduledTxService générique (backend)
+
+des routes fines, idempotentes, avec garde-fous
+
+un petit helper front commun + un dialog minimal
+
+des checks utiles (déjà associé ? schedule déjà exécuté ? etc.)
+
+1) Backend – service générique réutilisable
+server/services/scheduledTxService.ts
+import {
+  Client,
+  AccountId,
+  PrivateKey,
+  Hbar,
+  Transaction,
+  ScheduleCreateTransaction,
+  ScheduleSignTransaction,
+  ScheduleInfoQuery,
+  TransactionId,
+  Status,
+} from "@hashgraph/sdk";
+
+/** Types de transactions “programmables” prises en charge */
+export type SchedulableBuilder = (args: any) => Transaction;
+
+/** Résultat standardisé */
+export interface ScheduleCreateResult {
+  scheduleId: string;
+  scheduledTransactionId?: string; // disponible après exécution
+  transactionId: string;           // txId de la création de schedule
+  userSignatureRequired: boolean;
+}
+
+/** Info standardisée */
+export interface ScheduleInfoResult {
+  scheduleId?: string;
+  scheduledTransactionId?: string;
+  executed?: Date | null;
+  deleted?: Date | null;
+  signers?: string[];
+}
+
+export class ScheduledTxService {
+  private client: Client;
+  private payerId: AccountId;
+  private payerKey: PrivateKey;
+  private maxFee: Hbar;
+
+  constructor(opts: {
+    client: Client;
+    payerId: string;
+    payerKey: string;
+    maxFeeHbar?: number;
+  }) {
+    this.client = opts.client;
+    this.payerId = AccountId.fromString(opts.payerId);
+    this.payerKey = PrivateKey.fromString(opts.payerKey);
+    this.maxFee = new Hbar(opts.maxFeeHbar ?? 20);
+  }
+
+  /**
+   * Crée un schedule générique en sponsorisant les frais (payer = backend).
+   * @param buildTx  fonction qui construit la transaction (ex: TokenAssociateTransaction)
+   * @param buildArgs  paramètres passés au builder (ex: {accountId, tokenIds})
+   * @param memo  mémo du schedule
+   */
+  async createSponsoredSchedule(
+    buildTx: SchedulableBuilder,
+    buildArgs: any,
+    memo = "Sponsored scheduled transaction"
+  ): Promise<ScheduleCreateResult> {
+    // 1) Construire la tx schedulable
+    const tx = buildTx(buildArgs);
+
+    // 2) Créer le schedule (backend paie)
+    const scheduleCreate = await new ScheduleCreateTransaction()
+      .setScheduledTransaction(tx)
+      .setPayerAccountId(this.payerId)
+      .setScheduleMemo(memo)
+      .setMaxTransactionFee(this.maxFee)
+      .freezeWith(this.client)
+      .sign(this.payerKey);
+
+    const resp = await scheduleCreate.execute(this.client);
+    const receipt = await resp.getReceipt(this.client);
+
+    return {
+      scheduleId: receipt.scheduleId!.toString(),
+      transactionId: resp.transactionId.toString(),
+      userSignatureRequired: true,
+    };
+  }
+
+  /**
+   * Signer un schedule (utile pour des flows “admin” ou tests).
+   * En prod, c’est plutôt l’UTILISATEUR qui signe via wallet.
+   */
+  async signSchedule(scheduleId: string) {
+    const signTx = await new ScheduleSignTransaction()
+      .setScheduleId(scheduleId)
+      .setMaxTransactionFee(this.maxFee)
+      .freezeWith(this.client)
+      .sign(this.payerKey);
+
+    const resp = await signTx.execute(this.client);
+    const receipt = await resp.getReceipt(this.client);
+    return {
+      transactionId: resp.transactionId.toString(),
+      status: receipt.status.toString(),
+    };
+  }
+
+  /** Récupérer les infos d’un schedule */
+  async getScheduleInfo(scheduleId: string): Promise<ScheduleInfoResult> {
+    const info = await new ScheduleInfoQuery().setScheduleId(scheduleId).execute(this.client);
+    return {
+      scheduleId: info.scheduleId?.toString(),
+      scheduledTransactionId: info.scheduledTransactionId?.toString(),
+      executed: info.executed ?? null,
+      deleted: info.deleted ?? null,
+      signers: info.signers?.map((s) => s.toString()) ?? [],
+    };
+  }
+}
+
+Builder dédié à l’association (pluggable)
+
+server/services/builders/tokenAssociateBuilder.ts
+
+import { TokenAssociateTransaction, AccountId, TokenId } from "@hashgraph/sdk";
+
+export interface TokenAssociateArgs {
+  accountId: string;
+  tokenIds: string[]; // une ou plusieurs
+}
+
+export const buildTokenAssociateTx = ({ accountId, tokenIds }: TokenAssociateArgs) => {
+  return new TokenAssociateTransaction()
+    .setAccountId(AccountId.fromString(accountId))
+    .setTokenIds(tokenIds.map(TokenId.fromString));
+};
+
+
+Avantage : demain tu ajoutes buildTokenDissociateTx, buildTokenTransferTx, buildContractExecuteTx, etc., et tu réutilises exactement la même plomberie de scheduling.
+
+2) Backend – HederaService “métier”
+
+Tu peux garder ton HederaService mais il devient un façade qui appelle ScheduledTxService + ajoute des règles métier (idempotence, vérifs, etc.).
+
+server/hederaService.ts
+
+import { Client, AccountId, PrivateKey } from "@hashgraph/sdk";
+import { ScheduledTxService } from "./services/scheduledTxService";
+import { buildTokenAssociateTx } from "./services/builders/tokenAssociateBuilder";
+import { isAlreadyAssociated } from "./utils/tokenChecks"; // à implémenter
+
+export class HederaService {
+  private client?: Client;
+  private accountId?: string;
+  private privateKey?: string;
+  private scheduled?: ScheduledTxService;
+
+  initialize() {
+    if (this.client) return;
+    this.accountId = process.env.OPERATOR_ID!;
+    this.privateKey = process.env.OPERATOR_KEY!;
+    this.client = Client.forName(process.env.HEDERA_NETWORK || "testnet").setOperator(
+      AccountId.fromString(this.accountId),
+      PrivateKey.fromString(this.privateKey)
+    );
+    this.scheduled = new ScheduledTxService({
+      client: this.client,
+      payerId: this.accountId,
+      payerKey: this.privateKey,
+      maxFeeHbar: 20,
+    });
+  }
+
+  /** Association sponsorisée (multi-token support + idempotence basique) */
+  async createSponsoredTokenAssociation(tokenIds: string[], accountId: string) {
+    this.initialize();
+
+    // 1) Vérifier si déjà associé -> ne pas recréer un schedule inutile
+    const missing = await isAlreadyAssociated(this.client!, accountId, tokenIds); 
+    if (missing.length === 0) {
+      return {
+        success: true,
+        alreadyAssociated: true,
+        userSignatureRequired: false,
+        message: "Compte déjà associé à tous les tokens.",
+      };
+    }
+
+    // 2) Créer le schedule une seule fois (utilise un hash idempotent si tu stockes en DB)
+    const result = await this.scheduled!.createSponsoredSchedule(
+      buildTokenAssociateTx,
+      { accountId, tokenIds: missing },
+      `Sponsored association for ${accountId}`
+    );
+
+    return {
+      success: true,
+      scheduleId: result.scheduleId,
+      transactionId: result.transactionId,
+      userSignatureRequired: true,
+      tokensToAssociate: missing,
+    };
+  }
+
+  async signScheduled(scheduleId: string) {
+    this.initialize();
+    return this.scheduled!.signSchedule(scheduleId);
+  }
+
+  async getScheduleInfo(scheduleId: string) {
+    this.initialize();
+    return this.scheduled!.getScheduleInfo(scheduleId);
+  }
+}
+
+
+isAlreadyAssociated : fais une requête Mirror Node / AccountInfoQuery pour filtrer les tokens déjà liés et éviter les schedules redondants.
+
+3) Backend – routes (idempotence + garde-fous)
+
+server/routes.ts
+
+import express from "express";
+import { HederaService } from "./hederaService";
+import { rateLimitMiddleware, requireAuthUser } from "./security"; // à implémenter
+import { storeScheduleRecord, findExistingSchedule } from "./store"; // à implémenter
+
+const app = express();
+app.use(express.json());
+
+const hederaService = new HederaService();
+
+/** Créer un schedule d’association sponsorisée */
+app.post("/api/scheduled-associations/create", requireAuthUser, rateLimitMiddleware, async (req, res) => {
+  try {
+    const { tokenIds, accountId, idempotencyKey } = req.body;
+    if (!Array.isArray(tokenIds) || tokenIds.length === 0 || !accountId) {
+      return res.status(400).json({ error: "Missing fields: tokenIds[], accountId" });
+    }
+
+    // Idempotence (optionnel mais recommandé)
+    const existing = idempotencyKey ? await findExistingSchedule(idempotencyKey) : null;
+    if (existing) {
+      return res.json({ success: true, ...existing, idempotent: true });
+    }
+
+    const out = await hederaService.createSponsoredTokenAssociation(tokenIds, accountId);
+
+    if (out.scheduleId) {
+      await storeScheduleRecord({
+        idempotencyKey,
+        kind: "TOKEN_ASSOCIATE",
+        accountId,
+        tokens: out.tokensToAssociate ?? tokenIds,
+        scheduleId: out.scheduleId,
+        transactionId: out.transactionId,
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    res.json({
+      success: true,
+      ...out,
+      instructions: out.userSignatureRequired
+        ? [
+            "1) Ouvrez votre wallet Hedera",
+            "2) Recherchez l’option 'Sign Scheduled Transaction'",
+            `3) Renseignez le Schedule ID: ${out.scheduleId}`,
+            "4) Confirmez : l’association s’exécutera automatiquement",
+          ]
+        : [],
+    });
+  } catch (e: any) {
+    console.error("Create scheduled association failed:", e);
+    res.status(500).json({ error: "Failed to create scheduled association", details: e.message });
+  }
+});
+
+/** (Debug/Admin) signer côté backend – en prod, l’utilisateur signe dans son wallet */
+app.post("/api/scheduled/sign", requireAuthUser, async (req, res) => {
+  try {
+    const { scheduleId } = req.body;
+    if (!scheduleId) return res.status(400).json({ error: "Missing scheduleId" });
+
+    const result = await hederaService.signScheduled(scheduleId);
+    res.json({ success: true, ...result });
+  } catch (e: any) {
+    res.status(500).json({ error: "Failed to sign schedule", details: e.message });
+  }
+});
+
+/** Infos d’un schedule */
+app.get("/api/scheduled/:scheduleId", async (req, res) => {
+  try {
+    const result = await hederaService.getScheduleInfo(req.params.scheduleId);
+    res.json({ success: true, ...result });
+  } catch (e: any) {
+    res.status(500).json({ error: "Failed to get schedule info", details: e.message });
+  }
+});
+
+export default app;
+
+
+Garde-fous utiles (à implémenter) :
+
+requireAuthUser : empêche de sponsoriser pour un autre compte que l’utilisateur authentifié (sinon on te draine du HBAR).
+
+rateLimitMiddleware : protège contre le spam de schedules.
+
+storeScheduleRecord : journalise en DB (scheduleId, txId, type, idempotencyKey).
+
+4) Frontend – helper & dialog réutilisables
+client/src/services/scheduled.ts
+export async function createSponsoredAssociation(params: {
+  accountId: string;
+  tokenIds: string[];
+  idempotencyKey?: string;
+}) {
+  const res = await fetch("/api/scheduled-associations/create", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+export async function getScheduleInfo(scheduleId: string) {
+  const res = await fetch(`/api/scheduled/${scheduleId}`);
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+client/src/components/ScheduledAssociationDialog.tsx
+
+(pseudo-UI minimal qui marche avec n’importe quel wallet supportant ScheduleSign)
+
+import { useState } from "react";
+import { createSponsoredAssociation, getScheduleInfo } from "@/services/scheduled";
+
+export default function ScheduledAssociationDialog({ accountId, tokenIds }: { accountId: string; tokenIds: string[] }) {
+  const [scheduleId, setScheduleId] = useState<string>();
+  const [status, setStatus] = useState<string>("idle");
+  const [error, setError] = useState<string>();
+
+  const start = async () => {
+    try {
+      setStatus("creating");
+      const out = await createSponsoredAssociation({ accountId, tokenIds, idempotencyKey: crypto.randomUUID() });
+      setScheduleId(out.scheduleId);
+      setStatus("waiting-sign");
+    } catch (e: any) {
+      setError(e.message);
+      setStatus("error");
+    }
+  };
+
+  const poll = async () => {
+    if (!scheduleId) return;
+    const info = await getScheduleInfo(scheduleId);
+    if (info.executed) setStatus("executed");
+  };
+
+  return (
+    <div className="p-4">
+      {status === "idle" && <button onClick={start}>Associer sans frais</button>}
+
+      {status === "creating" && <p>Création du schedule…</p>}
+
+      {status === "waiting-sign" && scheduleId && (
+        <>
+          <p>Schedule créé. ID: <code>{scheduleId}</code></p>
+          <ol className="list-decimal ml-6">
+            <li>Ouvrez votre wallet Hedera</li>
+            <li>Choisissez « Sign Scheduled Transaction »</li>
+            <li>Entrez: <code>{scheduleId}</code></li>
+            <li>Confirmez la signature</li>
+          </ol>
+          <button onClick={poll}>Rafraîchir l’état</button>
+        </>
+      )}
+
+      {status === "executed" && <p>✅ Association exécutée !</p>}
+      {status === "error" && <p className="text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+
+Pour HashPack / WalletConnect, tu peux ajouter un bouton “Signer dans HashPack” et ouvrir la modale WC avec un ScheduleSignTransaction().setScheduleId(scheduleId) préparé côté front (sans jamais manipuler la clé privée).
+
+5) Vérifs pratiques & UX
+
+Déjà associé ? Évite les schedules inutiles (check côté backend).
+
+Idempotence : enregistre idempotencyKey + scheduleId en DB.
+
+Budget HBAR : seuils d’alerte si le solde payer < X HBAR.
+
+Métriques : log scheduleId, executedAt, latence.
+
+Erreurs fréquentes :
+
+Wallet qui ne supporte pas ScheduleSign → proposer fallback (Airdrop/auto-association si applicable).
+
+Compte utilisateur sans clé Ed25519 accessible (ex: EVM-only UX) → prévoir un flow signature via wallet Hedera-native (HashPack/Blade).
+
+6) Utilisation ciblée pour l’association
+
+Tu n’appelles plus une méthode spécifique ; tu appelles le service générique avec le builder d’association :
+
+// Exemple d’appel métier (backend)
+await hederaService.createSponsoredTokenAssociation(
+  ["0.0.111111","0.0.222222"], 
+  "0.0.123456"
+);
+
+
+Si tu veux, je te fournis aussi :
+
+le utils/tokenChecks.ts (détection “déjà associé”)
+
+un exemple WalletConnect + HashPack pour pousser la ScheduleSignTransaction directement depuis le front.
