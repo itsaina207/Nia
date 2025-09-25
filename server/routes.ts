@@ -6,6 +6,7 @@ import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, inser
 import { resolveToAccountId, isAssociated, validateAccountInput, type HederaNetwork } from "./hederaResolver";
 import { rateLimitMiddleware, requireAuthUser, validateHederaAccount, validateHederaToken } from "./middleware/security";
 import { storeScheduleRecord, findExistingSchedule } from "./store";
+import { DirectAssociationService } from "./services/directAssociationService";
 
 // Token constants
 const MGA_TOKEN_ID = "0.0.6887879"; // Real MGA Stablecoin token
@@ -1187,6 +1188,78 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: false,
         error: error.message
       });
+    }
+  });
+
+  // Initialize Direct Association Service
+  const directAssociationService = new DirectAssociationService({
+    client: hederaService.hederaClient,
+    payerId: process.env.HEDERA_ACCOUNT_ID!,
+    payerKey: process.env.HEDERA_PRIVATE_KEY!,
+    maxFeeHbar: 20
+  });
+
+  // Create direct token association (non-scheduled) - ALTERNATIVE APPROACH
+  app.post("/api/token-associations/prepare", requireAuthUser, rateLimitMiddleware, async (req, res) => {
+    try {
+      const { tokenIds, accountId } = req.body;
+      
+      // Validation
+      if (!Array.isArray(tokenIds) || tokenIds.length === 0 || !accountId) {
+        return res.status(400).json({ error: "Missing fields: tokenIds[], accountId" });
+      }
+
+      if (!validateHederaAccount(accountId)) {
+        return res.status(400).json({ error: "Invalid Hedera account ID format" });
+      }
+
+      for (const tokenId of tokenIds) {
+        if (!validateHederaToken(tokenId)) {
+          return res.status(400).json({ error: `Invalid Hedera token ID format: ${tokenId}` });
+        }
+      }
+
+      // Prepare association transaction (backend pays, user signs)
+      const result = await directAssociationService.prepareAssociationTransaction(accountId, tokenIds);
+      
+      res.json({
+        success: true,
+        ...result,
+        message: "Transaction d'association préparée. Signez avec votre wallet.",
+        instructions: [
+          "1. La transaction est prête avec le backend comme payer des frais",
+          "2. Votre wallet doit signer cette transaction",
+          "3. Une fois signée, la transaction sera exécutée automatiquement",
+          "4. Aucun frais pour vous - le backend paie tout !"
+        ]
+      });
+    } catch (error: any) {
+      console.error("Failed to prepare token association:", error);
+      res.status(500).json({ error: error.message || "Échec de la préparation de l'association" });
+    }
+  });
+
+  // Execute user-signed token association
+  app.post("/api/token-associations/execute", requireAuthUser, rateLimitMiddleware, async (req, res) => {
+    try {
+      const { transactionBytes } = req.body;
+      
+      if (!transactionBytes) {
+        return res.status(400).json({ error: "Missing transactionBytes" });
+      }
+
+      // Execute user-signed transaction
+      const result = await directAssociationService.executeSignedTransaction(transactionBytes);
+      
+      res.json({
+        success: true,
+        ...result,
+        message: "Association réussie ! Les tokens sont maintenant associés à votre compte.",
+        explorerUrl: `https://hashscan.io/testnet/transaction/${result.transactionId}`
+      });
+    } catch (error: any) {
+      console.error("Failed to execute token association:", error);
+      res.status(500).json({ error: error.message || "Échec de l'exécution de l'association" });
     }
   });
 

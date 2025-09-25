@@ -22,6 +22,15 @@ class HederaService {
   private client: Client | null = null;
   private accountId: AccountId | null = null;
   private privateKey: PrivateKey | null = null;
+
+  // Public getter for client
+  get hederaClient(): Client {
+    this.initialize();
+    if (!this.client) {
+      throw new Error("Hedera client not initialized");
+    }
+    return this.client;
+  }
   private initialized = false;
   private scheduled?: ScheduledTxService;
 
