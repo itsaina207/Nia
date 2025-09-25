@@ -7,6 +7,7 @@ import {
   TokenBurnTransaction,
   TokenAirdropTransaction,
   TokenClaimAirdropTransaction,
+  TokenAssociateTransaction,
   TransferTransaction,
   TokenSupplyType,
   TokenType,
