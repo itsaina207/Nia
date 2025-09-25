@@ -818,11 +818,10 @@ export default function ClaimLpTokens() {
 
       {/* Scheduled Association Dialog */}
       <ScheduledAssociationDialog
-        isOpen={showAssociationDialog}
-        onClose={() => setShowAssociationDialog(false)}
+        open={showAssociationDialog}
+        onOpenChange={(open) => setShowAssociationDialog(open)}
         accountId={accountId}
         tokenIds={[LP_TOKEN_ID]}
-        defaultTokenIds={[LP_TOKEN_ID]}
       />
     </div>
   );
