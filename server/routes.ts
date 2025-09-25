@@ -608,36 +608,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const network: HederaNetwork = "testnet";
       
-      // Step 1: Check token association
-      try {
-        const associated = await isAssociated(registration.hederaAccountId, LP_TOKEN_ID, network);
-        if (!associated) {
-          console.log(`🔗 Token ${LP_TOKEN_ID} not associated with account ${registration.hederaAccountId}`);
-          
-          return res.status(400).json({
-            associationRequired: true,
-            tokenId: LP_TOKEN_ID,
-            accountId: registration.hederaAccountId,
-            error: `Le token LP aMGA n'est pas associé à votre compte Hedera. Veuillez associer le token ${LP_TOKEN_ID} dans votre wallet, puis réessayer.`,
-            instructions: [
-              "1. Ouvrez votre wallet Hedera (HashPack, Blade, etc.)",
-              "2. Trouvez l'option 'Associer un token' ou 'Associate Token'",
-              `3. Entrez l'ID du token : ${LP_TOKEN_ID}`,
-              "4. Confirmez l'association",
-              "5. Revenez ici et cliquez à nouveau sur 'Réclamer'"
-            ],
-            nextStep: "manual_association"
-          });
-        } else {
-          console.log(`✅ Token ${LP_TOKEN_ID} is already associated with account ${registration.hederaAccountId}`);
-        }
-      } catch (error: any) {
-        console.error(`❌ Failed to verify token association:`, error);
-        return res.status(500).json({
-          error: "Impossible de vérifier l'association du token. Vérifiez que votre Account ID Hedera est valide.",
-          details: error.message
-        });
-      }
+      // Skip association check - use TokenAirdropTransaction that works without association
+      console.log(`🚀 Using TokenAirdropTransaction - no association needed for ${registration.hederaAccountId}`);
       
       let transactionId, pendingAirdrops;
       try {
@@ -691,7 +663,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({
         success: true,
-        message: `Successfully airdropped ${parseInt(lpToken.amount).toLocaleString()} LP aMGA tokens! \n\n📨 ${pendingAirdrops.length} airdrop(s) are pending - you may need to claim them in your Hedera wallet.`,
+        message: pendingAirdrops.length > 0 
+          ? `🎉 ${parseInt(lpToken.amount).toLocaleString()} LP aMGA tokens envoyés ! \n\n📨 ${pendingAirdrops.length} airdrop(s) en attente - réclamez-les dans votre wallet Hedera (aucun frais de gas requis).`
+          : `🎉 ${parseInt(lpToken.amount).toLocaleString()} LP aMGA tokens envoyés directement ! Le token était déjà associé.`,
         claim,
         lpToken: { ...lpToken, status: "airdropped" },
         transactionId,
