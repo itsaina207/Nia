@@ -1,16 +1,23 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { Copy, ExternalLink, Clock, CheckCircle, Wallet, Loader2 } from "lucide-react";
-import { ScheduledTransactionHelper } from "@/services/wallets/scheduledTransactions";
+import { Copy, ExternalLink, Clock, CheckCircle, Wallet, Loader2, RefreshCw } from "lucide-react";
+import { 
+  createSponsoredAssociation, 
+  getScheduleInfo, 
+  generateIdempotencyKey, 
+  getWalletSpecificInstructions,
+  isScheduledTransactionSupported,
+  pollScheduleStatus
+} from "@/services/scheduled";
 
 interface ScheduledAssociationDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  tokenId: string;
+  tokenIds: string[]; // Support multi-token
   accountId: string;
   walletType?: string;
 }
@@ -18,7 +25,7 @@ interface ScheduledAssociationDialogProps {
 export function ScheduledAssociationDialog({ 
   open, 
   onOpenChange, 
-  tokenId, 
+  tokenIds, 
   accountId, 
   walletType = "unknown" 
 }: ScheduledAssociationDialogProps) {
@@ -26,33 +33,43 @@ export function ScheduledAssociationDialog({
   const [step, setStep] = useState<'create' | 'sign' | 'complete'>('create');
   const [scheduleId, setScheduleId] = useState<string>("");
   const [isCreating, setIsCreating] = useState(false);
+  const [isPolling, setIsPolling] = useState(false);
   const [transactionId, setTransactionId] = useState<string>("");
+  const [alreadyAssociated, setAlreadyAssociated] = useState(false);
 
   const createScheduledAssociation = async () => {
     setIsCreating(true);
     
     try {
-      // Étape 1: Créer l'association programmée (backend sponsorise)
-      const response = await fetch("/api/scheduled-associations/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tokenId, accountId }),
+      // Utiliser le service factorrisé
+      const result = await createSponsoredAssociation({
+        accountId,
+        tokenIds,
+        idempotencyKey: generateIdempotencyKey()
       });
-
-      const result = await response.json();
       
       if (result.success) {
-        setScheduleId(result.scheduleId);
-        setTransactionId(result.transactionId);
-        setStep('sign');
-        
-        toast({
-          title: "✅ Association programmée créée !",
-          description: `Schedule ID: ${result.scheduleId}. Maintenant, signez dans votre wallet.`,
-          duration: 8000,
-        });
+        if (result.alreadyAssociated) {
+          setAlreadyAssociated(true);
+          setStep('complete');
+          toast({
+            title: "✅ Déjà associé !",
+            description: result.message,
+            duration: 5000,
+          });
+        } else {
+          setScheduleId(result.scheduleId!);
+          setTransactionId(result.transactionId!);
+          setStep('sign');
+          
+          toast({
+            title: "✅ Association programmée créée !",
+            description: `Schedule ID: ${result.scheduleId}. Maintenant, signez dans votre wallet.`,
+            duration: 8000,
+          });
+        }
       } else {
-        throw new Error(result.error || "Échec de création");
+        throw new Error(result.message || "Échec de création");
       }
     } catch (error: any) {
       console.error("Error creating scheduled association:", error);
@@ -74,11 +91,44 @@ export function ScheduledAssociationDialog({
     });
   };
 
+  const startPolling = async () => {
+    if (!scheduleId) return;
+    
+    setIsPolling(true);
+    try {
+      const result = await pollScheduleStatus(scheduleId, 3000, 20);
+      
+      if (result.executed) {
+        setStep('complete');
+        toast({
+          title: "🎉 Association exécutée !",
+          description: "L'association a été complétée automatiquement.",
+          duration: 5000,
+        });
+      } else if (result.deleted) {
+        toast({
+          title: "⚠️ Schedule supprimé",
+          description: "Le schedule a été supprimé. Veuillez en créer un nouveau.",
+          variant: "destructive",
+        });
+      }
+    } catch (error: any) {
+      console.error("Polling error:", error);
+      toast({
+        title: "Erreur de vérification",
+        description: "Impossible de vérifier l'état du schedule.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsPolling(false);
+    }
+  };
+
   const markAsComplete = () => {
     setStep('complete');
     toast({
       title: "🎉 Association complétée !",
-      description: "Le token est maintenant associé à votre compte.",
+      description: alreadyAssociated ? "Les tokens étaient déjà associés." : "L'association a été réalisée avec succès.",
       duration: 5000,
     });
     
@@ -88,8 +138,8 @@ export function ScheduledAssociationDialog({
     }, 2000);
   };
 
-  const instructions = ScheduledTransactionHelper.getWalletInstructions(walletType, scheduleId);
-  const isSupported = ScheduledTransactionHelper.isScheduledTransactionSupported(walletType);
+  const instructions = getWalletSpecificInstructions(walletType, scheduleId);
+  const isSupported = isScheduledTransactionSupported(walletType);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -135,7 +185,7 @@ export function ScheduledAssociationDialog({
               <div className="bg-gray-50 rounded-lg p-4">
                 <h4 className="font-medium mb-2">Détails de l'association</h4>
                 <div className="space-y-1 text-sm">
-                  <p><strong>Token ID:</strong> {tokenId}</p>
+                  <p><strong>Tokens:</strong> {tokenIds.join(", ")}</p>
                   <p><strong>Votre Account ID:</strong> {accountId}</p>
                   <p><strong>Frais:</strong> Payés par le service (gratuit pour vous)</p>
                 </div>
@@ -202,9 +252,13 @@ export function ScheduledAssociationDialog({
                 <CheckCircle className="w-8 h-8 text-green-600" />
               </div>
               <div>
-                <h3 className="text-lg font-medium text-green-800">Association réussie !</h3>
+                <h3 className="text-lg font-medium text-green-800">
+                  {alreadyAssociated ? "Déjà associé !" : "Association réussie !"}
+                </h3>
                 <p className="text-sm text-green-600 mt-1">
-                  Le token {tokenId} est maintenant associé à votre compte.
+                  {alreadyAssociated 
+                    ? "Les tokens étaient déjà associés à votre compte."
+                    : `Les tokens ${tokenIds.join(", ")} sont maintenant associés à votre compte.`}
                 </p>
                 {transactionId && (
                   <p className="text-xs text-gray-500 mt-2">
