@@ -66,6 +66,7 @@ export default function ClaimLpTokens() {
     accountId: string;
     instructions: string[];
   } | null>(null);
+  const [isAssociatingToken, setIsAssociatingToken] = useState(false);
 
   const checkRegistrationAndFetchTokens = async () => {
     if (!accountId) {
@@ -129,6 +130,71 @@ export default function ClaimLpTokens() {
   useEffect(() => {
     checkRegistrationAndFetchTokens();
   }, [accountId]);
+
+  const handleAutoAssociation = async () => {
+    if (!walletInterface || !associationInstructions) {
+      toast({
+        title: "Erreur",
+        description: "Wallet non connecté ou informations d'association manquantes",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsAssociatingToken(true);
+
+    try {
+      // Import TokenId from Hedera SDK
+      const { TokenId } = await import("@hashgraph/sdk");
+      
+      // Create TokenId from string
+      const tokenId = TokenId.fromString(associationInstructions.tokenId);
+      
+      // Call the wallet interface to associate the token
+      const transactionId = await walletInterface.associateToken(tokenId);
+      
+      if (transactionId) {
+        toast({
+          title: "✅ Association réussie !",
+          description: `Token ${associationInstructions.tokenId} associé avec succès. Transaction ID: ${transactionId}`,
+          duration: 8000,
+        });
+        
+        // Close the association dialog
+        setAssociationDialogOpen(false);
+        
+        // Wait a moment for the transaction to be processed
+        setTimeout(() => {
+          toast({
+            title: "Information",
+            description: "Vous pouvez maintenant essayer de réclamer vos LP tokens.",
+            duration: 5000,
+          });
+        }, 2000);
+      } else {
+        throw new Error("Transaction d'association échouée");
+      }
+    } catch (error: any) {
+      console.error("Error associating token:", error);
+      
+      // Check if user rejected the transaction
+      if (error.message?.includes("rejected") || error.message?.includes("denied") || error.message?.includes("cancelled")) {
+        toast({
+          title: "Transaction annulée",
+          description: "Vous avez annulé l'association du token dans votre wallet.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Erreur d'association",
+          description: error.message || "Impossible d'associer le token automatiquement. Essayez l'association manuelle.",
+          variant: "destructive",
+        });
+      }
+    } finally {
+      setIsAssociatingToken(false);
+    }
+  };
 
   const claimLpToken = async (lpToken: LpToken) => {
     if (!accountId || !registration) {
@@ -502,6 +568,25 @@ export default function ClaimLpTokens() {
                 Annuler
               </Button>
               <Button
+                onClick={handleAutoAssociation}
+                disabled={isAssociatingToken || !walletInterface}
+                className="bg-green-600 hover:bg-green-700"
+                data-testid="button-auto-associate"
+              >
+                {isAssociatingToken ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    Association en cours...
+                  </>
+                ) : (
+                  <>
+                    <Wallet className="w-4 h-4 mr-2" />
+                    Associer automatiquement
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="outline"
                 onClick={() => {
                   setAssociationDialogOpen(false);
                   toast({
@@ -510,10 +595,10 @@ export default function ClaimLpTokens() {
                     duration: 8000,
                   });
                 }}
-                className="bg-blue-600 hover:bg-blue-700"
+                data-testid="button-manual-associate"
               >
                 <ExternalLink className="w-4 h-4 mr-2" />
-                J'ai compris, aller associer
+                Association manuelle
               </Button>
             </DialogFooter>
           </DialogContent>
