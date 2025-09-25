@@ -681,32 +681,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Import security middleware
+  const { rateLimitMiddleware, requireAuthUser, validateHederaAccount, validateHederaToken } = require("./middleware/security");
+  const { storeScheduleRecord, findExistingSchedule } = require("./store");
+
   // Create sponsored scheduled token association endpoint
-  app.post("/api/scheduled-associations/create", async (req, res) => {
+  app.post("/api/scheduled-associations/create", requireAuthUser, rateLimitMiddleware, async (req, res) => {
     try {
-      const { tokenId, accountId } = req.body;
+      const { tokenIds, accountId, idempotencyKey } = req.body;
       
-      if (!tokenId || !accountId) {
-        return res.status(400).json({ error: "Missing required fields: tokenId, accountId" });
+      // Validation
+      if (!Array.isArray(tokenIds) || tokenIds.length === 0 || !accountId) {
+        return res.status(400).json({ error: "Missing fields: tokenIds[], accountId" });
+      }
+
+      if (!validateHederaAccount(accountId)) {
+        return res.status(400).json({ error: "Invalid Hedera account ID format" });
+      }
+
+      for (const tokenId of tokenIds) {
+        if (!validateHederaToken(tokenId)) {
+          return res.status(400).json({ error: `Invalid Hedera token ID format: ${tokenId}` });
+        }
+      }
+
+      // Idempotence (optionnel mais recommandé)
+      const existing = idempotencyKey ? await findExistingSchedule(idempotencyKey) : null;
+      if (existing) {
+        return res.json({ success: true, ...existing, idempotent: true });
       }
 
       // Create sponsored scheduled association (backend pays fees, user must sign)
-      const result = await hederaService.createScheduledTokenAssociation(tokenId, accountId);
+      const result = await hederaService.createSponsoredTokenAssociation(tokenIds, accountId);
+
+      if (result.scheduleId) {
+        await storeScheduleRecord({
+          idempotencyKey,
+          kind: "TOKEN_ASSOCIATE",
+          accountId,
+          tokens: result.tokensToAssociate ?? tokenIds,
+          scheduleId: result.scheduleId,
+          transactionId: result.transactionId,
+          createdAt: new Date().toISOString(),
+        });
+      }
       
       res.json({
         success: true,
-        scheduleId: result.scheduleId,
-        transactionId: result.transactionId,
-        message: "Association programmée créée et sponsorisée ! Signez maintenant dans votre wallet avec ScheduleSignTransaction.",
-        tokenId: tokenId,
-        accountId: accountId,
-        userSignatureRequired: true,
-        instructions: [
-          `1. Dans votre wallet Hedera, trouvez l'option "Sign Scheduled Transaction"`,
-          `2. Entrez le Schedule ID: ${result.scheduleId}`,
-          `3. Confirmez la signature`,
-          `4. L'association s'exécutera automatiquement (aucun frais pour vous)`
-        ]
+        ...result,
+        message: result.alreadyAssociated 
+          ? "Tokens déjà associés ! Aucune action nécessaire."
+          : "Association programmée créée et sponsorisée ! Signez maintenant dans votre wallet.",
+        instructions: result.userSignatureRequired
+          ? [
+              "1. Ouvrez votre wallet Hedera",
+              "2. Recherchez l'option 'Sign Scheduled Transaction'",
+              `3. Renseignez le Schedule ID: ${result.scheduleId}`,
+              "4. Confirmez : l'association s'exécutera automatiquement",
+            ]
+          : [],
       });
     } catch (error: any) {
       console.error("Failed to create sponsored scheduled association:", error);

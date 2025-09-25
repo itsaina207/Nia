@@ -130,9 +130,9 @@ export class ScheduledTxService {
       return {
         scheduleId: info.scheduleId?.toString(),
         scheduledTransactionId: info.scheduledTransactionId?.toString(),
-        executed: info.executed ?? null,
-        deleted: info.deleted ?? null,
-        signers: info.signers?.map((s) => s.toString()) ?? [],
+        executed: info.executed ? new Date(Number(info.executed.seconds) * 1000) : null,
+        deleted: info.deleted ? new Date(Number(info.deleted.seconds) * 1000) : null,
+        signers: info.signers ? info.signers.toString().split(',').filter(s => s.trim()) : [],
         adminKey: info.adminKey?.toString(),
       };
     } catch (error) {

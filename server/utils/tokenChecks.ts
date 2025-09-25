@@ -22,7 +22,7 @@ export async function getMissingTokenAssociations(
 
     // Extraire les tokens déjà associés
     const associatedTokens = new Set(
-      accountInfo.tokenRelationships?.map(rel => rel.tokenId.toString()) || []
+      accountInfo.tokenRelationships ? Array.from(accountInfo.tokenRelationships.values()).map((rel: any) => rel.tokenId.toString()) : []
     );
 
     // Filtrer pour trouver les tokens manquants
