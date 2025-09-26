@@ -4,8 +4,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { Plus, Search, DollarSign, Clock, Users, TrendingUp } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 
 interface JobCategory {
   id: string;
@@ -28,9 +36,24 @@ interface Job {
   updatedAt: string;
 }
 
+// Form schema for creating jobs
+const createJobFormSchema = z.object({
+  title: z.string().min(5, "Le titre doit faire au moins 5 caractères"),
+  description: z.string().min(20, "La description doit faire au moins 20 caractères"),
+  categoryId: z.string().min(1, "Veuillez sélectionner une catégorie"),
+  budget: z.string().min(1, "Budget requis").transform(val => parseFloat(val)),
+  deadline: z.string().min(1, "Date limite requise"),
+  clientWallet: z.string().default("0.0.example"),
+  status: z.string().default("open")
+});
+
+type CreateJobFormData = z.infer<typeof createJobFormSchema>;
+
 export default function Marketplace() {
+  const { toast } = useToast();
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
 
   // Fetch categories
   const { data: categoriesData, isLoading: categoriesLoading } = useQuery({
@@ -46,6 +69,20 @@ export default function Marketplace() {
 
   const categories: JobCategory[] = (categoriesData as any)?.categories || [];
   const jobs: Job[] = (jobsData as any)?.jobs || [];
+
+  // Form for creating jobs
+  const createJobForm = useForm<CreateJobFormData>({
+    resolver: zodResolver(createJobFormSchema),
+    defaultValues: {
+      title: "",
+      description: "",
+      categoryId: "",
+      budget: "",
+      deadline: "",
+      clientWallet: "0.0.example", // TODO: Get from wallet context
+      status: "open"
+    }
+  });
 
   // Filter jobs by search query
   const filteredJobs = jobs.filter(job =>
@@ -70,6 +107,45 @@ export default function Marketplace() {
       case "completed": return "Terminé";
       case "cancelled": return "Annulé";
       default: return status;
+    }
+  };
+
+  const handleCreateJob = async (data: CreateJobFormData) => {
+    try {
+      const response = await fetch("/api/marketplace/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...data,
+          deadline: new Date(data.deadline)
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Erreur lors de la création de la mission");
+      }
+
+      const result = await response.json();
+      
+      if (result.success) {
+        toast({
+          title: "Mission créée avec succès",
+          description: "Votre mission a été publiée sur la marketplace"
+        });
+        setIsCreateDialogOpen(false);
+        createJobForm.reset();
+        
+        // Refresh the jobs list
+        queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Erreur",
+        description: error.message,
+        variant: "destructive"
+      });
     }
   };
 
@@ -101,10 +177,132 @@ export default function Marketplace() {
           </p>
         </div>
         
-        <Button data-testid="button-create-job" className="gap-2">
-          <Plus className="w-4 h-4" />
-          Créer une mission
-        </Button>
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
+          <DialogTrigger asChild>
+            <Button data-testid="button-create-job" className="gap-2">
+              <Plus className="w-4 h-4" />
+              Créer une mission
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle>Créer une nouvelle mission</DialogTitle>
+            </DialogHeader>
+            
+            <Form {...createJobForm}>
+              <form onSubmit={createJobForm.handleSubmit(handleCreateJob)} className="space-y-6">
+                <FormField
+                  control={createJobForm.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Titre de la mission</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Ex: Création d'un site web e-commerce" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <FormField
+                  control={createJobForm.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Description détaillée</FormLabel>
+                      <FormControl>
+                        <Textarea 
+                          placeholder="Décrivez votre projet, les compétences requises, les livrables attendus..."
+                          className="min-h-[120px]"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <FormField
+                    control={createJobForm.control}
+                    name="categoryId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Catégorie</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Sélectionner une catégorie" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {categories.map((category) => (
+                              <SelectItem key={category.id} value={category.id}>
+                                {category.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={createJobForm.control}
+                    name="budget"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Budget (USDC)</FormLabel>
+                        <FormControl>
+                          <Input 
+                            type="number" 
+                            placeholder="100"
+                            min="1"
+                            step="0.01"
+                            {...field}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                
+                <FormField
+                  control={createJobForm.control}
+                  name="deadline"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date limite</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="datetime-local"
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <div className="flex gap-3 justify-end">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={() => setIsCreateDialogOpen(false)}
+                  >
+                    Annuler
+                  </Button>
+                  <Button type="submit" data-testid="button-submit-job">
+                    Publier la mission
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
       </div>
 
       {/* Stats Overview */}
