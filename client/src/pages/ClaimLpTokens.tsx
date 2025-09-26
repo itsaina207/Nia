@@ -144,59 +144,35 @@ export default function ClaimLpTokens() {
     setIsAssociatingToken(true);
 
     try {
-      // First, request HBAR funding from backend for association fees
-      const fundingResponse = await fetch("/api/fund-association", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          accountId: associationInstructions.accountId,
-          tokenId: associationInstructions.tokenId,
-        }),
-      });
-
-      const fundingResult = await fundingResponse.json();
+      // Import TokenId from Hedera SDK
+      const { TokenId } = await import("@hashgraph/sdk");
       
-      if (fundingResult.success) {
+      // Create TokenId from string
+      const tokenId = TokenId.fromString(associationInstructions.tokenId);
+      
+      // Call the wallet interface to associate the token (user pays fees)
+      const transactionId = await walletInterface.associateToken(tokenId);
+      
+      if (transactionId) {
         toast({
-          title: "💰 Financement reçu",
-          description: `Nous avons envoyé ${fundingResult.amount} HBAR pour couvrir les frais d'association.`,
-          duration: 3000,
+          title: "✅ Association réussie !",
+          description: `Token ${associationInstructions.tokenId} associé avec succès ! Transaction ID: ${transactionId}`,
+          duration: 8000,
         });
-
-        // Wait a moment for the funding to be processed
-        await new Promise(resolve => setTimeout(resolve, 3000));
-
-        // Now perform the association
-        const { TokenId } = await import("@hashgraph/sdk");
-        const tokenId = TokenId.fromString(associationInstructions.tokenId);
         
-        const transactionId = await walletInterface.associateToken(tokenId);
+        // Close the association dialog
+        setAssociationDialogOpen(false);
         
-        if (transactionId) {
+        // Wait a moment for the transaction to be processed
+        setTimeout(() => {
           toast({
-            title: "✅ Association réussie !",
-            description: `Token ${associationInstructions.tokenId} associé avec succès ! Transaction ID: ${transactionId}`,
-            duration: 8000,
+            title: "Information",
+            description: "Vous pouvez maintenant essayer de réclamer vos LP tokens.",
+            duration: 5000,
           });
-          
-          // Close the association dialog
-          setAssociationDialogOpen(false);
-          
-          // Wait a moment for the transaction to be processed
-          setTimeout(() => {
-            toast({
-              title: "Information",
-              description: "Vous pouvez maintenant essayer de réclamer vos LP tokens.",
-              duration: 5000,
-            });
-          }, 2000);
-        } else {
-          throw new Error("Transaction d'association échouée");
-        }
+        }, 2000);
       } else {
-        throw new Error(fundingResult.error || "Impossible de financer l'association");
+        throw new Error("Transaction d'association échouée");
       }
     } catch (error: any) {
       console.error("Error associating token:", error);
@@ -605,7 +581,7 @@ export default function ClaimLpTokens() {
                 ) : (
                   <>
                     <Wallet className="w-4 h-4 mr-2" />
-                    Associer sans frais
+                    Associer automatiquement
                   </>
                 )}
               </Button>
