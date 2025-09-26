@@ -6,7 +6,7 @@ This is a Hedera DApp (Decentralized Application) built with React and TypeScrip
 
 Preferred communication style: Simple, everyday language.
 
-# Recent Changes (September 25, 2025)
+# Recent Changes (September 23, 2025)
 
 ## Implementation Status: COMPLETED
 - ✅ Resolved MetaMask connection timeout issues with improved error handling
@@ -15,20 +15,11 @@ Preferred communication style: Simple, everyday language.
 - ✅ Developed API endpoints for token creation, minting, and burning operations
 - ✅ Simplified frontend interface to use backend API calls instead of wallet connections
 - ✅ Successfully deployed MGA stablecoin management DApp with real token operations
-- ✅ **NEW**: Pivoted from scheduled transactions to direct association approach due to testnet limitations
-- ✅ **NEW**: Implemented sponsored direct token associations where backend pays fees but user signs
-- ✅ **NEW**: Created DirectAssociationDialog replacing ScheduledAssociationDialog for better UX
-
-## Critical Discovery & Pivot (September 25, 2025)
-- **Issue Discovered**: TokenAssociateTransaction is not whitelisted for scheduled transactions on Hedera testnet (SCHEDULED_TRANSACTION_NOT_IN_WHITELIST error)
-- **Investigation**: Comprehensive error debugging revealed scheduled transactions cannot be used for token associations on testnet
-- **Solution**: Implemented direct association approach where backend prepares and pays for transaction, user signs via wallet
-- **Benefits**: Sponsored token associations (no gas fees for users), better wallet compatibility, immediate execution
 
 ## Architecture Migration
-- **Previous**: Scheduled transactions for sponsored token associations (failed on testnet)
-- **Current**: Direct wallet-signed associations with backend fee sponsorship
-- **Benefits**: Works on testnet, better user experience, immediate execution, real fee sponsorship
+- **Previous**: Wallet-based token operations with placeholder data
+- **Current**: Direct Hedera SDK backend service with real token creation and management
+- **Benefits**: More reliable operations, real token IDs, simplified user experience
 
 # System Architecture
 

@@ -4,9 +4,6 @@ import { storage } from "./storage";
 import { hederaService } from "./hederaService";
 import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema } from "@shared/schema";
 import { resolveToAccountId, isAssociated, validateAccountInput, type HederaNetwork } from "./hederaResolver";
-import { rateLimitMiddleware, requireAuthUser, validateHederaAccount, validateHederaToken } from "./middleware/security";
-import { storeScheduleRecord, findExistingSchedule } from "./store";
-import { DirectAssociationService } from "./services/directAssociationService";
 
 // Token constants
 const MGA_TOKEN_ID = "0.0.6887879"; // Real MGA Stablecoin token
@@ -611,8 +608,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const network: HederaNetwork = "testnet";
       
-      // Skip association check - use TokenAirdropTransaction that works without association
-      console.log(`🚀 Using TokenAirdropTransaction - no association needed for ${registration.hederaAccountId}`);
+      // Step 1: Check token association
+      try {
+        const associated = await isAssociated(registration.hederaAccountId, LP_TOKEN_ID, network);
+        if (!associated) {
+          console.log(`🔗 Token ${LP_TOKEN_ID} not associated with account ${registration.hederaAccountId}`);
+          
+          return res.status(400).json({
+            associationRequired: true,
+            tokenId: LP_TOKEN_ID,
+            accountId: registration.hederaAccountId,
+            error: `Le token LP aMGA n'est pas associé à votre compte Hedera. Veuillez associer le token ${LP_TOKEN_ID} dans votre wallet, puis réessayer.`,
+            instructions: [
+              "1. Ouvrez votre wallet Hedera (HashPack, Blade, etc.)",
+              "2. Trouvez l'option 'Associer un token' ou 'Associate Token'",
+              `3. Entrez l'ID du token : ${LP_TOKEN_ID}`,
+              "4. Confirmez l'association",
+              "5. Revenez ici et cliquez à nouveau sur 'Réclamer'"
+            ],
+            nextStep: "manual_association"
+          });
+        } else {
+          console.log(`✅ Token ${LP_TOKEN_ID} is already associated with account ${registration.hederaAccountId}`);
+        }
+      } catch (error: any) {
+        console.error(`❌ Failed to verify token association:`, error);
+        return res.status(500).json({
+          error: "Impossible de vérifier l'association du token. Vérifiez que votre Account ID Hedera est valide.",
+          details: error.message
+        });
+      }
       
       let transactionId, pendingAirdrops;
       try {
@@ -666,9 +691,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({
         success: true,
-        message: pendingAirdrops.length > 0 
-          ? `🎉 ${parseInt(lpToken.amount).toLocaleString()} LP aMGA tokens envoyés ! \n\n📨 ${pendingAirdrops.length} airdrop(s) en attente - réclamez-les dans votre wallet Hedera (aucun frais de gas requis).`
-          : `🎉 ${parseInt(lpToken.amount).toLocaleString()} LP aMGA tokens envoyés directement ! Le token était déjà associé.`,
+        message: `Successfully airdropped ${parseInt(lpToken.amount).toLocaleString()} LP aMGA tokens! \n\n📨 ${pendingAirdrops.length} airdrop(s) are pending - you may need to claim them in your Hedera wallet.`,
         claim,
         lpToken: { ...lpToken, status: "airdropped" },
         transactionId,
@@ -684,67 +707,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-
-  // Create sponsored scheduled token association endpoint
-  app.post("/api/scheduled-associations/create", requireAuthUser, rateLimitMiddleware, async (req, res) => {
+  // Create scheduled token association endpoint (backend creates, user signs later)
+  app.post("/api/scheduled-associations/create", async (req, res) => {
     try {
-      const { tokenIds, accountId, idempotencyKey } = req.body;
+      const { tokenId, accountId } = req.body;
       
-      // Validation
-      if (!Array.isArray(tokenIds) || tokenIds.length === 0 || !accountId) {
-        return res.status(400).json({ error: "Missing fields: tokenIds[], accountId" });
+      if (!tokenId || !accountId) {
+        return res.status(400).json({ error: "Missing required fields: tokenId, accountId" });
       }
 
-      if (!validateHederaAccount(accountId)) {
-        return res.status(400).json({ error: "Invalid Hedera account ID format" });
-      }
-
-      for (const tokenId of tokenIds) {
-        if (!validateHederaToken(tokenId)) {
-          return res.status(400).json({ error: `Invalid Hedera token ID format: ${tokenId}` });
-        }
-      }
-
-      // Idempotence (optionnel mais recommandé)
-      const existing = idempotencyKey ? await findExistingSchedule(idempotencyKey) : null;
-      if (existing) {
-        return res.json({ success: true, ...existing, idempotent: true });
-      }
-
-      // Create sponsored scheduled association (backend pays fees, user must sign)
-      const result = await hederaService.createSponsoredTokenAssociation(tokenIds, accountId);
-
-      if (result.scheduleId) {
-        await storeScheduleRecord({
-          idempotencyKey,
-          kind: "TOKEN_ASSOCIATE",
-          accountId,
-          tokens: result.tokensToAssociate ?? tokenIds,
-          scheduleId: result.scheduleId,
-          transactionId: result.transactionId,
-          createdAt: new Date().toISOString(),
-        });
-      }
+      // Create scheduled association (backend creates but user needs to sign)
+      const result = await hederaService.createScheduledTokenAssociation(tokenId, accountId);
       
       res.json({
         success: true,
-        ...result,
-        message: result.alreadyAssociated 
-          ? "Tokens déjà associés ! Aucune action nécessaire."
-          : "Association programmée créée et sponsorisée ! Signez maintenant dans votre wallet.",
-        instructions: result.userSignatureRequired
-          ? [
-              "1. Ouvrez votre wallet Hedera",
-              "2. Recherchez l'option 'Sign Scheduled Transaction'",
-              `3. Renseignez le Schedule ID: ${result.scheduleId}`,
-              "4. Confirmez : l'association s'exécutera automatiquement",
-            ]
-          : [],
+        scheduleId: result.scheduleId,
+        transactionId: result.transactionId,
+        message: "Transaction programmée créée. Vous devez maintenant la signer.",
+        tokenId: tokenId,
+        accountId: accountId
       });
     } catch (error: any) {
-      console.error("Failed to create sponsored scheduled association:", error);
+      console.error("Failed to create scheduled association:", error);
       res.status(500).json({ 
-        error: "Échec de la création de l'association sponsorisée",
+        error: "Échec de la création de l'association programmée",
         details: error.message 
       });
     }
@@ -1188,78 +1174,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: false,
         error: error.message
       });
-    }
-  });
-
-  // Initialize Direct Association Service
-  const directAssociationService = new DirectAssociationService({
-    client: hederaService.hederaClient,
-    payerId: process.env.HEDERA_ACCOUNT_ID!,
-    payerKey: process.env.HEDERA_PRIVATE_KEY!,
-    maxFeeHbar: 20
-  });
-
-  // Create direct token association (non-scheduled) - ALTERNATIVE APPROACH
-  app.post("/api/token-associations/prepare", requireAuthUser, rateLimitMiddleware, async (req, res) => {
-    try {
-      const { tokenIds, accountId } = req.body;
-      
-      // Validation
-      if (!Array.isArray(tokenIds) || tokenIds.length === 0 || !accountId) {
-        return res.status(400).json({ error: "Missing fields: tokenIds[], accountId" });
-      }
-
-      if (!validateHederaAccount(accountId)) {
-        return res.status(400).json({ error: "Invalid Hedera account ID format" });
-      }
-
-      for (const tokenId of tokenIds) {
-        if (!validateHederaToken(tokenId)) {
-          return res.status(400).json({ error: `Invalid Hedera token ID format: ${tokenId}` });
-        }
-      }
-
-      // Prepare association transaction (backend pays, user signs)
-      const result = await directAssociationService.prepareAssociationTransaction(accountId, tokenIds);
-      
-      res.json({
-        success: true,
-        ...result,
-        message: "Transaction d'association préparée. Signez avec votre wallet.",
-        instructions: [
-          "1. La transaction est prête avec le backend comme payer des frais",
-          "2. Votre wallet doit signer cette transaction",
-          "3. Une fois signée, la transaction sera exécutée automatiquement",
-          "4. Aucun frais pour vous - le backend paie tout !"
-        ]
-      });
-    } catch (error: any) {
-      console.error("Failed to prepare token association:", error);
-      res.status(500).json({ error: error.message || "Échec de la préparation de l'association" });
-    }
-  });
-
-  // Execute user-signed token association
-  app.post("/api/token-associations/execute", requireAuthUser, rateLimitMiddleware, async (req, res) => {
-    try {
-      const { transactionBytes } = req.body;
-      
-      if (!transactionBytes) {
-        return res.status(400).json({ error: "Missing transactionBytes" });
-      }
-
-      // Execute user-signed transaction
-      const result = await directAssociationService.executeSignedTransaction(transactionBytes);
-      
-      res.json({
-        success: true,
-        ...result,
-        message: "Association réussie ! Les tokens sont maintenant associés à votre compte.",
-        explorerUrl: `https://hashscan.io/testnet/transaction/${result.transactionId}`
-      });
-    } catch (error: any) {
-      console.error("Failed to execute token association:", error);
-      res.status(500).json({ error: error.message || "Échec de l'exécution de l'association" });
     }
   });
 

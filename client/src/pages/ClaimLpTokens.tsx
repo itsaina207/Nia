@@ -7,13 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, PieChart, Plus } from "lucide-react";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, PieChart } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { PieChart as RechartsPieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from "recharts";
-import { DirectAssociationDialog } from "@/components/DirectAssociationDialog";
-
-// Constants
-const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
 
 interface LpTokenClaim {
   id: string;
@@ -64,7 +60,13 @@ export default function ClaimLpTokens() {
   const [hederaAccountInput, setHederaAccountInput] = useState("");
   const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
   const [tokenStats, setTokenStats] = useState<TokenStats | null>(null);
-  const [showAssociationDialog, setShowAssociationDialog] = useState(false);
+  const [associationDialogOpen, setAssociationDialogOpen] = useState(false);
+  const [associationInstructions, setAssociationInstructions] = useState<{
+    tokenId: string;
+    accountId: string;
+    instructions: string[];
+  } | null>(null);
+  const [isAssociatingToken, setIsAssociatingToken] = useState(false);
 
   const checkRegistrationAndFetchTokens = async () => {
     if (!accountId) {
@@ -129,6 +131,83 @@ export default function ClaimLpTokens() {
     checkRegistrationAndFetchTokens();
   }, [accountId]);
 
+  const handleAutoAssociation = async () => {
+    if (!associationInstructions) {
+      toast({
+        title: "Erreur",
+        description: "Informations d'association manquantes",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsAssociatingToken(true);
+
+    try {
+      // Step 1: Create scheduled association on backend (backend pays creation fees)
+      const createResponse = await fetch("/api/scheduled-associations/create", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          tokenId: associationInstructions.tokenId,
+          accountId: associationInstructions.accountId,
+        }),
+      });
+
+      const createResult = await createResponse.json();
+      
+      if (!createResult.success) {
+        throw new Error(createResult.error || "Échec de création de la transaction programmée");
+      }
+
+      // Step 2: Execute the scheduled association (backend pays execution fees)
+      const signResponse = await fetch("/api/scheduled-associations/sign", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          scheduleId: createResult.scheduleId,
+        }),
+      });
+
+      const signResult = await signResponse.json();
+        
+      if (signResult.success) {
+        toast({
+          title: "✅ Association réussie !",
+          description: `Token ${associationInstructions.tokenId} associé avec succès sans frais ! Transaction ID: ${signResult.transactionId}`,
+          duration: 8000,
+        });
+        
+        // Close the association dialog
+        setAssociationDialogOpen(false);
+        
+        // Wait a moment for the transaction to be processed
+        setTimeout(() => {
+          toast({
+            title: "Information",
+            description: "Vous pouvez maintenant essayer de réclamer vos LP tokens.",
+            duration: 5000,
+          });
+        }, 2000);
+      } else {
+        throw new Error(signResult.error || "Association échouée côté serveur");
+      }
+    } catch (error: any) {
+      console.error("Error associating token:", error);
+      
+      toast({
+        title: "Erreur d'association",
+        description: error.message || "Impossible d'associer le token automatiquement. Essayez l'association manuelle.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAssociatingToken(false);
+    }
+  };
 
   const claimLpToken = async (lpToken: LpToken) => {
     if (!accountId || !registration) {
@@ -190,6 +269,15 @@ export default function ClaimLpTokens() {
         
         // Refresh the data to show updated status
         await checkRegistrationAndFetchTokens();
+      } else if (result.associationRequired) {
+        // Handle token association requirement
+        setAssociationInstructions({
+          tokenId: result.tokenId,
+          accountId: result.accountId,
+          instructions: result.instructions || []
+        });
+        setAssociationDialogOpen(true);
+        return; // Don't show error toast, show instructions dialog instead
       } else {
         throw new Error(result.error || "Claim failed");
       }
@@ -425,6 +513,109 @@ export default function ClaimLpTokens() {
           </Alert>
         )}
 
+        {/* Token Association Instructions Dialog */}
+        <Dialog open={associationDialogOpen} onOpenChange={setAssociationDialogOpen}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-amber-500" />
+                Association de token requise
+              </DialogTitle>
+              <DialogDescription>
+                Vous devez d'abord associer le token LP aMGA à votre wallet Hedera pour pouvoir le recevoir.
+              </DialogDescription>
+            </DialogHeader>
+            
+            <div className="space-y-4">
+              {associationInstructions && (
+                <>
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                    <div className="flex items-start gap-3">
+                      <AlertCircle className="w-5 h-5 text-amber-600 mt-0.5" />
+                      <div>
+                        <h4 className="font-medium text-amber-800">Token à associer</h4>
+                        <p className="text-sm text-amber-700 mt-1">
+                          <strong>Token ID:</strong> {associationInstructions.tokenId}
+                        </p>
+                        <p className="text-sm text-amber-700">
+                          <strong>Votre Account ID:</strong> {associationInstructions.accountId}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h4 className="font-medium">Instructions étape par étape :</h4>
+                    <ol className="space-y-2">
+                      {associationInstructions.instructions.map((instruction, index) => (
+                        <li key={index} className="flex items-start gap-3">
+                          <span className="flex items-center justify-center w-6 h-6 bg-blue-100 text-blue-600 rounded-full text-sm font-medium flex-shrink-0 mt-0.5">
+                            {index + 1}
+                          </span>
+                          <span className="text-sm">{instruction}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <div className="flex items-start gap-3">
+                      <Wallet className="w-5 h-5 text-blue-600 mt-0.5" />
+                      <div>
+                        <h4 className="font-medium text-blue-800">Wallets compatibles</h4>
+                        <p className="text-sm text-blue-700 mt-1">
+                          HashPack, Blade Wallet, Kabila, ou tout autre wallet supportant Hedera
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <DialogFooter className="gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setAssociationDialogOpen(false)}
+              >
+                Annuler
+              </Button>
+              <Button
+                onClick={handleAutoAssociation}
+                disabled={isAssociatingToken || !walletInterface}
+                className="bg-green-600 hover:bg-green-700"
+                data-testid="button-auto-associate"
+              >
+                {isAssociatingToken ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 mr-2 animate-spin" />
+                    Association en cours...
+                  </>
+                ) : (
+                  <>
+                    <Wallet className="w-4 h-4 mr-2" />
+                    Associer sans frais
+                  </>
+                )}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setAssociationDialogOpen(false);
+                  toast({
+                    title: "Information",
+                    description: "Après avoir associé le token dans votre wallet, revenez ici et cliquez à nouveau sur 'Réclamer'.",
+                    duration: 8000,
+                  });
+                }}
+                data-testid="button-manual-associate"
+              >
+                <ExternalLink className="w-4 h-4 mr-2" />
+                Association manuelle
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {isLoading ? (
           <div className="text-center py-8">
@@ -690,31 +881,9 @@ export default function ClaimLpTokens() {
                                   <ExternalLink className="w-3 h-3" />
                                   Explorer
                                 </a>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => setShowAssociationDialog(true)}
-                                  className="mt-1 text-xs"
-                                  data-testid={`button-associate-${token.id}`}
-                                >
-                                  <Plus className="w-3 h-3 mr-1" />
-                                  Ajouter au Wallet
-                                </Button>
                               </>
                             ) : (
-                              <>
-                                <p className="text-xs text-blue-600 mb-1">Vérifiez wallet</p>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => setShowAssociationDialog(true)}
-                                  className="text-xs"
-                                  data-testid={`button-associate-${token.id}`}
-                                >
-                                  <Plus className="w-3 h-3 mr-1" />
-                                  Ajouter au Wallet
-                                </Button>
-                              </>
+                              <p className="text-xs text-blue-600">Vérifiez wallet</p>
                             )}
                           </div>
                         </div>
@@ -815,26 +984,6 @@ export default function ClaimLpTokens() {
           </>
         )}
       </div>
-
-      {/* Direct Association Dialog */}
-      <DirectAssociationDialog
-        open={showAssociationDialog}
-        onOpenChange={(open) => setShowAssociationDialog(open)}
-        accountId={accountId}
-        tokenIds={[LP_TOKEN_ID]}
-        walletType={
-          walletInterface === null 
-            ? "unknown" 
-            : accountId?.startsWith("0x") 
-              ? "metamask" 
-              : "walletconnect"
-        }
-        walletApi={walletInterface}
-        onSuccess={() => {
-          // Rafraîchir les données après association réussie
-          checkRegistrationAndFetchTokens();
-        }}
-      />
     </div>
   );
 }
