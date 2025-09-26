@@ -1349,8 +1349,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           jobId: job.id,
           clientWallet: job.clientWallet,
           freelancerWallet: "", // Will be set when freelancer is selected
-          amount: job.budget,
-          status: "pending_deposit"
+          amount: job.budget
         });
         
         // Note: Job already has escrow contract ID through creation
@@ -1439,7 +1438,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           "deposited",
           {
             transactionId: escrowResult.transactionId,
-            depositedAt: new Date()
+            fundedAt: new Date()
           }
         );
 
