@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { hederaService } from "./hederaService";
-import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema, insertCreditScoreSchema } from "@shared/schema";
+import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema, insertCreditScoreSchema, insertJobCategorySchema, insertUserProfileSchema, insertJobSchema, insertBidSchema, insertEscrowContractSchema } from "@shared/schema";
 import { resolveToAccountId, isAssociated, validateAccountInput, type HederaNetwork } from "./hederaResolver";
 
 // Token constants
@@ -1204,6 +1204,365 @@ export async function registerRoutes(app: Express): Promise<Server> {
         success: false,
         error: error.message
       });
+    }
+  });
+
+  // MARKETPLACE ENDPOINTS
+
+  // Job Categories endpoints
+  app.get("/api/marketplace/categories", async (req, res) => {
+    try {
+      const categories = await storage.getJobCategories();
+      res.json({ success: true, categories });
+    } catch (error: any) {
+      console.error("Error fetching job categories:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/marketplace/categories", async (req, res) => {
+    try {
+      const validatedData = insertJobCategorySchema.parse(req.body);
+      const category = await storage.createJobCategory(validatedData);
+      res.json({ success: true, category });
+    } catch (error: any) {
+      console.error("Error creating job category:", error);
+      res.status(400).json({ success: false, error: error.message });
+    }
+  });
+
+  // User Profiles endpoints
+  app.get("/api/marketplace/profiles/:walletAddress", async (req, res) => {
+    try {
+      const { walletAddress } = req.params;
+      const profile = await storage.getUserProfileByWallet(walletAddress);
+      
+      if (!profile) {
+        return res.status(404).json({ success: false, error: "Profile not found" });
+      }
+      
+      res.json({ success: true, profile });
+    } catch (error: any) {
+      console.error("Error fetching user profile:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/marketplace/profiles", async (req, res) => {
+    try {
+      const validatedData = insertUserProfileSchema.parse(req.body);
+      
+      // Check if profile already exists
+      const existingProfile = await storage.getUserProfileByWallet(validatedData.walletAddress);
+      if (existingProfile) {
+        return res.status(400).json({ success: false, error: "Profile already exists for this wallet" });
+      }
+      
+      const profile = await storage.createUserProfile(validatedData);
+      res.json({ success: true, profile });
+    } catch (error: any) {
+      console.error("Error creating user profile:", error);
+      res.status(400).json({ success: false, error: error.message });
+    }
+  });
+
+  app.put("/api/marketplace/profiles/:walletAddress", async (req, res) => {
+    try {
+      const { walletAddress } = req.params;
+      const updates = req.body;
+      
+      const profile = await storage.updateUserProfile(walletAddress, updates);
+      
+      if (!profile) {
+        return res.status(404).json({ success: false, error: "Profile not found" });
+      }
+      
+      res.json({ success: true, profile });
+    } catch (error: any) {
+      console.error("Error updating user profile:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Jobs endpoints
+  app.get("/api/marketplace/jobs", async (req, res) => {
+    try {
+      const { categoryId, status } = req.query;
+      const jobs = await storage.getJobs(
+        categoryId as string,
+        status as string
+      );
+      res.json({ success: true, jobs });
+    } catch (error: any) {
+      console.error("Error fetching jobs:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/marketplace/jobs/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const job = await storage.getJobById(id);
+      
+      if (!job) {
+        return res.status(404).json({ success: false, error: "Job not found" });
+      }
+      
+      // Also get bids for this job
+      const bids = await storage.getBidsByJob(id);
+      
+      res.json({ success: true, job, bids });
+    } catch (error: any) {
+      console.error("Error fetching job:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/marketplace/jobs/client/:clientWallet", async (req, res) => {
+    try {
+      const { clientWallet } = req.params;
+      const jobs = await storage.getJobsByClient(clientWallet);
+      res.json({ success: true, jobs });
+    } catch (error: any) {
+      console.error("Error fetching client jobs:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/marketplace/jobs", async (req, res) => {
+    try {
+      const validatedData = insertJobSchema.parse(req.body);
+      const job = await storage.createJob(validatedData);
+      res.json({ success: true, job });
+    } catch (error: any) {
+      console.error("Error creating job:", error);
+      res.status(400).json({ success: false, error: error.message });
+    }
+  });
+
+  app.put("/api/marketplace/jobs/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status, selectedBidId } = req.body;
+      
+      if (!status) {
+        return res.status(400).json({ success: false, error: "Status is required" });
+      }
+      
+      const job = await storage.updateJobStatus(id, status, selectedBidId);
+      
+      if (!job) {
+        return res.status(404).json({ success: false, error: "Job not found" });
+      }
+      
+      res.json({ success: true, job });
+    } catch (error: any) {
+      console.error("Error updating job status:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Bids endpoints
+  app.get("/api/marketplace/bids/job/:jobId", async (req, res) => {
+    try {
+      const { jobId } = req.params;
+      const bids = await storage.getBidsByJob(jobId);
+      res.json({ success: true, bids });
+    } catch (error: any) {
+      console.error("Error fetching job bids:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/marketplace/bids/freelancer/:freelancerWallet", async (req, res) => {
+    try {
+      const { freelancerWallet } = req.params;
+      const bids = await storage.getBidsByFreelancer(freelancerWallet);
+      res.json({ success: true, bids });
+    } catch (error: any) {
+      console.error("Error fetching freelancer bids:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/marketplace/bids", async (req, res) => {
+    try {
+      const validatedData = insertBidSchema.parse(req.body);
+      
+      // Check if freelancer already bid on this job
+      const existingBids = await storage.getBidsByJob(validatedData.jobId);
+      const hasBid = existingBids.some(bid => bid.freelancerWallet === validatedData.freelancerWallet);
+      
+      if (hasBid) {
+        return res.status(400).json({ success: false, error: "You have already placed a bid on this job" });
+      }
+      
+      const bid = await storage.createBid(validatedData);
+      res.json({ success: true, bid });
+    } catch (error: any) {
+      console.error("Error creating bid:", error);
+      res.status(400).json({ success: false, error: error.message });
+    }
+  });
+
+  app.put("/api/marketplace/bids/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      
+      if (!status) {
+        return res.status(400).json({ success: false, error: "Status is required" });
+      }
+      
+      const bid = await storage.updateBidStatus(id, status);
+      
+      if (!bid) {
+        return res.status(404).json({ success: false, error: "Bid not found" });
+      }
+      
+      res.json({ success: true, bid });
+    } catch (error: any) {
+      console.error("Error updating bid status:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Escrow Contracts endpoints
+  app.get("/api/marketplace/escrow/job/:jobId", async (req, res) => {
+    try {
+      const { jobId } = req.params;
+      const contract = await storage.getEscrowContractByJob(jobId);
+      
+      if (!contract) {
+        return res.status(404).json({ success: false, error: "Escrow contract not found" });
+      }
+      
+      res.json({ success: true, contract });
+    } catch (error: any) {
+      console.error("Error fetching escrow contract:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.get("/api/marketplace/escrow/wallet/:walletAddress", async (req, res) => {
+    try {
+      const { walletAddress } = req.params;
+      const contracts = await storage.getEscrowContractsByWallet(walletAddress);
+      res.json({ success: true, contracts });
+    } catch (error: any) {
+      console.error("Error fetching wallet escrow contracts:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/marketplace/escrow", async (req, res) => {
+    try {
+      const validatedData = insertEscrowContractSchema.parse(req.body);
+      
+      // Check if escrow already exists for this job
+      const existingContract = await storage.getEscrowContractByJob(validatedData.jobId);
+      if (existingContract) {
+        return res.status(400).json({ success: false, error: "Escrow contract already exists for this job" });
+      }
+      
+      const contract = await storage.createEscrowContract(validatedData);
+      res.json({ success: true, contract });
+    } catch (error: any) {
+      console.error("Error creating escrow contract:", error);
+      res.status(400).json({ success: false, error: error.message });
+    }
+  });
+
+  app.put("/api/marketplace/escrow/:id/status", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { status, ...data } = req.body;
+      
+      if (!status) {
+        return res.status(400).json({ success: false, error: "Status is required" });
+      }
+      
+      const contract = await storage.updateEscrowStatus(id, status, data);
+      
+      if (!contract) {
+        return res.status(404).json({ success: false, error: "Escrow contract not found" });
+      }
+      
+      res.json({ success: true, contract });
+    } catch (error: any) {
+      console.error("Error updating escrow status:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // HEDERA ESCROW INTEGRATION ENDPOINTS
+  
+  app.post("/api/marketplace/escrow/:id/fund", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { clientPrivateKey } = req.body; // In production, use proper wallet integration
+      
+      const contract = await storage.getEscrowContractByJob(id);
+      if (!contract) {
+        return res.status(404).json({ success: false, error: "Escrow contract not found" });
+      }
+      
+      if (contract.status !== "pending") {
+        return res.status(400).json({ success: false, error: "Contract is not in pending status" });
+      }
+      
+      // TODO: Implement Hedera Smart Contract escrow funding
+      // This would involve:
+      // 1. Creating a smart contract on Hedera
+      // 2. Transferring USDC to the contract
+      // 3. Setting up release conditions
+      
+      // For now, simulate the funding
+      const updatedContract = await storage.updateEscrowStatus(id, "funded", {
+        fundedAt: new Date(),
+        transactionId: "simulated-tx-" + Date.now(),
+        contractAddress: "0.0.simulated"
+      });
+      
+      res.json({ 
+        success: true, 
+        contract: updatedContract,
+        message: "Escrow funded successfully (simulated)"
+      });
+    } catch (error: any) {
+      console.error("Error funding escrow:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  app.post("/api/marketplace/escrow/:id/release", async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      const contract = await storage.getEscrowContractByJob(id);
+      if (!contract) {
+        return res.status(404).json({ success: false, error: "Escrow contract not found" });
+      }
+      
+      if (contract.status !== "funded") {
+        return res.status(400).json({ success: false, error: "Contract is not funded" });
+      }
+      
+      // TODO: Implement Hedera Smart Contract escrow release
+      // This would trigger the smart contract to release funds to freelancer
+      
+      const updatedContract = await storage.updateEscrowStatus(id, "released", {
+        releasedAt: new Date()
+      });
+      
+      res.json({ 
+        success: true, 
+        contract: updatedContract,
+        message: "Escrow released successfully (simulated)"
+      });
+    } catch (error: any) {
+      console.error("Error releasing escrow:", error);
+      res.status(500).json({ success: false, error: error.message });
     }
   });
 

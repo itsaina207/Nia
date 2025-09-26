@@ -2,7 +2,7 @@ import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, typ
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql, and } from "drizzle-orm";
 
 // modify the interface with any CRUD methods
 // you might need
@@ -796,17 +796,24 @@ class DbStorage implements IStorage {
   }
 
   async getJobs(categoryId?: string, status?: string): Promise<Job[]> {
-    let query = this.db.select().from(jobs);
+    const conditions = [];
     
     if (categoryId) {
-      query = query.where(eq(jobs.categoryId, categoryId));
+      conditions.push(eq(jobs.categoryId, categoryId));
     }
     
     if (status) {
-      query = query.where(eq(jobs.status, status));
+      conditions.push(eq(jobs.status, status));
     }
     
-    return await query.orderBy(desc(jobs.createdAt));
+    if (conditions.length > 0) {
+      return await this.db.select().from(jobs)
+        .where(and(...conditions))
+        .orderBy(desc(jobs.createdAt));
+    }
+    
+    return await this.db.select().from(jobs)
+      .orderBy(desc(jobs.createdAt));
   }
 
   async getJobById(id: string): Promise<Job | undefined> {
