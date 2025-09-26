@@ -1331,7 +1331,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/marketplace/jobs", async (req, res) => {
     try {
-      const validatedData = insertJobSchema.parse(req.body);
+      // Convert deadline string to Date if provided
+      const bodyData = { ...req.body };
+      if (bodyData.deadline && typeof bodyData.deadline === 'string') {
+        bodyData.deadline = new Date(bodyData.deadline);
+      }
+      
+      const validatedData = insertJobSchema.parse(bodyData);
       const job = await storage.createJob(validatedData);
       res.json({ success: true, job });
     } catch (error: any) {

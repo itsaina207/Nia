@@ -117,8 +117,8 @@ export default function Marketplace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...data,
-          budget: parseFloat(data.budget),
-          deadline: new Date(data.deadline)
+          budget: data.budget, // Keep as string
+          deadline: data.deadline // Keep as string, server will handle conversion
         })
       });
 
@@ -185,10 +185,14 @@ export default function Marketplace() {
               Créer une mission
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-2xl" aria-describedby="create-job-description">
             <DialogHeader>
               <DialogTitle>Créer une nouvelle mission</DialogTitle>
             </DialogHeader>
+            
+            <p id="create-job-description" className="text-sm text-muted-foreground mb-4">
+              Remplissez le formulaire ci-dessous pour publier votre mission sur la marketplace.
+            </p>
             
             <Form {...createJobForm}>
               <form onSubmit={createJobForm.handleSubmit(handleCreateJob)} className="space-y-6">
