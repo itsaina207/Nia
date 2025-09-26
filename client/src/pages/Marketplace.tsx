@@ -11,7 +11,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Search, DollarSign, Clock, Users, TrendingUp } from "lucide-react";
+import { Plus, Search, DollarSign, Clock, Users, TrendingUp, Shield, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 
@@ -56,6 +56,8 @@ export default function Marketplace() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
+  const [escrowModalOpen, setEscrowModalOpen] = useState(false);
+  const [pendingJob, setPendingJob] = useState<any>(null);
 
   // Fetch categories
   const { data: categoriesData, isLoading: categoriesLoading } = useQuery({
@@ -131,12 +133,24 @@ export default function Marketplace() {
       const result = await response.json();
       
       if (result.success) {
-        toast({
-          title: "Mission créée avec succès",
-          description: "Votre mission a été publiée sur la marketplace"
-        });
-        setIsCreateDialogOpen(false);
-        createJobForm.reset();
+        if (result.requiresEscrowDeposit) {
+          // Show escrow modal
+          setPendingJob(result);
+          setEscrowModalOpen(true);
+          setIsCreateDialogOpen(false);
+          createJobForm.reset();
+          toast({
+            title: "Mission créée !",
+            description: "Veuillez maintenant déposer les fonds en escrow pour publier votre mission.",
+          });
+        } else {
+          toast({
+            title: "Mission créée avec succès",
+            description: "Votre mission a été publiée sur la marketplace"
+          });
+          setIsCreateDialogOpen(false);
+          createJobForm.reset();
+        }
         
         // Refresh the jobs list
         queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
@@ -147,6 +161,48 @@ export default function Marketplace() {
       toast({
         title: "Erreur",
         description: error.message,
+        variant: "destructive"
+      });
+    }
+  };
+
+  const handleEscrowDeposit = async () => {
+    if (!pendingJob) return;
+
+    try {
+      const response = await fetch("/api/marketplace/escrow/deposit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobId: pendingJob.job.id,
+          clientWallet: pendingJob.job.clientWallet,
+          amount: pendingJob.depositAmount
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Erreur lors du dépôt d'escrow");
+      }
+
+      const result = await response.json();
+      
+      if (result.success) {
+        toast({
+          title: "Dépôt réussi !",
+          description: result.message || "Votre mission est maintenant publiée !",
+        });
+        setEscrowModalOpen(false);
+        setPendingJob(null);
+        
+        // Refresh the jobs list
+        queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Erreur de dépôt",
+        description: error.message || "Échec du dépôt d'escrow",
         variant: "destructive"
       });
     }
@@ -503,6 +559,70 @@ export default function Marketplace() {
           </div>
         )}
       </div>
+
+      {/* Escrow Deposit Modal */}
+      <Dialog open={escrowModalOpen} onOpenChange={setEscrowModalOpen}>
+        <DialogContent className="max-w-md" aria-describedby="escrow-description">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-orange-500" />
+              Dépôt d'escrow requis
+            </DialogTitle>
+          </DialogHeader>
+          
+          <div id="escrow-description" className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Pour sécuriser votre mission, vous devez déposer le budget en escrow. 
+              Ces fonds seront bloqués jusqu'à la finalisation de la mission.
+            </p>
+            
+            {pendingJob && (
+              <div className="bg-muted p-4 rounded-lg space-y-2">
+                <div className="flex justify-between">
+                  <span className="font-medium">Mission:</span>
+                  <span className="text-sm">{pendingJob.job.title}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="font-medium">Montant à déposer:</span>
+                  <span className="text-lg font-bold text-green-600">
+                    {pendingJob.depositAmount} USDC
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm text-muted-foreground">
+                  <span>Wallet client:</span>
+                  <span className="font-mono">{pendingJob.job.clientWallet}</span>
+                </div>
+              </div>
+            )}
+            
+            <div className="bg-yellow-50 dark:bg-yellow-900/20 p-3 rounded-lg border border-yellow-200 dark:border-yellow-800">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-yellow-600 dark:text-yellow-400 mt-0.5" />
+                <div className="text-sm text-yellow-800 dark:text-yellow-200">
+                  <p className="font-medium">Important:</p>
+                  <p>Assurez-vous d'avoir suffisamment de tokens USDC et que votre wallet est connecté.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div className="flex gap-3 pt-4">
+            <Button 
+              variant="outline" 
+              onClick={() => setEscrowModalOpen(false)}
+              className="flex-1"
+            >
+              Annuler
+            </Button>
+            <Button 
+              onClick={handleEscrowDeposit}
+              className="flex-1 bg-orange-500 hover:bg-orange-600"
+            >
+              Déposer les fonds
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Job Details Dialog */}
       <Dialog open={isDetailsDialogOpen} onOpenChange={setIsDetailsDialogOpen}>
