@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
-import HBARLogo from "../assets/hbar-logo.svg";
+import NiaLogo from "../assets/nia-logo.svg"; // Assuming NiaLogo is imported correctly
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { formatAccountId } from "../utils/hedera";
 import { WalletSelectionDialog } from "./WalletSelectionDialog";
@@ -14,26 +14,26 @@ export default function Navbar() {
   const { accountId, walletInterface } = useWalletInterface();
   const { isAdmin, admin, logout: adminLogout } = useAdmin();
   const [location, setLocation] = useLocation();
-  
+
   // Check if wallet is registered when on depositor pages
   const { data: registrationCheck } = useQuery({
     queryKey: ["/api/registrations/wallet", accountId],
     enabled: !!accountId && (location === '/claim-lp-tokens' || location === '/redeem-lp-tokens'),
   });
-  
+
   // Check if wallet has claimed LP tokens for redeem functionality
   const { data: lpTokenClaims } = useQuery({
     queryKey: ["/api/lp-token-claims/wallet", accountId],
     enabled: !!accountId && registrationCheck && typeof registrationCheck === 'object' && 'isRegistered' in registrationCheck && (registrationCheck as any).isRegistered,
   });
-  
+
   const isAlreadyRegistered = registrationCheck && typeof registrationCheck === 'object' && registrationCheck !== null && 'isRegistered' in registrationCheck ? (registrationCheck as any).isRegistered : false;
   const hasClaimedTokens = lpTokenClaims && typeof lpTokenClaims === 'object' && lpTokenClaims !== null && 'claims' in lpTokenClaims && Array.isArray((lpTokenClaims as any).claims) && (lpTokenClaims as any).claims.length > 0;
-  
+
   // Show wallet and depositor features only on depositor routes
   const isDepositorRoute = location === '/registration' || location === '/claim-lp-tokens' || location === '/redeem-lp-tokens';
   const showWalletFeatures = isDepositorRoute || isAdmin;
-  
+
   // Determine which depositor links to show based on registration status and wallet connection
   const showRegistrationLink = location === '/registration' || (location === '/claim-lp-tokens' && accountId && !isAlreadyRegistered);
   const showLpTokensLink = (location === '/claim-lp-tokens' && accountId) || (location === '/registration' && accountId && isAlreadyRegistered) || (location === '/redeem-lp-tokens' && accountId);
@@ -62,22 +62,22 @@ export default function Navbar() {
       <div className="flex items-center justify-between px-6 py-4">
         <div className="flex items-center gap-8">
           <div className="flex items-center gap-3">
-            <img 
-              src={HBARLogo} 
-              alt="An upper case H with a line through the top" 
-              className="w-8 h-8" 
+            <img
+              src={NiaLogo}
+              alt="Nia Logo"
+              className="h-8 w-8"
             />
             <h1 className="text-xl font-semibold">Nia</h1>
           </div>
-          
+
           {/* Navigation Links - Only show when on relevant routes */}
           {showWalletFeatures && (
             <nav className="hidden md:flex items-center gap-6">
               {!isAdmin && isDepositorRoute && (
                 <>
                   {showRegistrationLink && (
-                    <Link 
-                      href="/registration" 
+                    <Link
+                      href="/registration"
                       className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
                         location === "/registration" ? "text-primary-foreground" : "text-primary-foreground/60"
                       }`}
@@ -87,8 +87,8 @@ export default function Navbar() {
                     </Link>
                   )}
                   {showLpTokensLink && (
-                    <Link 
-                      href="/claim-lp-tokens" 
+                    <Link
+                      href="/claim-lp-tokens"
                       className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
                         location === "/claim-lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
                       }`}
@@ -98,8 +98,8 @@ export default function Navbar() {
                     </Link>
                   )}
                   {showRedeemLink && (
-                    <Link 
-                      href="/redeem-lp-tokens" 
+                    <Link
+                      href="/redeem-lp-tokens"
                       className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
                         location === "/redeem-lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
                       }`}
@@ -110,11 +110,11 @@ export default function Navbar() {
                   )}
                 </>
               )}
-              
+
               {isAdmin && (
                 <>
-                  <Link 
-                    href="/admin/tokens" 
+                  <Link
+                    href="/admin/tokens"
                     className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
                       location === "/admin/tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
                     }`}
@@ -122,8 +122,8 @@ export default function Navbar() {
                   >
                     MGA Token
                   </Link>
-                  <Link 
-                    href="/admin/mobile-money-logs" 
+                  <Link
+                    href="/admin/mobile-money-logs"
                     className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
                       location === "/admin/mobile-money-logs" ? "text-primary-foreground" : "text-primary-foreground/60"
                     }`}
@@ -131,8 +131,8 @@ export default function Navbar() {
                   >
                     Mobile Money Logs
                   </Link>
-                  <Link 
-                    href="/admin/lp-tokens" 
+                  <Link
+                    href="/admin/lp-tokens"
                     className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
                       location === "/admin/lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
                     }`}
@@ -162,7 +162,7 @@ export default function Navbar() {
           ) : (
             <>
               {/* Admin button removed from home page since there's already "I am an Admin" card */}
-              
+
               {/* Only show wallet features on depositor routes */}
               {isDepositorRoute && (
                 <>
@@ -196,10 +196,10 @@ export default function Navbar() {
           )}
         </div>
       </div>
-      <WalletSelectionDialog 
-        open={open} 
-        setOpen={setOpen} 
-        onClose={() => setOpen(false)} 
+      <WalletSelectionDialog
+        open={open}
+        setOpen={setOpen}
+        onClose={() => setOpen(false)}
       />
     </nav>
   );
