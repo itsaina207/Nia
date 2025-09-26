@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
-import NiaLogo from "../assets/nia-logo.svg"; // Assuming NiaLogo is imported correctly
+import NiaLogo from "@assets/nia-logo_1758888783680.png";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { formatAccountId } from "../utils/hedera";
 import { WalletSelectionDialog } from "./WalletSelectionDialog";
