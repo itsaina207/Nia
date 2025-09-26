@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, numeric, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -155,3 +155,141 @@ export const insertCreditScoreSchema = createInsertSchema(creditScores).pick({
 
 export type InsertCreditScore = z.infer<typeof insertCreditScoreSchema>;
 export type CreditScore = typeof creditScores.$inferSelect;
+
+// Marketplace Tables
+export const jobCategories = pgTable("job_categories", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull().unique(),
+  description: text("description").notNull(),
+  icon: text("icon").notNull(), // Lucide icon name
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertJobCategorySchema = createInsertSchema(jobCategories).pick({
+  name: true,
+  description: true,
+  icon: true,
+});
+
+export type InsertJobCategory = z.infer<typeof insertJobCategorySchema>;
+export type JobCategory = typeof jobCategories.$inferSelect;
+
+export const userProfiles = pgTable("user_profiles", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  walletAddress: text("wallet_address").notNull().references(() => registrations.walletAddress),
+  profileType: text("profile_type").notNull(), // "client", "freelancer", "both"
+  displayName: text("display_name").notNull(),
+  bio: text("bio"),
+  avatar: text("avatar"), // URL to avatar image
+  rating: numeric("rating", { precision: 3, scale: 2 }).default("0.00"), // 0.00 to 5.00
+  completedJobs: integer("completed_jobs").default(0),
+  totalEarnings: text("total_earnings").default("0"), // in USDC
+  skills: text("skills").array(), // Array of skill tags
+  languages: text("languages").array(), // Array of languages spoken
+  isVerified: boolean("is_verified").default(false),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertUserProfileSchema = createInsertSchema(userProfiles).pick({
+  walletAddress: true,
+  profileType: true,
+  displayName: true,
+  bio: true,
+  avatar: true,
+  skills: true,
+  languages: true,
+});
+
+export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
+export type UserProfile = typeof userProfiles.$inferSelect;
+
+export const jobs = pgTable("jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  clientWallet: text("client_wallet").notNull().references(() => registrations.walletAddress),
+  categoryId: varchar("category_id").notNull().references(() => jobCategories.id),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  budget: text("budget").notNull(), // Budget in USDC
+  isAuction: boolean("is_auction").default(false), // True for auction-style bidding
+  auctionEndTime: timestamp("auction_end_time"), // For auction jobs
+  location: text("location"), // Optional location for local services
+  requiredSkills: text("required_skills").array(), // Array of required skills
+  attachments: text("attachments").array(), // Array of attachment URLs
+  status: text("status").notNull().default("open"), // open, in_progress, completed, cancelled, disputed
+  selectedBidId: varchar("selected_bid_id"), // Reference to winning bid
+  escrowContractId: varchar("escrow_contract_id"), // Reference to escrow contract
+  deadline: timestamp("deadline"), // Expected completion date
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertJobSchema = createInsertSchema(jobs).pick({
+  clientWallet: true,
+  categoryId: true,
+  title: true,
+  description: true,
+  budget: true,
+  isAuction: true,
+  auctionEndTime: true,
+  location: true,
+  requiredSkills: true,
+  attachments: true,
+  deadline: true,
+});
+
+export type InsertJob = z.infer<typeof insertJobSchema>;
+export type Job = typeof jobs.$inferSelect;
+
+export const bids = pgTable("bids", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  jobId: varchar("job_id").notNull().references(() => jobs.id),
+  freelancerWallet: text("freelancer_wallet").notNull().references(() => registrations.walletAddress),
+  proposedPrice: text("proposed_price").notNull(), // Proposed price in USDC
+  message: text("message").notNull(), // Cover letter/proposal
+  estimatedDuration: text("estimated_duration"), // How long to complete
+  attachments: text("attachments").array(), // Portfolio/examples
+  status: text("status").notNull().default("pending"), // pending, accepted, rejected, withdrawn
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertBidSchema = createInsertSchema(bids).pick({
+  jobId: true,
+  freelancerWallet: true,
+  proposedPrice: true,
+  message: true,
+  estimatedDuration: true,
+  attachments: true,
+});
+
+export type InsertBid = z.infer<typeof insertBidSchema>;
+export type Bid = typeof bids.$inferSelect;
+
+export const escrowContracts = pgTable("escrow_contracts", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  jobId: varchar("job_id").notNull().references(() => jobs.id),
+  clientWallet: text("client_wallet").notNull().references(() => registrations.walletAddress),
+  freelancerWallet: text("freelancer_wallet").notNull().references(() => registrations.walletAddress),
+  amount: text("amount").notNull(), // Amount in USDC
+  contractAddress: text("contract_address"), // Hedera smart contract address
+  transactionId: text("transaction_id"), // Hedera transaction ID for funding
+  status: text("status").notNull().default("pending"), // pending, funded, released, disputed, cancelled
+  fundedAt: timestamp("funded_at"),
+  releasedAt: timestamp("released_at"),
+  disputeReason: text("dispute_reason"), // Reason for dispute if any
+  arbitrator: text("arbitrator"), // Arbitrator wallet address if disputed
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertEscrowContractSchema = createInsertSchema(escrowContracts).pick({
+  jobId: true,
+  clientWallet: true,
+  freelancerWallet: true,
+  amount: true,
+  contractAddress: true,
+  transactionId: true,
+});
+
+export type InsertEscrowContract = z.infer<typeof insertEscrowContractSchema>;
+export type EscrowContract = typeof escrowContracts.$inferSelect;
