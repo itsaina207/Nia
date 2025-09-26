@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type LpToken, type InsertLpToken, type LpTokenClaim, type InsertLpTokenClaim, type CreditScore, type InsertCreditScore, users, paymentLogs, tokenOperations, registrations, admins, lpTokens, lpTokenClaims, creditScores } from "@shared/schema";
+import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type LpToken, type InsertLpToken, type LpTokenClaim, type InsertLpTokenClaim, type CreditScore, type InsertCreditScore, type JobCategory, type InsertJobCategory, type UserProfile, type InsertUserProfile, type Job, type InsertJob, type Bid, type InsertBid, type EscrowContract, type InsertEscrowContract, users, paymentLogs, tokenOperations, registrations, admins, lpTokens, lpTokenClaims, creditScores, jobCategories, userProfiles, jobs, bids, escrowContracts } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -47,6 +47,37 @@ export interface IStorage {
   createCreditScore(creditScore: InsertCreditScore): Promise<CreditScore>;
   getCreditScores(): Promise<CreditScore[]>;
   getCreditScoresBySender(sender: string): Promise<CreditScore[]>;
+  
+  // Marketplace methods - Job Categories
+  createJobCategory(category: InsertJobCategory): Promise<JobCategory>;
+  getJobCategories(): Promise<JobCategory[]>;
+  getJobCategoryById(id: string): Promise<JobCategory | undefined>;
+  
+  // Marketplace methods - User Profiles
+  createUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
+  getUserProfileByWallet(walletAddress: string): Promise<UserProfile | undefined>;
+  getUserProfiles(): Promise<UserProfile[]>;
+  updateUserProfile(walletAddress: string, updates: Partial<UserProfile>): Promise<UserProfile | undefined>;
+  
+  // Marketplace methods - Jobs
+  createJob(job: InsertJob): Promise<Job>;
+  getJobs(categoryId?: string, status?: string): Promise<Job[]>;
+  getJobById(id: string): Promise<Job | undefined>;
+  getJobsByClient(clientWallet: string): Promise<Job[]>;
+  updateJobStatus(id: string, status: string, selectedBidId?: string): Promise<Job | undefined>;
+  
+  // Marketplace methods - Bids
+  createBid(bid: InsertBid): Promise<Bid>;
+  getBidsByJob(jobId: string): Promise<Bid[]>;
+  getBidsByFreelancer(freelancerWallet: string): Promise<Bid[]>;
+  getBidById(id: string): Promise<Bid | undefined>;
+  updateBidStatus(id: string, status: string): Promise<Bid | undefined>;
+  
+  // Marketplace methods - Escrow Contracts
+  createEscrowContract(contract: InsertEscrowContract): Promise<EscrowContract>;
+  getEscrowContractByJob(jobId: string): Promise<EscrowContract | undefined>;
+  getEscrowContractsByWallet(walletAddress: string): Promise<EscrowContract[]>;
+  updateEscrowStatus(id: string, status: string, data?: Partial<EscrowContract>): Promise<EscrowContract | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -58,6 +89,11 @@ export class MemStorage implements IStorage {
   private lpTokens: Map<string, LpToken>;
   private lpTokenClaims: Map<string, LpTokenClaim>;
   private creditScores: Map<string, CreditScore>;
+  private jobCategories: Map<string, JobCategory>;
+  private userProfiles: Map<string, UserProfile>;
+  private jobs: Map<string, Job>;
+  private bids: Map<string, Bid>;
+  private escrowContracts: Map<string, EscrowContract>;
 
   constructor() {
     this.users = new Map();
@@ -68,6 +104,11 @@ export class MemStorage implements IStorage {
     this.lpTokens = new Map();
     this.lpTokenClaims = new Map();
     this.creditScores = new Map();
+    this.jobCategories = new Map();
+    this.userProfiles = new Map();
+    this.jobs = new Map();
+    this.bids = new Map();
+    this.escrowContracts = new Map();
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -298,6 +339,204 @@ export class MemStorage implements IStorage {
         createdAt: cs.createdAt instanceof Date ? cs.createdAt : new Date(cs.createdAt)
       }));
   }
+
+  // Marketplace - Job Categories
+  async createJobCategory(insertCategory: InsertJobCategory): Promise<JobCategory> {
+    const id = randomUUID();
+    const category: JobCategory = { ...insertCategory, id, createdAt: new Date() };
+    this.jobCategories.set(id, category);
+    return category;
+  }
+
+  async getJobCategories(): Promise<JobCategory[]> {
+    return Array.from(this.jobCategories.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async getJobCategoryById(id: string): Promise<JobCategory | undefined> {
+    return this.jobCategories.get(id);
+  }
+
+  // Marketplace - User Profiles
+  async createUserProfile(insertProfile: InsertUserProfile): Promise<UserProfile> {
+    const id = randomUUID();
+    const profile: UserProfile = { 
+      ...insertProfile, 
+      id, 
+      bio: insertProfile.bio || null,
+      avatar: insertProfile.avatar || null,
+      rating: "0.00",
+      completedJobs: 0,
+      totalEarnings: "0",
+      isVerified: false,
+      skills: insertProfile.skills || null,
+      languages: insertProfile.languages || null,
+      createdAt: new Date() 
+    };
+    this.userProfiles.set(id, profile);
+    return profile;
+  }
+
+  async getUserProfileByWallet(walletAddress: string): Promise<UserProfile | undefined> {
+    return Array.from(this.userProfiles.values()).find(p => p.walletAddress === walletAddress);
+  }
+
+  async getUserProfiles(): Promise<UserProfile[]> {
+    return Array.from(this.userProfiles.values()).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async updateUserProfile(walletAddress: string, updates: Partial<UserProfile>): Promise<UserProfile | undefined> {
+    const profile = await this.getUserProfileByWallet(walletAddress);
+    if (!profile) return undefined;
+    
+    const updatedProfile = { ...profile, ...updates };
+    this.userProfiles.set(profile.id, updatedProfile);
+    return updatedProfile;
+  }
+
+  // Marketplace - Jobs
+  async createJob(insertJob: InsertJob): Promise<Job> {
+    const id = randomUUID();
+    const job: Job = { 
+      ...insertJob, 
+      id, 
+      status: "open",
+      selectedBidId: null,
+      escrowContractId: null,
+      isAuction: insertJob.isAuction || null,
+      auctionEndTime: insertJob.auctionEndTime || null,
+      location: insertJob.location || null,
+      deadline: insertJob.deadline || null,
+      requiredSkills: insertJob.requiredSkills || null,
+      attachments: insertJob.attachments || null,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.jobs.set(id, job);
+    return job;
+  }
+
+  async getJobs(categoryId?: string, status?: string): Promise<Job[]> {
+    let jobs = Array.from(this.jobs.values());
+    
+    if (categoryId) {
+      jobs = jobs.filter(job => job.categoryId === categoryId);
+    }
+    
+    if (status) {
+      jobs = jobs.filter(job => job.status === status);
+    }
+    
+    return jobs.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getJobById(id: string): Promise<Job | undefined> {
+    return this.jobs.get(id);
+  }
+
+  async getJobsByClient(clientWallet: string): Promise<Job[]> {
+    return Array.from(this.jobs.values())
+      .filter(job => job.clientWallet === clientWallet)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async updateJobStatus(id: string, status: string, selectedBidId?: string): Promise<Job | undefined> {
+    const job = this.jobs.get(id);
+    if (!job) return undefined;
+    
+    const updatedJob = { 
+      ...job, 
+      status, 
+      selectedBidId: selectedBidId || job.selectedBidId,
+      updatedAt: new Date() 
+    };
+    this.jobs.set(id, updatedJob);
+    return updatedJob;
+  }
+
+  // Marketplace - Bids
+  async createBid(insertBid: InsertBid): Promise<Bid> {
+    const id = randomUUID();
+    const bid: Bid = { 
+      ...insertBid, 
+      id, 
+      status: "pending",
+      estimatedDuration: insertBid.estimatedDuration || null,
+      attachments: insertBid.attachments || null,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.bids.set(id, bid);
+    return bid;
+  }
+
+  async getBidsByJob(jobId: string): Promise<Bid[]> {
+    return Array.from(this.bids.values())
+      .filter(bid => bid.jobId === jobId)
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+  }
+
+  async getBidsByFreelancer(freelancerWallet: string): Promise<Bid[]> {
+    return Array.from(this.bids.values())
+      .filter(bid => bid.freelancerWallet === freelancerWallet)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getBidById(id: string): Promise<Bid | undefined> {
+    return this.bids.get(id);
+  }
+
+  async updateBidStatus(id: string, status: string): Promise<Bid | undefined> {
+    const bid = this.bids.get(id);
+    if (!bid) return undefined;
+    
+    const updatedBid = { ...bid, status, updatedAt: new Date() };
+    this.bids.set(id, updatedBid);
+    return updatedBid;
+  }
+
+  // Marketplace - Escrow Contracts
+  async createEscrowContract(insertContract: InsertEscrowContract): Promise<EscrowContract> {
+    const id = randomUUID();
+    const contract: EscrowContract = { 
+      ...insertContract, 
+      id, 
+      status: "pending",
+      contractAddress: insertContract.contractAddress || null,
+      transactionId: insertContract.transactionId || null,
+      fundedAt: null,
+      releasedAt: null,
+      disputeReason: null,
+      arbitrator: null,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+    this.escrowContracts.set(id, contract);
+    return contract;
+  }
+
+  async getEscrowContractByJob(jobId: string): Promise<EscrowContract | undefined> {
+    return Array.from(this.escrowContracts.values()).find(contract => contract.jobId === jobId);
+  }
+
+  async getEscrowContractsByWallet(walletAddress: string): Promise<EscrowContract[]> {
+    return Array.from(this.escrowContracts.values())
+      .filter(contract => contract.clientWallet === walletAddress || contract.freelancerWallet === walletAddress)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async updateEscrowStatus(id: string, status: string, data?: Partial<EscrowContract>): Promise<EscrowContract | undefined> {
+    const contract = this.escrowContracts.get(id);
+    if (!contract) return undefined;
+    
+    const updatedContract = { 
+      ...contract, 
+      ...data,
+      status, 
+      updatedAt: new Date() 
+    };
+    this.escrowContracts.set(id, updatedContract);
+    return updatedContract;
+  }
 }
 
 // Database storage implementation
@@ -504,6 +743,158 @@ class DbStorage implements IStorage {
     return await this.db.select().from(creditScores)
       .where(eq(creditScores.sender, sender))
       .orderBy(desc(creditScores.createdAt));
+  }
+
+  // Marketplace - Job Categories
+  async createJobCategory(insertCategory: InsertJobCategory): Promise<JobCategory> {
+    const result = await this.db.insert(jobCategories).values(insertCategory).returning();
+    return result[0];
+  }
+
+  async getJobCategories(): Promise<JobCategory[]> {
+    return await this.db.select().from(jobCategories)
+      .orderBy(jobCategories.name);
+  }
+
+  async getJobCategoryById(id: string): Promise<JobCategory | undefined> {
+    const result = await this.db.select().from(jobCategories)
+      .where(eq(jobCategories.id, id))
+      .limit(1);
+    return result[0];
+  }
+
+  // Marketplace - User Profiles
+  async createUserProfile(insertProfile: InsertUserProfile): Promise<UserProfile> {
+    const result = await this.db.insert(userProfiles).values(insertProfile).returning();
+    return result[0];
+  }
+
+  async getUserProfileByWallet(walletAddress: string): Promise<UserProfile | undefined> {
+    const result = await this.db.select().from(userProfiles)
+      .where(eq(userProfiles.walletAddress, walletAddress))
+      .limit(1);
+    return result[0];
+  }
+
+  async getUserProfiles(): Promise<UserProfile[]> {
+    return await this.db.select().from(userProfiles)
+      .orderBy(desc(userProfiles.createdAt));
+  }
+
+  async updateUserProfile(walletAddress: string, updates: Partial<UserProfile>): Promise<UserProfile | undefined> {
+    const result = await this.db.update(userProfiles)
+      .set(updates)
+      .where(eq(userProfiles.walletAddress, walletAddress))
+      .returning();
+    return result[0];
+  }
+
+  // Marketplace - Jobs
+  async createJob(insertJob: InsertJob): Promise<Job> {
+    const result = await this.db.insert(jobs).values(insertJob).returning();
+    return result[0];
+  }
+
+  async getJobs(categoryId?: string, status?: string): Promise<Job[]> {
+    let query = this.db.select().from(jobs);
+    
+    if (categoryId) {
+      query = query.where(eq(jobs.categoryId, categoryId));
+    }
+    
+    if (status) {
+      query = query.where(eq(jobs.status, status));
+    }
+    
+    return await query.orderBy(desc(jobs.createdAt));
+  }
+
+  async getJobById(id: string): Promise<Job | undefined> {
+    const result = await this.db.select().from(jobs)
+      .where(eq(jobs.id, id))
+      .limit(1);
+    return result[0];
+  }
+
+  async getJobsByClient(clientWallet: string): Promise<Job[]> {
+    return await this.db.select().from(jobs)
+      .where(eq(jobs.clientWallet, clientWallet))
+      .orderBy(desc(jobs.createdAt));
+  }
+
+  async updateJobStatus(id: string, status: string, selectedBidId?: string): Promise<Job | undefined> {
+    const updates: any = { status, updatedAt: new Date() };
+    if (selectedBidId) {
+      updates.selectedBidId = selectedBidId;
+    }
+    
+    const result = await this.db.update(jobs)
+      .set(updates)
+      .where(eq(jobs.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // Marketplace - Bids
+  async createBid(insertBid: InsertBid): Promise<Bid> {
+    const result = await this.db.insert(bids).values(insertBid).returning();
+    return result[0];
+  }
+
+  async getBidsByJob(jobId: string): Promise<Bid[]> {
+    return await this.db.select().from(bids)
+      .where(eq(bids.jobId, jobId))
+      .orderBy(bids.createdAt);
+  }
+
+  async getBidsByFreelancer(freelancerWallet: string): Promise<Bid[]> {
+    return await this.db.select().from(bids)
+      .where(eq(bids.freelancerWallet, freelancerWallet))
+      .orderBy(desc(bids.createdAt));
+  }
+
+  async getBidById(id: string): Promise<Bid | undefined> {
+    const result = await this.db.select().from(bids)
+      .where(eq(bids.id, id))
+      .limit(1);
+    return result[0];
+  }
+
+  async updateBidStatus(id: string, status: string): Promise<Bid | undefined> {
+    const result = await this.db.update(bids)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(bids.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // Marketplace - Escrow Contracts
+  async createEscrowContract(insertContract: InsertEscrowContract): Promise<EscrowContract> {
+    const result = await this.db.insert(escrowContracts).values(insertContract).returning();
+    return result[0];
+  }
+
+  async getEscrowContractByJob(jobId: string): Promise<EscrowContract | undefined> {
+    const result = await this.db.select().from(escrowContracts)
+      .where(eq(escrowContracts.jobId, jobId))
+      .limit(1);
+    return result[0];
+  }
+
+  async getEscrowContractsByWallet(walletAddress: string): Promise<EscrowContract[]> {
+    return await this.db.select().from(escrowContracts)
+      .where(sql`${escrowContracts.clientWallet} = ${walletAddress} OR ${escrowContracts.freelancerWallet} = ${walletAddress}`)
+      .orderBy(desc(escrowContracts.createdAt));
+  }
+
+  async updateEscrowStatus(id: string, status: string, data?: Partial<EscrowContract>): Promise<EscrowContract | undefined> {
+    const updates = { ...data, status, updatedAt: new Date() };
+    
+    const result = await this.db.update(escrowContracts)
+      .set(updates)
+      .where(eq(escrowContracts.id, id))
+      .returning();
+    return result[0];
   }
 }
 
