@@ -10,5 +10,5 @@
   <!-- Fond carré avec dégradé -->
   <rect x="150" y="150" width="724" height="724" rx="80" fill="url(#gradient)"/>
   <!-- Lettre N blanche -->
-  <path d="M300 300H400V650L630 300H730V724H630V374L400 724H300V300Z" fill="white"/>
+  <path d="M300 300H400V374L630 724H730V300H630V650L400 300H300V724Z" fill="white"/>
 </svg>
