@@ -54,6 +54,8 @@ export default function Marketplace() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
+  const [selectedJob, setSelectedJob] = useState<Job | null>(null);
+  const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
 
   // Fetch categories
   const { data: categoriesData, isLoading: categoriesLoading } = useQuery({
@@ -148,6 +150,11 @@ export default function Marketplace() {
         variant: "destructive"
       });
     }
+  };
+
+  const handleViewJobDetails = (job: Job) => {
+    setSelectedJob(job);
+    setIsDetailsDialogOpen(true);
   };
 
   if (categoriesLoading) {
@@ -475,7 +482,7 @@ export default function Marketplace() {
                       <div className="text-lg font-semibold text-primary" data-testid={`text-job-budget-${job.id}`}>
                         {job.budget} USDC
                       </div>
-                      <Button size="sm" data-testid={`button-view-job-${job.id}`}>
+                      <Button size="sm" data-testid={`button-view-job-${job.id}`} onClick={() => handleViewJobDetails(job)}>
                         Voir les détails
                       </Button>
                     </div>
@@ -496,6 +503,93 @@ export default function Marketplace() {
           </div>
         )}
       </div>
+
+      {/* Job Details Dialog */}
+      <Dialog open={isDetailsDialogOpen} onOpenChange={setIsDetailsDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto" aria-describedby="job-details-description">
+          <DialogHeader>
+            <DialogTitle>{selectedJob?.title}</DialogTitle>
+          </DialogHeader>
+          
+          <p id="job-details-description" className="text-sm text-muted-foreground mb-4">
+            Détails complets de la mission et informations pour postuler.
+          </p>
+
+          {selectedJob && (
+            <div className="space-y-6">
+              {/* Job Info */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <h3 className="font-semibold mb-2">Informations générales</h3>
+                  <div className="space-y-2 text-sm">
+                    <div>
+                      <span className="font-medium">Budget:</span> <span className="text-primary font-semibold">{selectedJob.budget} USDC</span>
+                    </div>
+                    <div>
+                      <span className="font-medium">Statut:</span> <Badge variant={getStatusBadgeVariant(selectedJob.status)}>{getStatusLabel(selectedJob.status)}</Badge>
+                    </div>
+                    <div>
+                      <span className="font-medium">Date limite:</span> {selectedJob.deadline ? new Date(selectedJob.deadline).toLocaleDateString('fr-FR') : 'Non spécifiée'}
+                    </div>
+                    <div>
+                      <span className="font-medium">Publié le:</span> {new Date(selectedJob.createdAt).toLocaleDateString('fr-FR')}
+                    </div>
+                    <div>
+                      <span className="font-medium">Client:</span> {selectedJob.clientWallet}
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <h3 className="font-semibold mb-2">Catégorie</h3>
+                  {(() => {
+                    const category = categories.find(c => c.id === selectedJob.categoryId);
+                    return category ? (
+                      <div className="text-sm">
+                        <div className="font-medium">{category.name}</div>
+                        <div className="text-muted-foreground">{category.description}</div>
+                      </div>
+                    ) : (
+                      <div className="text-sm text-muted-foreground">Catégorie non trouvée</div>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              {/* Description */}
+              <div>
+                <h3 className="font-semibold mb-2">Description du projet</h3>
+                <div className="bg-muted/50 p-4 rounded-lg">
+                  <p className="text-sm whitespace-pre-wrap">{selectedJob.description}</p>
+                </div>
+              </div>
+
+              {/* Additional Info */}
+              <div>
+                <h3 className="font-semibold mb-2">Informations supplémentaires</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <span className="font-medium">Type:</span> Mission standard
+                  </div>
+                  <div>
+                    <span className="font-medium">Disponibilité:</span> Immédiate
+                  </div>
+                </div>
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-3 pt-4 border-t">
+                <Button className="flex-1">
+                  Postuler à cette mission
+                </Button>
+                <Button variant="outline">
+                  Contacter le client
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
