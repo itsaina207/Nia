@@ -500,6 +500,7 @@ export class MemStorage implements IStorage {
     const contract: EscrowContract = { 
       ...insertContract, 
       id, 
+      freelancerWallet: insertContract.freelancerWallet || null,
       status: "pending",
       contractAddress: insertContract.contractAddress || null,
       transactionId: insertContract.transactionId || null,

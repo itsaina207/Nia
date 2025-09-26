@@ -1348,7 +1348,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const escrowContract = await storage.createEscrowContract({
           jobId: job.id,
           clientWallet: job.clientWallet,
-          freelancerWallet: "", // Will be set when freelancer is selected
+          freelancerWallet: null, // Will be set when freelancer is selected
           amount: job.budget
         });
         

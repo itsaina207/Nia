@@ -269,7 +269,7 @@ export const escrowContracts = pgTable("escrow_contracts", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   jobId: varchar("job_id").notNull().references(() => jobs.id),
   clientWallet: text("client_wallet").notNull().references(() => registrations.walletAddress),
-  freelancerWallet: text("freelancer_wallet").notNull().references(() => registrations.walletAddress),
+  freelancerWallet: text("freelancer_wallet").references(() => registrations.walletAddress),
   amount: text("amount").notNull(), // Amount in USDC
   contractAddress: text("contract_address"), // Hedera smart contract address
   transactionId: text("transaction_id"), // Hedera transaction ID for funding
