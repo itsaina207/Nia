@@ -359,12 +359,7 @@ class HederaService {
       const contractCallTx = new ContractExecuteTransaction()
         .setContractId(this.escrowContractId!)
         .setGas(200000)
-        .setFunction("createEscrow", [
-          freelancerAccountId,
-          amount,
-          deadline,
-          jobId
-        ])
+        .setFunction("createEscrow")
         .setMaxTransactionFee(new Hbar(20))
         .freezeWith(this.client!);
       
@@ -404,7 +399,7 @@ class HederaService {
       const contractCallTx = new ContractExecuteTransaction()
         .setContractId(this.escrowContractId!)
         .setGas(200000)
-        .setFunction("fundEscrow", [escrowId])
+        .setFunction("fundEscrow")
         .setMaxTransactionFee(new Hbar(20))
         .freezeWith(this.client!);
       

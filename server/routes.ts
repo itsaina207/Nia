@@ -1423,11 +1423,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Process the escrow deposit using Hedera
-      const escrowResult = await hederaService.createEscrowDeposit(
+      // Process the escrow deposit using Hedera Smart Contract
+      console.log(`🔒 Creating smart contract escrow for job ${jobId}`);
+      const deadline = Math.floor(Date.now() / 1000) + (30 * 24 * 60 * 60); // 30 days from now
+      const escrowResult = await hederaService.createEscrowWithContract(
         clientWallet, 
-        USDC_TOKEN_ID, 
         parseFloat(amount), 
+        deadline,
         jobId
       );
 
@@ -1435,7 +1437,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Update escrow contract status
         const updatedContract = await storage.updateEscrowStatus(
           escrowContract.id, 
-          "deposited",
+          "pending",
           {
             transactionId: escrowResult.transactionId,
             fundedAt: new Date()
@@ -1447,11 +1449,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         res.json({
           success: true,
-          message: "Dépôt d'escrow effectué avec succès. Votre mission est maintenant publiée !",
+          message: "Contrat d'escrow intelligent créé avec succès ! Votre mission est maintenant publiée !",
           escrowContract: updatedContract,
           transactionId: escrowResult.transactionId,
-          amount: escrowResult.amount,
-          status: "deposited"
+          contractId: escrowResult.contractId,
+          amount: parseFloat(amount),
+          status: "pending",
+          nextStep: "Le freelancer peut maintenant postuler. Une fois sélectionné, vous devrez financer le contrat d'escrow."
         });
       } else {
         res.status(500).json({
