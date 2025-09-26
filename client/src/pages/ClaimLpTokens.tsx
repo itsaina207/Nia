@@ -144,29 +144,40 @@ export default function ClaimLpTokens() {
     setIsAssociatingToken(true);
 
     try {
-      // Use scheduled token association to avoid gas fees
-      const result = await walletInterface.createScheduledTokenAssociation(associationInstructions.tokenId);
+      // First, request HBAR funding from backend for association fees
+      const fundingResponse = await fetch("/api/fund-association", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          accountId: associationInstructions.accountId,
+          tokenId: associationInstructions.tokenId,
+        }),
+      });
+
+      const fundingResult = await fundingResponse.json();
       
-      if (result.scheduleId) {
-        // Send the schedule to backend for execution (backend pays fees)
-        const response = await fetch("/api/scheduled-associations/sign", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            scheduleId: result.scheduleId,
-            tokenId: associationInstructions.tokenId,
-            accountId: associationInstructions.accountId,
-          }),
+      if (fundingResult.success) {
+        toast({
+          title: "💰 Financement reçu",
+          description: `Nous avons envoyé ${fundingResult.amount} HBAR pour couvrir les frais d'association.`,
+          duration: 3000,
         });
 
-        const backendResult = await response.json();
+        // Wait a moment for the funding to be processed
+        await new Promise(resolve => setTimeout(resolve, 3000));
+
+        // Now perform the association
+        const { TokenId } = await import("@hashgraph/sdk");
+        const tokenId = TokenId.fromString(associationInstructions.tokenId);
         
-        if (backendResult.success) {
+        const transactionId = await walletInterface.associateToken(tokenId);
+        
+        if (transactionId) {
           toast({
             title: "✅ Association réussie !",
-            description: `Token ${associationInstructions.tokenId} associé avec succès sans frais ! Transaction ID: ${backendResult.transactionId}`,
+            description: `Token ${associationInstructions.tokenId} associé avec succès ! Transaction ID: ${transactionId}`,
             duration: 8000,
           });
           
@@ -182,10 +193,10 @@ export default function ClaimLpTokens() {
             });
           }, 2000);
         } else {
-          throw new Error(backendResult.error || "Association échouée côté serveur");
+          throw new Error("Transaction d'association échouée");
         }
       } else {
-        throw new Error("Échec de création de la transaction programmée");
+        throw new Error(fundingResult.error || "Impossible de financer l'association");
       }
     } catch (error: any) {
       console.error("Error associating token:", error);
