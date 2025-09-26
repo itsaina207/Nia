@@ -41,7 +41,7 @@ const createJobFormSchema = z.object({
   title: z.string().min(5, "Le titre doit faire au moins 5 caractères"),
   description: z.string().min(20, "La description doit faire au moins 20 caractères"),
   categoryId: z.string().min(1, "Veuillez sélectionner une catégorie"),
-  budget: z.string().min(1, "Budget requis").transform(val => parseFloat(val)),
+  budget: z.string().min(1, "Budget requis"),
   deadline: z.string().min(1, "Date limite requise"),
   clientWallet: z.string().default("0.0.example"),
   status: z.string().default("open")
@@ -117,6 +117,7 @@ export default function Marketplace() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...data,
+          budget: parseFloat(data.budget),
           deadline: new Date(data.deadline)
         })
       });
