@@ -132,10 +132,10 @@ export default function ClaimLpTokens() {
   }, [accountId]);
 
   const handleAutoAssociation = async () => {
-    if (!associationInstructions) {
+    if (!walletInterface || !associationInstructions) {
       toast({
         title: "Erreur",
-        description: "Informations d'association manquantes",
+        description: "Wallet non connecté ou informations d'association manquantes",
         variant: "destructive",
       });
       return;
@@ -144,66 +144,66 @@ export default function ClaimLpTokens() {
     setIsAssociatingToken(true);
 
     try {
-      // Step 1: Create scheduled association on backend (backend pays creation fees)
-      const createResponse = await fetch("/api/scheduled-associations/create", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          tokenId: associationInstructions.tokenId,
-          accountId: associationInstructions.accountId,
-        }),
-      });
-
-      const createResult = await createResponse.json();
+      // Use scheduled token association to avoid gas fees
+      const result = await walletInterface.createScheduledTokenAssociation(associationInstructions.tokenId);
       
-      if (!createResult.success) {
-        throw new Error(createResult.error || "Échec de création de la transaction programmée");
-      }
-
-      // Step 2: Execute the scheduled association (backend pays execution fees)
-      const signResponse = await fetch("/api/scheduled-associations/sign", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          scheduleId: createResult.scheduleId,
-        }),
-      });
-
-      const signResult = await signResponse.json();
-        
-      if (signResult.success) {
-        toast({
-          title: "✅ Association réussie !",
-          description: `Token ${associationInstructions.tokenId} associé avec succès sans frais ! Transaction ID: ${signResult.transactionId}`,
-          duration: 8000,
+      if (result.scheduleId) {
+        // Send the schedule to backend for execution (backend pays fees)
+        const response = await fetch("/api/scheduled-associations/sign", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            scheduleId: result.scheduleId,
+            tokenId: associationInstructions.tokenId,
+            accountId: associationInstructions.accountId,
+          }),
         });
+
+        const backendResult = await response.json();
         
-        // Close the association dialog
-        setAssociationDialogOpen(false);
-        
-        // Wait a moment for the transaction to be processed
-        setTimeout(() => {
+        if (backendResult.success) {
           toast({
-            title: "Information",
-            description: "Vous pouvez maintenant essayer de réclamer vos LP tokens.",
-            duration: 5000,
+            title: "✅ Association réussie !",
+            description: `Token ${associationInstructions.tokenId} associé avec succès sans frais ! Transaction ID: ${backendResult.transactionId}`,
+            duration: 8000,
           });
-        }, 2000);
+          
+          // Close the association dialog
+          setAssociationDialogOpen(false);
+          
+          // Wait a moment for the transaction to be processed
+          setTimeout(() => {
+            toast({
+              title: "Information",
+              description: "Vous pouvez maintenant essayer de réclamer vos LP tokens.",
+              duration: 5000,
+            });
+          }, 2000);
+        } else {
+          throw new Error(backendResult.error || "Association échouée côté serveur");
+        }
       } else {
-        throw new Error(signResult.error || "Association échouée côté serveur");
+        throw new Error("Échec de création de la transaction programmée");
       }
     } catch (error: any) {
       console.error("Error associating token:", error);
       
-      toast({
-        title: "Erreur d'association",
-        description: error.message || "Impossible d'associer le token automatiquement. Essayez l'association manuelle.",
-        variant: "destructive",
-      });
+      // Check if user rejected the transaction
+      if (error.message?.includes("rejected") || error.message?.includes("denied") || error.message?.includes("cancelled")) {
+        toast({
+          title: "Transaction annulée",
+          description: "Vous avez annulé l'association du token dans votre wallet.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Erreur d'association",
+          description: error.message || "Impossible d'associer le token automatiquement. Essayez l'association manuelle.",
+          variant: "destructive",
+        });
+      }
     } finally {
       setIsAssociatingToken(false);
     }

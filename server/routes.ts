@@ -707,35 +707,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Create scheduled token association endpoint (backend creates, user signs later)
-  app.post("/api/scheduled-associations/create", async (req, res) => {
-    try {
-      const { tokenId, accountId } = req.body;
-      
-      if (!tokenId || !accountId) {
-        return res.status(400).json({ error: "Missing required fields: tokenId, accountId" });
-      }
-
-      // Create scheduled association (backend creates but user needs to sign)
-      const result = await hederaService.createScheduledTokenAssociation(tokenId, accountId);
-      
-      res.json({
-        success: true,
-        scheduleId: result.scheduleId,
-        transactionId: result.transactionId,
-        message: "Transaction programmée créée. Vous devez maintenant la signer.",
-        tokenId: tokenId,
-        accountId: accountId
-      });
-    } catch (error: any) {
-      console.error("Failed to create scheduled association:", error);
-      res.status(500).json({ 
-        error: "Échec de la création de l'association programmée",
-        details: error.message 
-      });
-    }
-  });
-
   // Sign scheduled token association endpoint  
   app.post("/api/scheduled-associations/sign", async (req, res) => {
     try {
