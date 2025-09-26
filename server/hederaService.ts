@@ -16,14 +16,31 @@ import {
   TokenInfoQuery,
   ScheduleCreateTransaction,
   ScheduleSignTransaction,
-  ScheduleInfoQuery
+  ScheduleInfoQuery,
+  ContractCreateTransaction,
+  ContractExecuteTransaction,
+  ContractCallQuery,
+  FileCreateTransaction,
+  FileAppendTransaction,
+  ContractId
 } from "@hashgraph/sdk";
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 class HederaService {
   private client: Client | null = null;
   private accountId: AccountId | null = null;
   private privateKey: PrivateKey | null = null;
   private initialized = false;
+  private escrowContractId: ContractId | null = null;
+  private escrowContractABI: any[] = [];
+  
+  // USDC token ID on Hedera testnet (you'll need to update this with actual testnet USDC)
+  private readonly USDC_TOKEN_ID = "0.0.456858"; // Example - replace with actual testnet USDC token ID
 
   private initialize() {
     if (this.initialized) {
@@ -240,39 +257,182 @@ class HederaService {
     }
   }
 
-  // Escrow service methods for marketplace
-  async createEscrowDeposit(clientAccountId: string, tokenId: string, amount: number, jobId: string) {
+  // Load smart contract artifacts
+  private loadContractArtifacts() {
+    try {
+      const buildPath = path.join(__dirname, '../build/EscrowContract.json');
+      const contractData = JSON.parse(fs.readFileSync(buildPath, 'utf8'));
+      this.escrowContractABI = contractData.abi;
+      return contractData;
+    } catch (error) {
+      console.error("Failed to load contract artifacts:", error);
+      throw error;
+    }
+  }
+  
+  // Deploy escrow smart contract to Hedera
+  async deployEscrowContract() {
     this.initialize();
     
     try {
-      console.log(`🔒 Creating escrow deposit: ${amount} tokens from ${clientAccountId} for job ${jobId}`);
+      console.log("🚀 Deploying Escrow Smart Contract to Hedera...");
       
-      // Transfer tokens from client to treasury (escrow)
-      const transferTx = new TransferTransaction()
-        .addApprovedTokenTransfer(tokenId, clientAccountId, -amount)
-        .addTokenTransfer(tokenId, this.accountId!, amount)
-        .setTransactionMemo(`Escrow deposit for job ${jobId}`)
+      const contractData = this.loadContractArtifacts();
+      const bytecode = contractData.bytecode;
+      
+      if (!bytecode) {
+        throw new Error("Contract bytecode not found");
+      }
+      
+      // First, upload the bytecode to a file on Hedera
+      console.log("📁 Uploading contract bytecode...");
+      
+      const fileCreateTx = new FileCreateTransaction()
+        .setKeys([this.privateKey!])
+        .setContents(bytecode)
+        .setMaxTransactionFee(new Hbar(50))
+        .freezeWith(this.client!);
+      
+      const fileSignedTx = await fileCreateTx.sign(this.privateKey!);
+      const fileResponse = await fileSignedTx.execute(this.client!);
+      const fileReceipt = await fileResponse.getReceipt(this.client!);
+      const fileId = fileReceipt.fileId;
+      
+      console.log(`📁 Bytecode uploaded to file: ${fileId}`);
+      
+      // Deploy the contract
+      console.log("📄 Deploying smart contract...");
+      
+      const contractCreateTx = new ContractCreateTransaction()
+        .setBytecodeFileId(fileId!)
+        .setGas(500000) // Increased gas for complex contract
+        .setConstructorParameters(
+          // Constructor parameters: (address _usdcToken, address _arbitrator, address _owner)
+          Buffer.concat([
+            Buffer.from(this.USDC_TOKEN_ID.replace('0.0.', '').padStart(40, '0'), 'hex'), // USDC token
+            Buffer.from(this.accountId!.toString().replace('0.0.', '').padStart(40, '0'), 'hex'), // Arbitrator
+            Buffer.from(this.accountId!.toString().replace('0.0.', '').padStart(40, '0'), 'hex')  // Owner
+          ])
+        )
+        .setMaxTransactionFee(new Hbar(100))
+        .freezeWith(this.client!);
+      
+      const contractSignedTx = await contractCreateTx.sign(this.privateKey!);
+      const contractResponse = await contractSignedTx.execute(this.client!);
+      const contractReceipt = await contractResponse.getReceipt(this.client!);
+      
+      this.escrowContractId = contractReceipt.contractId;
+      
+      console.log(`✅ Escrow contract deployed successfully: ${this.escrowContractId}`);
+      
+      return {
+        contractId: this.escrowContractId!.toString(),
+        transactionId: contractResponse.transactionId.toString(),
+        success: true
+      };
+      
+    } catch (error) {
+      console.error("Contract deployment failed:", error);
+      throw error;
+    }
+  }
+  
+  // Create escrow using smart contract
+  async createEscrowWithContract(freelancerAccountId: string, amount: number, deadline: number, jobId: string) {
+    this.initialize();
+    
+    try {
+      if (!this.escrowContractId) {
+        console.log("No escrow contract deployed, deploying now...");
+        await this.deployEscrowContract();
+      }
+      
+      console.log(`🔒 Creating escrow with smart contract for job ${jobId}`);
+      
+      // Encode function call for createEscrow(address,uint256,uint256,string)
+      const functionSelector = Buffer.from('createEscrow(address,uint256,uint256,string)', 'utf8').subarray(0, 4);
+      const freelancerAddress = Buffer.from(freelancerAccountId.replace('0.0.', '').padStart(40, '0'), 'hex');
+      const amountBuffer = Buffer.from(amount.toString(16).padStart(64, '0'), 'hex');
+      const deadlineBuffer = Buffer.from(deadline.toString(16).padStart(64, '0'), 'hex');
+      const jobIdBuffer = Buffer.from(jobId, 'utf8');
+      
+      const contractCallTx = new ContractExecuteTransaction()
+        .setContractId(this.escrowContractId!)
+        .setGas(200000)
+        .setFunction("createEscrow", [
+          freelancerAccountId,
+          amount,
+          deadline,
+          jobId
+        ])
         .setMaxTransactionFee(new Hbar(20))
         .freezeWith(this.client!);
-
-      const signedTx = await transferTx.sign(this.privateKey!);
+      
+      const signedTx = await contractCallTx.sign(this.privateKey!);
       const txResponse = await signedTx.execute(this.client!);
       const receipt = await txResponse.getReceipt(this.client!);
       
-      console.log(`✅ Escrow deposit successful. Transaction: ${txResponse.transactionId}`);
+      // Get the escrow ID from the transaction record
+      const record = await txResponse.getRecord(this.client!);
+      
+      console.log(`✅ Escrow created with smart contract. Transaction: ${txResponse.transactionId}`);
+      
+      return {
+        transactionId: txResponse.transactionId.toString(),
+        contractId: this.escrowContractId!.toString(),
+        success: true,
+        status: "pending"
+      };
+      
+    } catch (error) {
+      console.error("Smart contract escrow creation failed:", error);
+      throw error;
+    }
+  }
+  
+  // Fund escrow through smart contract 
+  async fundEscrowContract(escrowId: string, amount: number) {
+    this.initialize();
+    
+    try {
+      console.log(`💰 Funding escrow ${escrowId} with ${amount} USDC`);
+      
+      if (!this.escrowContractId) {
+        throw new Error("Escrow contract not deployed");
+      }
+      
+      const contractCallTx = new ContractExecuteTransaction()
+        .setContractId(this.escrowContractId!)
+        .setGas(200000)
+        .setFunction("fundEscrow", [escrowId])
+        .setMaxTransactionFee(new Hbar(20))
+        .freezeWith(this.client!);
+      
+      const signedTx = await contractCallTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const receipt = await txResponse.getReceipt(this.client!);
+      
+      console.log(`✅ Escrow funded successfully. Transaction: ${txResponse.transactionId}`);
       
       return {
         transactionId: txResponse.transactionId.toString(),
         success: true,
-        status: "escrowed",
-        amount: amount,
-        tokenId: tokenId
+        status: "funded"
       };
       
     } catch (error) {
-      console.error("Escrow deposit failed:", error);
+      console.error("Escrow funding failed:", error);
       throw error;
     }
+  }
+  
+  // Legacy method for direct token transfers (deprecated - use smart contract instead)
+  async createEscrowDeposit(clientAccountId: string, tokenId: string, amount: number, jobId: string) {
+    console.warn("⚠️ createEscrowDeposit is deprecated. Use createEscrowWithContract instead.");
+    
+    // For backward compatibility, create escrow with smart contract
+    const deadline = Math.floor(Date.now() / 1000) + (30 * 24 * 60 * 60); // 30 days from now
+    return this.createEscrowWithContract(clientAccountId, amount, deadline, jobId);
   }
 
   async releaseEscrowToFreelancer(freelancerAccountId: string, tokenId: string, amount: number, jobId: string) {
