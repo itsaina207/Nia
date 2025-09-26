@@ -13,6 +13,7 @@ import RedeemLpTokens from "@/pages/RedeemLpTokens";
 import Registration from "@/pages/Registration";
 import DepositorChoice from "@/pages/DepositorChoice";
 import AdminLogin from "@/pages/AdminLogin";
+import CreditScore from "@/pages/CreditScore";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdminRoute from "@/components/AdminRoute";
@@ -39,6 +40,11 @@ function Router() {
       <Route path="/admin/lp-tokens">
         <AdminRoute>
           <LpTokenManagement />
+        </AdminRoute>
+      </Route>
+      <Route path="/admin/credit-score">
+        <AdminRoute>
+          <CreditScore />
         </AdminRoute>
       </Route>
       <Route path="/claim-lp-tokens" component={ClaimLpTokens} />

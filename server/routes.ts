@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { hederaService } from "./hederaService";
-import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema } from "@shared/schema";
+import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema, insertCreditScoreSchema } from "@shared/schema";
 import { resolveToAccountId, isAssociated, validateAccountInput, type HederaNetwork } from "./hederaResolver";
 
 // Token constants
@@ -455,24 +455,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { Sender, Date: date, Time: time, Message } = req.body;
       
-      if (!Sender || !date || !time || !Message) {
-        return res.status(400).json({ error: "Missing required fields: Sender, Date, Time, Message" });
-      }
+      // Validate request body using schema
+      const validatedData = insertCreditScoreSchema.parse({
+        sender: Sender,
+        date: date,
+        time: time,
+        message: Message
+      });
       
-      console.log(`Credit scoring data received - Sender: ${Sender}, Date: ${date}, Time: ${time}, Message: ${Message}`);
+      console.log(`Credit scoring data received - Sender: ${validatedData.sender}, Date: ${validatedData.date}, Time: ${validatedData.time}, Message: ${validatedData.message}`);
       
-      // For now, just log the received data and return success
-      // Later this could be extended to save to database or process the scoring
+      // Save credit scoring data to database
+      const creditScore = await storage.createCreditScore(validatedData);
       
       res.json({
         success: true,
         message: `Credit scoring data received from ${Sender}`,
         data: {
-          sender: Sender,
-          date: date,
-          time: time,
-          message: Message,
-          received_at: new Date().toISOString()
+          id: creditScore.id,
+          sender: creditScore.sender,
+          date: creditScore.date,
+          time: creditScore.time,
+          message: creditScore.message,
+          created_at: typeof creditScore.createdAt === 'string' ? creditScore.createdAt : creditScore.createdAt.toISOString()
         }
       });
       
@@ -482,6 +487,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: error.message || "Credit scoring processing failed",
         success: false
       });
+    }
+  });
+
+  // Endpoint to get credit scores
+  app.get("/api/credit-scores", async (req, res) => {
+    try {
+      const { sender } = req.query;
+      let creditScores;
+      
+      if (sender && typeof sender === 'string') {
+        creditScores = await storage.getCreditScoresBySender(sender);
+      } else {
+        creditScores = await storage.getCreditScores();
+      }
+      
+      res.json({ success: true, creditScores });
+    } catch (error: any) {
+      console.error("Error fetching credit scores:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch credit scores" });
     }
   });
 

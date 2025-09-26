@@ -136,3 +136,22 @@ export const insertLpTokenClaimSchema = createInsertSchema(lpTokenClaims).pick({
 
 export type InsertLpTokenClaim = z.infer<typeof insertLpTokenClaimSchema>;
 export type LpTokenClaim = typeof lpTokenClaims.$inferSelect;
+
+export const creditScores = pgTable("credit_scores", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  sender: text("sender").notNull(),
+  date: text("date").notNull(),
+  time: text("time").notNull(),
+  message: text("message").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertCreditScoreSchema = createInsertSchema(creditScores).pick({
+  sender: true,
+  date: true,
+  time: true,
+  message: true,
+});
+
+export type InsertCreditScore = z.infer<typeof insertCreditScoreSchema>;
+export type CreditScore = typeof creditScores.$inferSelect;

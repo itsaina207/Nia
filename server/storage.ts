@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type LpToken, type InsertLpToken, type LpTokenClaim, type InsertLpTokenClaim, users, paymentLogs, tokenOperations, registrations, admins, lpTokens, lpTokenClaims } from "@shared/schema";
+import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type LpToken, type InsertLpToken, type LpTokenClaim, type InsertLpTokenClaim, type CreditScore, type InsertCreditScore, users, paymentLogs, tokenOperations, registrations, admins, lpTokens, lpTokenClaims, creditScores } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -42,6 +42,11 @@ export interface IStorage {
   createLpTokenClaim(claim: InsertLpTokenClaim): Promise<LpTokenClaim>;
   getLpTokenClaims(): Promise<LpTokenClaim[]>;
   getLpTokenClaimsByWallet(walletAddress: string): Promise<(LpTokenClaim & { lpToken?: LpToken })[]>;
+  
+  // Credit Score methods
+  createCreditScore(creditScore: InsertCreditScore): Promise<CreditScore>;
+  getCreditScores(): Promise<CreditScore[]>;
+  getCreditScoresBySender(sender: string): Promise<CreditScore[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -52,6 +57,7 @@ export class MemStorage implements IStorage {
   private admins: Map<string, Admin>;
   private lpTokens: Map<string, LpToken>;
   private lpTokenClaims: Map<string, LpTokenClaim>;
+  private creditScores: Map<string, CreditScore>;
 
   constructor() {
     this.users = new Map();
@@ -61,6 +67,7 @@ export class MemStorage implements IStorage {
     this.admins = new Map();
     this.lpTokens = new Map();
     this.lpTokenClaims = new Map();
+    this.creditScores = new Map();
   }
 
   async getUser(id: string): Promise<User | undefined> {
@@ -247,6 +254,49 @@ export class MemStorage implements IStorage {
       const lpToken = this.lpTokens.get(claim.lpTokenId);
       return { ...claim, lpToken };
     });
+  }
+
+  async createCreditScore(insertCreditScore: InsertCreditScore): Promise<CreditScore> {
+    const id = randomUUID();
+    const now = new Date();
+    const creditScore: CreditScore = { 
+      ...insertCreditScore, 
+      id, 
+      createdAt: now
+    };
+    this.creditScores.set(id, creditScore);
+    // Return with serialized date to match DbStorage behavior
+    return {
+      ...creditScore,
+      createdAt: now
+    };
+  }
+
+  async getCreditScores(): Promise<CreditScore[]> {
+    return Array.from(this.creditScores.values())
+      .sort((a, b) => {
+        const aTime = a.createdAt instanceof Date ? a.createdAt.getTime() : new Date(a.createdAt).getTime();
+        const bTime = b.createdAt instanceof Date ? b.createdAt.getTime() : new Date(b.createdAt).getTime();
+        return bTime - aTime;
+      })
+      .map(cs => ({
+        ...cs,
+        createdAt: cs.createdAt instanceof Date ? cs.createdAt : new Date(cs.createdAt)
+      }));
+  }
+
+  async getCreditScoresBySender(sender: string): Promise<CreditScore[]> {
+    return Array.from(this.creditScores.values())
+      .filter((creditScore) => creditScore.sender === sender)
+      .sort((a, b) => {
+        const aTime = a.createdAt instanceof Date ? a.createdAt.getTime() : new Date(a.createdAt).getTime();
+        const bTime = b.createdAt instanceof Date ? b.createdAt.getTime() : new Date(b.createdAt).getTime();
+        return bTime - aTime;
+      })
+      .map(cs => ({
+        ...cs,
+        createdAt: cs.createdAt instanceof Date ? cs.createdAt : new Date(cs.createdAt)
+      }));
   }
 }
 
@@ -438,6 +488,22 @@ class DbStorage implements IStorage {
     );
     
     return claimsWithTokens;
+  }
+
+  async createCreditScore(insertCreditScore: InsertCreditScore): Promise<CreditScore> {
+    const result = await this.db.insert(creditScores).values(insertCreditScore).returning();
+    return result[0];
+  }
+
+  async getCreditScores(): Promise<CreditScore[]> {
+    return await this.db.select().from(creditScores)
+      .orderBy(desc(creditScores.createdAt));
+  }
+
+  async getCreditScoresBySender(sender: string): Promise<CreditScore[]> {
+    return await this.db.select().from(creditScores)
+      .where(eq(creditScores.sender, sender))
+      .orderBy(desc(creditScores.createdAt));
   }
 }
 
