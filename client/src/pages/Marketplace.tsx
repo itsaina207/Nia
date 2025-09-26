@@ -79,7 +79,7 @@ export default function Marketplace() {
       categoryId: "",
       budget: "",
       deadline: "",
-      clientWallet: "0.0.example", // TODO: Get from wallet context
+      clientWallet: "0.0.6898545", // Using a valid registered wallet
       status: "open"
     }
   });
