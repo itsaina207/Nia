@@ -8,6 +8,7 @@ import { resolveToAccountId, isAssociated, validateAccountInput, type HederaNetw
 // Token constants
 const MGA_TOKEN_ID = "0.0.6887879"; // Real MGA Stablecoin token
 const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
+const USDC_TOKEN_ID = "0.0.6887879"; // Using MGA as USDC for demo purposes
 
 // Phone number normalization utilities for Madagascar
 function normalizePhoneNumber(phone: string): { international: string; local: string } {
@@ -1338,11 +1339,133 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const validatedData = insertJobSchema.parse(bodyData);
+      
+      // Create the job first
       const job = await storage.createJob(validatedData);
-      res.json({ success: true, job });
+      
+      // Create escrow contract automatically
+      try {
+        const escrowContract = await storage.createEscrowContract({
+          jobId: job.id,
+          clientWallet: job.clientWallet,
+          freelancerWallet: "", // Will be set when freelancer is selected
+          amount: job.budget,
+          status: "pending_deposit"
+        });
+        
+        // Note: Job already has escrow contract ID through creation
+        
+        res.json({ 
+          success: true, 
+          job: { ...job, escrowContractId: escrowContract.id },
+          escrowContract,
+          requiresEscrowDeposit: true,
+          depositAmount: job.budget,
+          message: "Mission créée. Veuillez maintenant déposer les fonds en escrow pour publier la mission."
+        });
+      } catch (escrowError) {
+        console.error("Error creating escrow contract:", escrowError);
+        // If escrow fails, still return the job but mark it as requiring manual escrow setup
+        res.json({ 
+          success: true, 
+          job,
+          requiresEscrowDeposit: true,
+          depositAmount: job.budget,
+          error: "Escrow creation failed, manual deposit required"
+        });
+      }
     } catch (error: any) {
       console.error("Error creating job:", error);
       res.status(400).json({ success: false, error: error.message });
+    }
+  });
+
+  // Escrow deposit endpoint
+  app.post("/api/marketplace/escrow/deposit", async (req, res) => {
+    try {
+      const { jobId, clientWallet, amount } = req.body;
+      
+      if (!jobId || !clientWallet || !amount) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Missing required fields: jobId, clientWallet, amount" 
+        });
+      }
+
+      // Get the job to verify ownership and amount
+      const job = await storage.getJobById(jobId);
+      if (!job) {
+        return res.status(404).json({ 
+          success: false, 
+          error: "Mission non trouvée" 
+        });
+      }
+
+      if (job.clientWallet !== clientWallet) {
+        return res.status(403).json({ 
+          success: false, 
+          error: "Vous n'êtes pas autorisé à déposer pour cette mission" 
+        });
+      }
+
+      if (parseFloat(amount) !== parseFloat(job.budget)) {
+        return res.status(400).json({ 
+          success: false, 
+          error: `Le montant doit être exactement ${job.budget} USDC` 
+        });
+      }
+
+      // Get the escrow contract
+      const escrowContract = await storage.getEscrowContractByJob(jobId);
+      if (!escrowContract) {
+        return res.status(404).json({ 
+          success: false, 
+          error: "Contrat d'escrow non trouvé" 
+        });
+      }
+
+      // Process the escrow deposit using Hedera
+      const escrowResult = await hederaService.createEscrowDeposit(
+        clientWallet, 
+        USDC_TOKEN_ID, 
+        parseFloat(amount), 
+        jobId
+      );
+
+      if (escrowResult.success) {
+        // Update escrow contract status
+        const updatedContract = await storage.updateEscrowStatus(
+          escrowContract.id, 
+          "deposited",
+          {
+            transactionId: escrowResult.transactionId,
+            depositedAt: new Date()
+          }
+        );
+
+        // Update job status to published
+        await storage.updateJobStatus(jobId, "open");
+
+        res.json({
+          success: true,
+          message: "Dépôt d'escrow effectué avec succès. Votre mission est maintenant publiée !",
+          escrowContract: updatedContract,
+          transactionId: escrowResult.transactionId,
+          amount: escrowResult.amount,
+          status: "deposited"
+        });
+      } else {
+        res.status(500).json({
+          success: false,
+          error: "Échec du dépôt d'escrow. Vérifiez votre solde et les autorisations de tokens."
+        });
+      }
+    } catch (error: any) {
+      console.error("Error processing escrow deposit:", error);
+      res.status(500).json({ 
+        success: false, 
+        error: error.message || "Erreur interne du serveur" 
+      });
     }
   });
 

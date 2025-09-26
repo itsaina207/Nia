@@ -240,6 +240,109 @@ class HederaService {
     }
   }
 
+  // Escrow service methods for marketplace
+  async createEscrowDeposit(clientAccountId: string, tokenId: string, amount: number, jobId: string) {
+    this.initialize();
+    
+    try {
+      console.log(`🔒 Creating escrow deposit: ${amount} tokens from ${clientAccountId} for job ${jobId}`);
+      
+      // Transfer tokens from client to treasury (escrow)
+      const transferTx = new TransferTransaction()
+        .addApprovedTokenTransfer(tokenId, clientAccountId, -amount)
+        .addTokenTransfer(tokenId, this.accountId!, amount)
+        .setTransactionMemo(`Escrow deposit for job ${jobId}`)
+        .setMaxTransactionFee(new Hbar(20))
+        .freezeWith(this.client!);
+
+      const signedTx = await transferTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const receipt = await txResponse.getReceipt(this.client!);
+      
+      console.log(`✅ Escrow deposit successful. Transaction: ${txResponse.transactionId}`);
+      
+      return {
+        transactionId: txResponse.transactionId.toString(),
+        success: true,
+        status: "escrowed",
+        amount: amount,
+        tokenId: tokenId
+      };
+      
+    } catch (error) {
+      console.error("Escrow deposit failed:", error);
+      throw error;
+    }
+  }
+
+  async releaseEscrowToFreelancer(freelancerAccountId: string, tokenId: string, amount: number, jobId: string) {
+    this.initialize();
+    
+    try {
+      console.log(`💰 Releasing escrow: ${amount} tokens to ${freelancerAccountId} for job ${jobId}`);
+      
+      // Transfer tokens from treasury to freelancer
+      const transferTx = new TransferTransaction()
+        .addTokenTransfer(tokenId, this.accountId!, -amount)
+        .addTokenTransfer(tokenId, freelancerAccountId, amount)
+        .setTransactionMemo(`Escrow release for job ${jobId}`)
+        .setMaxTransactionFee(new Hbar(20))
+        .freezeWith(this.client!);
+
+      const signedTx = await transferTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const receipt = await txResponse.getReceipt(this.client!);
+      
+      console.log(`✅ Escrow release successful. Transaction: ${txResponse.transactionId}`);
+      
+      return {
+        transactionId: txResponse.transactionId.toString(),
+        success: true,
+        status: "released",
+        amount: amount,
+        tokenId: tokenId
+      };
+      
+    } catch (error) {
+      console.error("Escrow release failed:", error);
+      throw error;
+    }
+  }
+
+  async refundEscrowToClient(clientAccountId: string, tokenId: string, amount: number, jobId: string) {
+    this.initialize();
+    
+    try {
+      console.log(`🔄 Refunding escrow: ${amount} tokens to ${clientAccountId} for job ${jobId}`);
+      
+      // Transfer tokens back from treasury to client
+      const transferTx = new TransferTransaction()
+        .addTokenTransfer(tokenId, this.accountId!, -amount)
+        .addTokenTransfer(tokenId, clientAccountId, amount)
+        .setTransactionMemo(`Escrow refund for job ${jobId}`)
+        .setMaxTransactionFee(new Hbar(20))
+        .freezeWith(this.client!);
+
+      const signedTx = await transferTx.sign(this.privateKey!);
+      const txResponse = await signedTx.execute(this.client!);
+      const receipt = await txResponse.getReceipt(this.client!);
+      
+      console.log(`✅ Escrow refund successful. Transaction: ${txResponse.transactionId}`);
+      
+      return {
+        transactionId: txResponse.transactionId.toString(),
+        success: true,
+        status: "refunded",
+        amount: amount,
+        tokenId: tokenId
+      };
+      
+    } catch (error) {
+      console.error("Escrow refund failed:", error);
+      throw error;
+    }
+  }
+
   async createScheduledTokenAssociation(tokenId: string, accountId: string) {
     this.initialize();
     
