@@ -450,6 +450,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Credit scoring webhook endpoint
+  app.post("/api/credit-scoring", async (req, res) => {
+    try {
+      const { Sender, Date: date, Time: time, Message } = req.body;
+      
+      if (!Sender || !date || !time || !Message) {
+        return res.status(400).json({ error: "Missing required fields: Sender, Date, Time, Message" });
+      }
+      
+      console.log(`Credit scoring data received - Sender: ${Sender}, Date: ${date}, Time: ${time}, Message: ${Message}`);
+      
+      // For now, just log the received data and return success
+      // Later this could be extended to save to database or process the scoring
+      
+      res.json({
+        success: true,
+        message: `Credit scoring data received from ${Sender}`,
+        data: {
+          sender: Sender,
+          date: date,
+          time: time,
+          message: Message,
+          received_at: new Date().toISOString()
+        }
+      });
+      
+    } catch (error: any) {
+      console.error("Credit scoring processing error:", error);
+      res.status(500).json({ 
+        error: error.message || "Credit scoring processing failed",
+        success: false
+      });
+    }
+  });
+
   // Endpoint to get payment logs
   app.get("/api/payment-logs", async (req, res) => {
     try {
