@@ -62,13 +62,39 @@ export default function Navbar() {
       <div className="flex items-center justify-between px-6 py-4">
         <div className="flex items-center gap-8">
           <div className="flex items-center gap-3">
-            <img
-              src={NiaLogo}
-              alt="Nia Logo"
-              className="h-8 w-8"
-            />
-            <h1 className="text-xl font-semibold">Nia</h1>
+            <Link href="/">
+              <img
+                src={NiaLogo}
+                alt="Nia Logo"
+                className="h-8 w-8"
+              />
+            </Link>
+            <Link href="/" className="text-xl font-semibold hover:text-primary-foreground/80 transition-colors">
+              Nia
+            </Link>
           </div>
+
+          {/* Main Navigation - Always visible */}
+          <nav className="hidden md:flex items-center gap-6">
+            <Link
+              href="/marketplace"
+              className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                location === "/marketplace" ? "text-primary-foreground" : "text-primary-foreground/60"
+              }`}
+              data-testid="link-marketplace"
+            >
+              Marketplace
+            </Link>
+            <Link
+              href="/depositor"
+              className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                location.startsWith("/depositor") ? "text-primary-foreground" : "text-primary-foreground/60"
+              }`}
+              data-testid="link-depositor"
+            >
+              Dépôts MGA
+            </Link>
+          </nav>
 
           {/* Navigation Links - Only show when on relevant routes */}
           {showWalletFeatures && (

@@ -1,0 +1,298 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Plus, Search, DollarSign, Clock, Users, TrendingUp } from "lucide-react";
+
+interface JobCategory {
+  id: string;
+  name: string;
+  description: string;
+  icon: string;
+  createdAt: string;
+}
+
+interface Job {
+  id: string;
+  title: string;
+  description: string;
+  categoryId: string;
+  budget: number;
+  deadline: string;
+  clientWallet: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export default function Marketplace() {
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Fetch categories
+  const { data: categoriesData, isLoading: categoriesLoading } = useQuery({
+    queryKey: ["/api/marketplace/categories"],
+    staleTime: 5 * 60 * 1000
+  });
+
+  // Fetch jobs with filters
+  const { data: jobsData, isLoading: jobsLoading } = useQuery({
+    queryKey: ["/api/marketplace/jobs", selectedCategory === "all" ? undefined : selectedCategory],
+    staleTime: 30 * 1000
+  });
+
+  const categories: JobCategory[] = (categoriesData as any)?.categories || [];
+  const jobs: Job[] = (jobsData as any)?.jobs || [];
+
+  // Filter jobs by search query
+  const filteredJobs = jobs.filter(job =>
+    job.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    job.description.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const getStatusBadgeVariant = (status: string) => {
+    switch (status) {
+      case "open": return "default" as const;
+      case "in_progress": return "secondary" as const;
+      case "completed": return "outline" as const;
+      case "cancelled": return "destructive" as const;
+      default: return "default" as const;
+    }
+  };
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case "open": return "Ouvert";
+      case "in_progress": return "En cours";
+      case "completed": return "Terminé";
+      case "cancelled": return "Annulé";
+      default: return status;
+    }
+  };
+
+  if (categoriesLoading) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="animate-pulse space-y-6">
+          <div className="h-8 bg-muted rounded w-64"></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3, 4, 5, 6].map(i => (
+              <div key={i} className="h-48 bg-muted rounded"></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8 space-y-8">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold" data-testid="text-marketplace-title">
+            Marketplace Nia
+          </h1>
+          <p className="text-muted-foreground mt-2">
+            Trouvez des missions ou proposez vos services sur la blockchain Hedera
+          </p>
+        </div>
+        
+        <Button data-testid="button-create-job" className="gap-2">
+          <Plus className="w-4 h-4" />
+          Créer une mission
+        </Button>
+      </div>
+
+      {/* Stats Overview */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center gap-2">
+              <Users className="w-5 h-5 text-primary" />
+              <div>
+                <p className="text-2xl font-bold">2,547</p>
+                <p className="text-sm text-muted-foreground">Freelancers actifs</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center gap-2">
+              <Clock className="w-5 h-5 text-primary" />
+              <div>
+                <p className="text-2xl font-bold">{jobs.filter(j => j.status === 'open').length}</p>
+                <p className="text-sm text-muted-foreground">Missions ouvertes</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center gap-2">
+              <DollarSign className="w-5 h-5 text-primary" />
+              <div>
+                <p className="text-2xl font-bold">847K</p>
+                <p className="text-sm text-muted-foreground">USDC échangés</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-6">
+            <div className="flex items-center gap-2">
+              <TrendingUp className="w-5 h-5 text-primary" />
+              <div>
+                <p className="text-2xl font-bold">1,234</p>
+                <p className="text-sm text-muted-foreground">Missions terminées</p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Categories Grid */}
+      <div>
+        <h2 className="text-xl font-semibold mb-4">Catégories de services</h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {categories.map((category) => (
+            <Card key={category.id} className="hover-elevate transition-all cursor-pointer" data-testid={`card-category-${category.id}`}>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <span data-testid={`text-category-name-${category.id}`}>{category.name}</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <p className="text-sm text-muted-foreground" data-testid={`text-category-description-${category.id}`}>
+                  {category.description}
+                </p>
+                <div className="mt-4 flex justify-between items-center">
+                  <Badge variant="secondary">
+                    {jobs.filter(j => j.categoryId === category.id).length} missions
+                  </Badge>
+                  <Button size="sm" variant="outline">
+                    Voir les missions
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex flex-col md:flex-row gap-4">
+        <div className="flex-1 relative">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
+          <Input
+            placeholder="Rechercher des missions..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="pl-10"
+            data-testid="input-search-jobs"
+          />
+        </div>
+        
+        <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+          <SelectTrigger className="md:w-48" data-testid="select-category-filter">
+            <SelectValue placeholder="Toutes les catégories" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Toutes les catégories</SelectItem>
+            {categories.map((category) => (
+              <SelectItem key={category.id} value={category.id}>
+                {category.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Jobs Grid */}
+      <div>
+        <h2 className="text-xl font-semibold mb-4">Missions disponibles</h2>
+        {jobsLoading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3, 4, 5, 6].map(i => (
+              <Card key={i} className="animate-pulse">
+                <CardContent className="p-6">
+                  <div className="space-y-3">
+                    <div className="h-4 bg-muted rounded w-3/4"></div>
+                    <div className="h-3 bg-muted rounded w-full"></div>
+                    <div className="h-3 bg-muted rounded w-2/3"></div>
+                    <div className="flex gap-2 mt-4">
+                      <div className="h-6 bg-muted rounded w-16"></div>
+                      <div className="h-6 bg-muted rounded w-20"></div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredJobs.map((job) => {
+              const category = categories.find(c => c.id === job.categoryId);
+              const timeAgo = new Date(job.createdAt).toLocaleDateString('fr-FR');
+              
+              return (
+                <Card key={job.id} className="hover-elevate transition-all" data-testid={`card-job-${job.id}`}>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <CardTitle className="text-lg line-clamp-2" data-testid={`text-job-title-${job.id}`}>
+                        {job.title}
+                      </CardTitle>
+                      <Badge variant={getStatusBadgeVariant(job.status)} data-testid={`badge-job-status-${job.id}`}>
+                        {getStatusLabel(job.status)}
+                      </Badge>
+                    </div>
+                    
+                    {category && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <span data-testid={`text-job-category-${job.id}`}>{category.name}</span>
+                        <span>•</span>
+                        <span data-testid={`text-job-date-${job.id}`}>{timeAgo}</span>
+                      </div>
+                    )}
+                  </CardHeader>
+                  
+                  <CardContent className="pt-0">
+                    <p className="text-sm text-muted-foreground line-clamp-3 mb-4" data-testid={`text-job-description-${job.id}`}>
+                      {job.description}
+                    </p>
+                    
+                    <div className="flex items-center justify-between">
+                      <div className="text-lg font-semibold text-primary" data-testid={`text-job-budget-${job.id}`}>
+                        {job.budget} USDC
+                      </div>
+                      <Button size="sm" data-testid={`button-view-job-${job.id}`}>
+                        Voir les détails
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+
+        {filteredJobs.length === 0 && !jobsLoading && (
+          <div className="text-center py-12">
+            <div className="text-muted-foreground">
+              <Search className="w-12 h-12 mx-auto mb-4 opacity-50" />
+              <p className="text-lg">Aucune mission trouvée</p>
+              <p className="text-sm">Essayez de modifier vos critères de recherche</p>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

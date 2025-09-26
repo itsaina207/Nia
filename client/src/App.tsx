@@ -15,6 +15,7 @@ import DepositorChoice from "@/pages/DepositorChoice";
 import AdminLogin from "@/pages/AdminLogin";
 import CreditScore from "@/pages/CreditScore";
 import DepositorCreditScore from "@/pages/DepositorCreditScore";
+import Marketplace from "@/pages/Marketplace";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdminRoute from "@/components/AdminRoute";
@@ -51,6 +52,7 @@ function Router() {
       </Route>
       <Route path="/claim-lp-tokens" component={ClaimLpTokens} />
       <Route path="/redeem-lp-tokens" component={RedeemLpTokens} />
+      <Route path="/marketplace" component={Marketplace} />
       <Route component={NotFound} />
     </Switch>
   );
