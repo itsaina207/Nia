@@ -12,11 +12,10 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Search, DollarSign, Clock, Users, TrendingUp, Shield, AlertTriangle, Wallet } from "lucide-react";
+import { Plus, Search, DollarSign, Clock, Users, TrendingUp, Shield, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
-import { WalletSelectionDialog } from "../components/WalletSelectionDialog";
 
 interface JobCategory {
   id: string;
@@ -62,7 +61,6 @@ export default function Marketplace() {
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
   const [escrowModalOpen, setEscrowModalOpen] = useState(false);
   const [pendingJob, setPendingJob] = useState<any>(null);
-  const [walletDialogOpen, setWalletDialogOpen] = useState(false);
 
   // Fetch categories
   const { data: categoriesData, isLoading: categoriesLoading } = useQuery({
@@ -127,7 +125,7 @@ export default function Marketplace() {
         description: "Please connect your wallet to create a job",
         variant: "destructive"
       });
-      setWalletDialogOpen(true);
+      // Wallet connection is handled in navbar
       return;
     }
 
@@ -271,26 +269,6 @@ export default function Marketplace() {
         </div>
         
         <div className="flex items-center gap-4">
-          {/* Wallet Status */}
-          {accountId ? (
-            <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
-              <Wallet className="w-4 h-4 text-green-600" />
-              <span className="text-sm text-green-800 dark:text-green-200 font-mono">
-                {accountId}
-              </span>
-            </div>
-          ) : (
-            <Button
-              variant="outline"
-              onClick={() => setWalletDialogOpen(true)}
-              className="gap-2"
-              data-testid="button-connect-wallet-marketplace"
-            >
-              <Wallet className="w-4 h-4" />
-              Connect Wallet
-            </Button>
-          )}
-
           {/* Create Job Button */}
           {accountId ? (
             <Button
@@ -305,11 +283,10 @@ export default function Marketplace() {
             <Button
               onClick={() => {
                 toast({
-                  title: "Wallet Required",
-                  description: "Please connect your wallet to create jobs",
+                  title: "Connexion requise",
+                  description: "Veuillez connecter votre wallet depuis la navbar pour créer des missions",
                   variant: "destructive"
                 });
-                setWalletDialogOpen(true);
               }}
               className="gap-2"
               data-testid="button-create-job-disabled"
@@ -787,12 +764,6 @@ export default function Marketplace() {
         </DialogContent>
       </Dialog>
 
-      {/* Wallet Selection Dialog */}
-      <WalletSelectionDialog
-        open={walletDialogOpen}
-        setOpen={setWalletDialogOpen}
-        onClose={() => setWalletDialogOpen(false)}
-      />
     </div>
   );
 }
