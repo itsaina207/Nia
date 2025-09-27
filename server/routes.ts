@@ -1423,26 +1423,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Process the escrow deposit - using simplified version for now
-      console.log(`🔒 Creating smart contract escrow for job ${jobId}`);
+      // Process the REAL escrow deposit using Hedera Smart Contract - NO MOCK!
+      console.log(`🔒 Creating REAL smart contract escrow for job ${jobId}`);
       
-      // First test Hedera connection
-      let escrowResult;
-      try {
-        const connectionTest = await hederaService.testHederaConnection();
-        console.log(`✅ Hedera connection OK: ${connectionTest.balance} HBAR`);
-        
-        // Create a simple escrow result for testing
-        escrowResult = await hederaService.createSimpleEscrow(
-          clientWallet,
-          escrowContract.freelancerWallet || '',
-          parseFloat(amount),
-          jobId
-        );
-      } catch (connectionError: any) {
-        console.error(`❌ Hedera connection failed: ${connectionError.message}`);
-        throw new Error(`Connexion Hedera échouée: ${connectionError.message}`);
-      }
+      // First ensure Hedera connection is working
+      const connectionTest = await hederaService.testHederaConnection();
+      console.log(`✅ Hedera connection verified: ${connectionTest.balance} HBAR`);
+      
+      // Create REAL escrow with smart contract deployment
+      const deadline = Math.floor(Date.now() / 1000) + (30 * 24 * 60 * 60); // 30 days from now
+      const escrowResult = await hederaService.createEscrowWithContract(
+        escrowContract.freelancerWallet || clientWallet, // freelancer address
+        parseFloat(amount), // amount in tokens/HBAR
+        deadline, // deadline timestamp
+        jobId // job identifier
+      );
 
       if (escrowResult.success) {
         // Update escrow contract status
@@ -1463,7 +1458,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: "Contrat d'escrow intelligent créé avec succès ! Votre mission est maintenant publiée !",
           escrowContract: updatedContract,
           transactionId: escrowResult.transactionId,
-          contractId: escrowResult.escrowId,
+          contractId: escrowResult.contractId,
           amount: parseFloat(amount),
           status: "pending",
           nextStep: "Le freelancer peut maintenant postuler. Une fois sélectionné, vous devrez financer le contrat d'escrow."

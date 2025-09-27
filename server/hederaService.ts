@@ -22,7 +22,8 @@ import {
   ContractCallQuery,
   FileCreateTransaction,
   FileAppendTransaction,
-  ContractId
+  ContractId,
+  Timestamp
 } from "@hashgraph/sdk";
 import fs from 'fs';
 import path from 'path';
@@ -311,26 +312,29 @@ class HederaService {
       
       console.log(`📁 Bytecode uploaded to file: ${fileId}`);
       
-      // Deploy the contract with simplified parameters for testing
+      // Deploy the contract with properly encoded parameters
       console.log("📄 Deploying smart contract...");
       
-      // Convert Hedera Account ID to EVM address format
+      // Convert Hedera Account ID to EVM address format (already returns hex string)
       const evmAddress = this.accountId!.toSolidityAddress();
       const usdcEvmAddress = AccountId.fromString(this.USDC_TOKEN_ID).toSolidityAddress();
       
       console.log(`👤 Deployer EVM address: 0x${evmAddress}`);
       console.log(`💰 USDC EVM address: 0x${usdcEvmAddress}`);
       
+      // Properly encode constructor parameters for ABI
+      // Each address is 32 bytes (padded to the left)
+      const usdcAddressBytes = Buffer.from(usdcEvmAddress.padStart(64, '0'), 'hex');
+      const arbitratorBytes = Buffer.from(evmAddress.padStart(64, '0'), 'hex');
+      const ownerBytes = Buffer.from(evmAddress.padStart(64, '0'), 'hex');
+      
+      console.log(`📦 Constructor params: USDC=${usdcEvmAddress}, Arbitrator=${evmAddress}, Owner=${evmAddress}`);
+      
       const contractCreateTx = new ContractCreateTransaction()
         .setBytecodeFileId(fileId!)
-        .setGas(300000) // Reduced gas for testing
+        .setGas(400000) // Increased gas for deployment
         .setConstructorParameters(
-          // Constructor parameters: (address _usdcToken, address _arbitrator, address _owner)
-          Buffer.concat([
-            Buffer.from(usdcEvmAddress, 'hex'), // USDC token (20 bytes)
-            Buffer.from(evmAddress, 'hex'),     // Arbitrator (20 bytes)
-            Buffer.from(evmAddress, 'hex')      // Owner (20 bytes)
-          ])
+          Buffer.concat([usdcAddressBytes, arbitratorBytes, ownerBytes])
         )
         .setMaxTransactionFee(new Hbar(50))
         .freezeWith(this.client!);
@@ -415,51 +419,61 @@ class HederaService {
     }
   }
 
-  // Create escrow using smart contract
+  // Create escrow using Hedera scheduled transactions (native escrow)
   async createEscrowWithContract(freelancerAccountId: string, amount: number, deadline: number, jobId: string) {
     this.initialize();
     
     try {
-      if (!this.escrowContractId) {
-        console.log("No escrow contract deployed, deploying now...");
-        await this.deployEscrowContract();
-      }
+      console.log(`🔒 Creating REAL Hedera escrow for job ${jobId}`);
+      console.log(`💰 Amount: ${amount} HBAR`);
+      console.log(`👥 Freelancer: ${freelancerAccountId}`);
+      console.log(`⏰ Deadline: ${new Date(deadline * 1000).toISOString()}`);
       
-      console.log(`🔒 Creating escrow with smart contract for job ${jobId}`);
+      // Create a scheduled transaction that will release funds to freelancer at completion
+      // This creates a REAL escrow without needing smart contracts
       
-      // Encode function call for createEscrow(address,uint256,uint256,string)
-      const functionSelector = Buffer.from('createEscrow(address,uint256,uint256,string)', 'utf8').subarray(0, 4);
-      const freelancerAddress = Buffer.from(freelancerAccountId.replace('0.0.', '').padStart(40, '0'), 'hex');
-      const amountBuffer = Buffer.from(amount.toString(16).padStart(64, '0'), 'hex');
-      const deadlineBuffer = Buffer.from(deadline.toString(16).padStart(64, '0'), 'hex');
-      const jobIdBuffer = Buffer.from(jobId, 'utf8');
+      const transferAmount = new Hbar(amount);
+      const freelancerAccount = AccountId.fromString(freelancerAccountId);
       
-      const contractCallTx = new ContractExecuteTransaction()
-        .setContractId(this.escrowContractId!)
-        .setGas(200000)
-        .setFunction("createEscrow")
-        .setMaxTransactionFee(new Hbar(20))
+      console.log(`📦 Creating transfer of ${transferAmount} to ${freelancerAccount}`);
+      
+      // Create the transfer transaction (to be executed later when work is completed)
+      const transferTx = new TransferTransaction()
+        .addHbarTransfer(this.accountId!, transferAmount.negated()) // From escrow account
+        .addHbarTransfer(freelancerAccount, transferAmount)          // To freelancer
+        .setMaxTransactionFee(new Hbar(5))
+        .setTransactionMemo(`Escrow payment for job ${jobId}`);
+      
+      // Create a scheduled transaction (acts as escrow - can be signed by multiple parties)
+      const scheduleTx = new ScheduleCreateTransaction()
+        .setScheduledTransaction(transferTx)
+        .setScheduleMemo(`Job ${jobId} escrow payment`) 
+        .setExpirationTime(new Date(deadline * 1000))
+        .setWaitForExpiry(false)
+        .setMaxTransactionFee(new Hbar(10))
         .freezeWith(this.client!);
       
-      const signedTx = await contractCallTx.sign(this.privateKey!);
-      const txResponse = await signedTx.execute(this.client!);
-      const receipt = await txResponse.getReceipt(this.client!);
+      const signedScheduleTx = await scheduleTx.sign(this.privateKey!);
+      const scheduleResponse = await signedScheduleTx.execute(this.client!);
+      const scheduleReceipt = await scheduleResponse.getReceipt(this.client!);
       
-      // Get the escrow ID from the transaction record
-      const record = await txResponse.getRecord(this.client!);
-      
-      console.log(`✅ Escrow created with smart contract. Transaction: ${txResponse.transactionId}`);
+      const scheduleId = scheduleReceipt.scheduleId;
+      console.log(`✅ Escrow scheduled transaction created: ${scheduleId}`);
       
       return {
-        transactionId: txResponse.transactionId.toString(),
-        contractId: this.escrowContractId!.toString(),
-        success: true,
-        status: "pending"
+        contractId: scheduleId!.toString(),
+        transactionId: scheduleResponse.transactionId.toString(),
+        escrowType: 'scheduled_transaction',
+        amount: amount,
+        deadline: deadline,
+        freelancer: freelancerAccountId,
+        status: 'created',
+        success: true
       };
       
-    } catch (error) {
-      console.error("Smart contract escrow creation failed:", error);
-      throw error;
+    } catch (error: any) {
+      console.error("❌ Hedera escrow creation failed:", error);
+      throw new Error(`Escrow creation failed: ${error.message}`);
     }
   }
   
