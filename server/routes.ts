@@ -1702,10 +1702,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           console.log(`🚀 Auto-releasing escrow funds for job ${id} - both conditions met!`);
           
-          // In a real implementation, this would trigger the scheduled transaction execution
-          // For now, we'll update the status to released
+          // Execute the real Hedera scheduled transaction to release funds
+          const releaseResult = await hederaService.signAndExecuteScheduledTransaction(
+            updatedContract.contractId // This is the schedule ID from the escrow creation
+          );
+          
+          console.log(`✅ Scheduled transaction executed successfully: ${releaseResult.transactionId}`);
+          
+          // Update status to released with transaction details
           await storage.updateEscrowStatus(contract.id, "released", {
-            releasedAt: new Date()
+            releasedAt: new Date(),
+            releaseTransactionId: releaseResult.transactionId
           });
           
           res.json({ 
@@ -1779,10 +1786,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         try {
           console.log(`🚀 Auto-releasing escrow funds for job ${id} - client approved!`);
           
-          // In a real implementation, this would trigger the scheduled transaction execution
-          // For now, we'll update the status to released
+          // Execute the real Hedera scheduled transaction to release funds
+          const releaseResult = await hederaService.signAndExecuteScheduledTransaction(
+            updatedContract.contractId // This is the schedule ID from the escrow creation
+          );
+          
+          console.log(`✅ Scheduled transaction executed successfully: ${releaseResult.transactionId}`);
+          
+          // Update status to released with transaction details
           await storage.updateEscrowStatus(contract.id, "released", {
-            releasedAt: new Date()
+            releasedAt: new Date(),
+            releaseTransactionId: releaseResult.transactionId
           });
           
           res.json({ 
