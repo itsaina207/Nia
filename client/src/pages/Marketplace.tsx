@@ -61,6 +61,7 @@ export default function Marketplace() {
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
   const [escrowModalOpen, setEscrowModalOpen] = useState(false);
   const [pendingJob, setPendingJob] = useState<any>(null);
+  const [isDepositing, setIsDepositing] = useState(false);
 
   // Fetch categories
   const { data: categoriesData, isLoading: categoriesLoading } = useQuery({
@@ -182,21 +183,32 @@ export default function Marketplace() {
   };
 
   const handleEscrowDeposit = async () => {
-    if (!pendingJob || !accountId || !walletInterface) return;
+    if (!pendingJob || !accountId || !walletInterface) {
+      console.log("⚠️ Escrow deposit blocked - missing requirements:", {
+        pendingJob: !!pendingJob,
+        accountId: !!accountId,
+        walletInterface: !!walletInterface
+      });
+      return;
+    }
 
+    setIsDepositing(true);
+    
     try {
-      // Use user's wallet to create escrow with their own HBAR
       console.log(`💰 Creating REAL escrow with user's wallet: ${accountId}`);
       console.log(`💰 Amount: ${pendingJob.depositAmount} HBAR`);
-      console.log(`👨‍💻 Freelancer: ${pendingJob.job.clientWallet}`); // Note: This is temporary, should be actual freelancer
+      console.log(`👨‍💻 Freelancer: ${pendingJob.job.clientWallet}`);
       
+      console.log("🔄 Calling walletInterface.createEscrowDeposit...");
       const escrowResult = await walletInterface.createEscrowDeposit(
         AccountId.fromString(pendingJob.job.clientWallet), // Freelancer address (temporary)  
         parseFloat(pendingJob.depositAmount), // Amount in HBAR
         pendingJob.job.id // Job ID
       );
+      
+      console.log("✅ Escrow transaction created:", escrowResult);
 
-      // Notify backend about the successful escrow
+      console.log("🔄 Notifying backend about escrow...");
       const response = await fetch("/api/marketplace/escrow/deposit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -211,10 +223,11 @@ export default function Marketplace() {
       });
 
       const result = await response.json();
+      console.log("📥 Backend response:", result);
       
       if (result.success) {
         toast({
-          title: "Escrow créé avec votre wallet !",
+          title: "✅ Escrow créé avec votre wallet !",
           description: `Transaction ID: ${escrowResult.transactionId}`,
         });
         setEscrowModalOpen(false);
@@ -223,15 +236,17 @@ export default function Marketplace() {
         // Refresh the jobs list
         queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
       } else {
-        throw new Error(result.error);
+        throw new Error(result.error || "Erreur backend inconnue");
       }
     } catch (error: any) {
-      console.error("Escrow création error:", error);
+      console.error("❌ Escrow création error:", error);
       toast({
         title: "Erreur de dépôt escrow",
         description: error.message || "Échec du dépôt. Vérifiez votre solde HBAR.",
         variant: "destructive"
       });
+    } finally {
+      setIsDepositing(false);
     }
   };
 
@@ -669,9 +684,10 @@ export default function Marketplace() {
             </Button>
             <Button 
               onClick={handleEscrowDeposit}
-              className="flex-1 bg-orange-500 hover:bg-orange-600"
+              disabled={isDepositing}
+              className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50"
             >
-              Déposer les fonds
+              {isDepositing ? "Dépôt en cours..." : "Déposer les fonds"}
             </Button>
           </div>
         </DialogContent>
