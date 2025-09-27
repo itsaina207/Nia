@@ -859,12 +859,12 @@ class HederaService {
       const transferTx = new TransferTransaction()
         .addHbarTransfer(AccountId.fromString(clientWallet), new Hbar(-amount))
         .addHbarTransfer(AccountId.fromString(freelancerWallet), new Hbar(amount))
-        .setTransactionMemo(`Conditional Escrow Release - Job ${jobId} - Conditions: ${conditions.join(',')}`)
+        .setTransactionMemo(`Job ${jobId} conditional`)
         .setMaxTransactionFee(new Hbar(5));
       
       const conditionalSchedule = new ScheduleCreateTransaction()
         .setScheduledTransaction(transferTx)
-        .setScheduleMemo(`Conditional Escrow - Job ${jobId} - Must meet: ${conditions.join(', ')}`)
+        .setScheduleMemo(`Job ${jobId} escrow`)
         .setWaitForExpiry(false)
         .setMaxTransactionFee(new Hbar(10))
         .freezeWith(this.client!);
