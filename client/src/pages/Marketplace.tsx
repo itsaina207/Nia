@@ -44,6 +44,9 @@ interface Job {
     amount: string;
     fundedAt?: string;
     releasedAt?: string;
+    freelancerDelivered?: boolean;
+    clientApproved?: boolean;
+    freelancerWallet?: string;
   };
 }
 
@@ -272,6 +275,108 @@ export default function Marketplace() {
       });
     } finally {
       setIsDepositing(false);
+    }
+  };
+
+  // Handle deliver work action
+  const handleDeliverWork = async (jobId: string) => {
+    if (!accountId) {
+      toast({
+        title: "Wallet Required",
+        description: "Please connect your wallet to mark work as delivered",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/marketplace/escrow/${jobId}/deliver`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          freelancerWallet: accountId
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Erreur lors du marquage de livraison");
+      }
+
+      const result = await response.json();
+      
+      if (result.success) {
+        toast({
+          title: result.autoReleased ? "🚀 Fonds libérés automatiquement !" : "✅ Travail marqué comme livré",
+          description: result.message,
+        });
+        
+        // Refresh the jobs data
+        queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
+        
+        // Close dialog if auto-released
+        if (result.autoReleased) {
+          setIsDetailsDialogOpen(false);
+        }
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Erreur",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Handle approve work action
+  const handleApproveWork = async (jobId: string) => {
+    if (!accountId) {
+      toast({
+        title: "Wallet Required", 
+        description: "Please connect your wallet to approve work",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    try {
+      const response = await fetch(`/api/marketplace/escrow/${jobId}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientWallet: accountId
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Erreur lors de l'approbation");
+      }
+
+      const result = await response.json();
+      
+      if (result.success) {
+        toast({
+          title: result.autoReleased ? "🚀 Fonds libérés automatiquement !" : "✅ Travail approuvé",
+          description: result.message,
+        });
+        
+        // Refresh the jobs data
+        queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
+        
+        // Close dialog if auto-released
+        if (result.autoReleased) {
+          setIsDetailsDialogOpen(false);
+        }
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Erreur",
+        description: error.message,
+        variant: "destructive"
+      });
     }
   };
 
@@ -856,12 +961,82 @@ export default function Marketplace() {
 
               {/* Actions */}
               <div className="flex gap-3 pt-4 border-t">
-                <Button className="flex-1">
-                  Postuler à cette mission
-                </Button>
-                <Button variant="outline">
-                  Contacter le client
-                </Button>
+                {/* Early Release Actions - for delivery and approval */}
+                {selectedJob.escrowContract && selectedJob.escrowContract.status === 'funded' && (
+                  <>
+                    {/* Freelancer actions */}
+                    {accountId === selectedJob.escrowContract.freelancerWallet && (
+                      <>
+                        {!selectedJob.escrowContract.freelancerDelivered ? (
+                          <Button 
+                            className="flex-1"
+                            onClick={() => handleDeliverWork(selectedJob.id)}
+                            data-testid="button-deliver-work"
+                          >
+                            📦 Marquer comme livré
+                          </Button>
+                        ) : (
+                          <Button 
+                            variant="outline"
+                            className="flex-1"
+                            disabled
+                            data-testid="text-work-delivered"
+                          >
+                            ✅ Travail livré
+                          </Button>
+                        )}
+                      </>
+                    )}
+                    
+                    {/* Client actions */}
+                    {accountId === selectedJob.clientWallet && (
+                      <>
+                        {selectedJob.escrowContract.freelancerDelivered && !selectedJob.escrowContract.clientApproved ? (
+                          <Button 
+                            className="flex-1 bg-green-600 hover:bg-green-700"
+                            onClick={() => handleApproveWork(selectedJob.id)}
+                            data-testid="button-approve-work"
+                          >
+                            ✅ Approuver le travail
+                          </Button>
+                        ) : selectedJob.escrowContract.clientApproved ? (
+                          <Button 
+                            variant="outline"
+                            className="flex-1"
+                            disabled
+                            data-testid="text-work-approved"
+                          >
+                            ✅ Travail approuvé
+                          </Button>
+                        ) : (
+                          <Button 
+                            variant="outline"
+                            className="flex-1"
+                            disabled
+                            data-testid="text-awaiting-delivery"
+                          >
+                            ⏳ En attente de livraison
+                          </Button>
+                        )}
+                      </>
+                    )}
+                  </>
+                )}
+                
+                {/* Default actions for non-escrow or other users */}
+                {(!selectedJob.escrowContract || 
+                  selectedJob.escrowContract.status !== 'funded' || 
+                  (accountId !== selectedJob.clientWallet && 
+                   accountId !== selectedJob.escrowContract.freelancerWallet)) && (
+                  <>
+                    <Button className="flex-1" data-testid="button-apply-job">
+                      Postuler à cette mission
+                    </Button>
+                    <Button variant="outline" data-testid="button-contact-client">
+                      Contacter le client
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           )}
