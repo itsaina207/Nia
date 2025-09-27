@@ -413,14 +413,15 @@ export default function Marketplace() {
       return;
     }
 
-    if (accountId === job.clientWallet) {
-      toast({
-        title: "Action non autorisée", 
-        description: "Vous ne pouvez pas postuler à votre propre mission",
-        variant: "destructive"
-      });
-      return;
-    }
+    // Allow applying to own job for testing purposes
+    // if (accountId === job.clientWallet) {
+    //   toast({
+    //     title: "Action non autorisée", 
+    //     description: "Vous ne pouvez pas postuler à votre propre mission",
+    //     variant: "destructive"
+    //   });
+    //   return;
+    // }
 
     setSelectedJobForBid(job);
     setIsBidDialogOpen(true);
