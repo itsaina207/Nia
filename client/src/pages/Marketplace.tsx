@@ -714,328 +714,85 @@ export default function Marketplace() {
             </div>
           )}
 
-      {/* Create Job Dialog - Only show if wallet is connected */}
-      {accountId && (
-        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-          <DialogContent className="max-w-2xl" aria-describedby="create-job-description">
-            <DialogHeader>
-              <DialogTitle>Créer une nouvelle mission</DialogTitle>
-            </DialogHeader>
-            
-            <p id="create-job-description" className="text-sm text-muted-foreground mb-4">
-              Remplissez le formulaire ci-dessous pour publier votre mission sur la marketplace.
-            </p>
-            
-            <Form {...createJobForm}>
-              <form onSubmit={createJobForm.handleSubmit(handleCreateJob)} className="space-y-6">
-                <FormField
-                  control={createJobForm.control}
-                  name="title"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Titre de la mission</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Ex: Création d'un site web e-commerce" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <FormField
-                  control={createJobForm.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Description détaillée</FormLabel>
-                      <FormControl>
-                        <Textarea 
-                          placeholder="Décrivez votre projet, les compétences requises, les livrables attendus..."
-                          className="min-h-[120px]"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <FormField
-                    control={createJobForm.control}
-                    name="categoryId"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Catégorie</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Sélectionner une catégorie" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {categories.map((category) => (
-                              <SelectItem key={category.id} value={category.id}>
-                                {category.name}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  
-                  <FormField
-                    control={createJobForm.control}
-                    name="budget"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Budget (USDC)</FormLabel>
-                        <FormControl>
-                          <Input 
-                            type="number" 
-                            placeholder="100"
-                            min="1"
-                            step="0.01"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-                
-                <FormField
-                  control={createJobForm.control}
-                  name="deadline"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Date limite</FormLabel>
-                      <FormControl>
-                        <Input 
-                          type="datetime-local"
-                          {...field}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                
-                <div className="flex gap-3 justify-end">
-                  <Button 
-                    type="button" 
-                    variant="outline" 
-                    onClick={() => setIsCreateDialogOpen(false)}
-                  >
-                    Annuler
-                  </Button>
-                  <Button type="submit" data-testid="button-submit-job">
-                    Publier la mission
-                  </Button>
-                </div>
-              </form>
-            </Form>
-          </DialogContent>
-        </Dialog>
-      )}
-
-      {/* Stats Overview */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-primary" />
-              <div>
-                <p className="text-2xl font-bold">2,547</p>
-                <p className="text-sm text-muted-foreground">Freelancers actifs</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-2">
-              <Clock className="w-5 h-5 text-primary" />
-              <div>
-                <p className="text-2xl font-bold">{jobs.filter(j => j.status === 'open').length}</p>
-                <p className="text-sm text-muted-foreground">Missions ouvertes</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-2">
-              <DollarSign className="w-5 h-5 text-primary" />
-              <div>
-                <p className="text-2xl font-bold">847K</p>
-                <p className="text-sm text-muted-foreground">USDC échangés</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center gap-2">
-              <TrendingUp className="w-5 h-5 text-primary" />
-              <div>
-                <p className="text-2xl font-bold">1,234</p>
-                <p className="text-sm text-muted-foreground">Missions terminées</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Categories Grid */}
-      <div>
-        <h2 className="text-xl font-semibold mb-4">Catégories de services</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {categories.map((category) => (
-            <Card key={category.id} className="hover-elevate transition-all cursor-pointer" data-testid={`card-category-${category.id}`}>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <span data-testid={`text-category-name-${category.id}`}>{category.name}</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="pt-0">
-                <p className="text-sm text-muted-foreground" data-testid={`text-category-description-${category.id}`}>
-                  {category.description}
-                </p>
-                <div className="mt-4 flex justify-between items-center">
-                  <Badge variant="secondary">
-                    {jobs.filter(j => j.categoryId === category.id).length} missions
-                  </Badge>
-                  <Button size="sm" variant="outline">
-                    Voir les missions
-                  </Button>
+          {/* Stats Overview for Freelancer View */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center gap-2">
+                  <Users className="w-5 h-5 text-primary" />
+                  <div>
+                    <p className="text-2xl font-bold">2,547</p>
+                    <p className="text-sm text-muted-foreground">Freelancers actifs</p>
+                  </div>
                 </div>
               </CardContent>
             </Card>
-          ))}
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col md:flex-row gap-4">
-        <div className="flex-1 relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground w-4 h-4" />
-          <Input
-            placeholder="Rechercher des missions..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-10"
-            data-testid="input-search-jobs"
-          />
-        </div>
-        
-        <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-          <SelectTrigger className="md:w-48" data-testid="select-category-filter">
-            <SelectValue placeholder="Toutes les catégories" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Toutes les catégories</SelectItem>
-            {categories.map((category) => (
-              <SelectItem key={category.id} value={category.id}>
-                {category.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Jobs Grid */}
-      <div>
-        <h2 className="text-xl font-semibold mb-4">Missions disponibles</h2>
-        {jobsLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3, 4, 5, 6].map(i => (
-              <Card key={i} className="animate-pulse">
-                <CardContent className="p-6">
-                  <div className="space-y-3">
-                    <div className="h-4 bg-muted rounded w-3/4"></div>
-                    <div className="h-3 bg-muted rounded w-full"></div>
-                    <div className="h-3 bg-muted rounded w-2/3"></div>
-                    <div className="flex gap-2 mt-4">
-                      <div className="h-6 bg-muted rounded w-16"></div>
-                      <div className="h-6 bg-muted rounded w-20"></div>
-                    </div>
+            
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-5 h-5 text-primary" />
+                  <div>
+                    <p className="text-2xl font-bold">{jobs.filter(j => j.status === 'open').length}</p>
+                    <p className="text-sm text-muted-foreground">Missions ouvertes</p>
                   </div>
-                </CardContent>
-              </Card>
-            ))}
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center gap-2">
+                  <DollarSign className="w-5 h-5 text-primary" />
+                  <div>
+                    <p className="text-2xl font-bold">847K</p>
+                    <p className="text-sm text-muted-foreground">USDC échangés</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardContent className="p-6">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-primary" />
+                  <div>
+                    <p className="text-2xl font-bold">1,234</p>
+                    <p className="text-sm text-muted-foreground">Missions terminées</p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredJobs.map((job) => {
-              const category = categories.find(c => c.id === job.categoryId);
-              const timeAgo = new Date(job.createdAt).toLocaleDateString('fr-FR');
-              
-              return (
-                <Card key={job.id} className="hover-elevate transition-all" data-testid={`card-job-${job.id}`}>
+
+          {/* Categories Grid for Freelancer View */}
+          <div>
+            <h3 className="text-lg font-medium mb-4">Catégories populaires</h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {categories.slice(0, 6).map((category) => (
+                <Card key={category.id} className="hover-elevate transition-all cursor-pointer" data-testid={`card-category-${category.id}`}>
                   <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <CardTitle className="text-lg line-clamp-2" data-testid={`text-job-title-${job.id}`}>
-                        {job.title}
-                      </CardTitle>
-                      <div className="flex gap-2">
-                        <Badge variant={getStatusBadgeVariant(job.status)} data-testid={`badge-job-status-${job.id}`}>
-                          {getStatusLabel(job.status)}
-                        </Badge>
-                        {job.escrowContract && (
-                          <Badge variant="secondary" className="bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200">
-                            <Shield className="w-3 h-3 mr-1" />
-                            Escrow {job.escrowContract.status}
-                          </Badge>
-                        )}
-                      </div>
-                    </div>
-                    
-                    {category && (
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <span data-testid={`text-job-category-${job.id}`}>{category.name}</span>
-                        <span>•</span>
-                        <span data-testid={`text-job-date-${job.id}`}>{timeAgo}</span>
-                      </div>
-                    )}
+                    <CardTitle className="text-lg flex items-center gap-2">
+                      <span data-testid={`text-category-name-${category.id}`}>{category.name}</span>
+                    </CardTitle>
                   </CardHeader>
-                  
                   <CardContent className="pt-0">
-                    <p className="text-sm text-muted-foreground line-clamp-3 mb-4" data-testid={`text-job-description-${job.id}`}>
-                      {job.description}
+                    <p className="text-sm text-muted-foreground line-clamp-2" data-testid={`text-category-description-${category.id}`}>
+                      {category.description}
                     </p>
-                    
-                    <div className="flex items-center justify-between">
-                      <div className="text-lg font-semibold text-primary" data-testid={`text-job-budget-${job.id}`}>
-                        {job.budget} USDC
-                      </div>
-                      <Button size="sm" data-testid={`button-view-job-${job.id}`} onClick={() => handleViewJobDetails(job)}>
-                        Voir les détails
+                    <div className="mt-4 flex justify-between items-center">
+                      <Badge variant="secondary">
+                        {jobs.filter(j => j.categoryId === category.id && j.status === 'open').length} ouvertes
+                      </Badge>
+                      <Button size="sm" variant="outline" onClick={() => setSelectedCategory(category.id)}>
+                        Voir missions
                       </Button>
                     </div>
                   </CardContent>
                 </Card>
-              );
-            })}
-          </div>
-        )}
-
-        {filteredJobs.length === 0 && !jobsLoading && (
-          <div className="text-center py-12">
-            <div className="text-muted-foreground">
-              <Search className="w-12 h-12 mx-auto mb-4 opacity-50" />
-              <p className="text-lg">Aucune mission trouvée</p>
-              <p className="text-sm">Essayez de modifier vos critères de recherche</p>
+              ))}
             </div>
           </div>
-        )}
-      </div>
 
       {/* Escrow Deposit Modal */}
       <Dialog open={escrowModalOpen} onOpenChange={setEscrowModalOpen}>
@@ -1356,7 +1113,7 @@ export default function Marketplace() {
 
       {/* Bid Creation Dialog */}
       <Dialog open={isBidDialogOpen} onOpenChange={setIsBidDialogOpen}>
-        <DialogContent className="max-w-2xl" aria-describedby="bid-creation-description">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" aria-describedby="bid-creation-description">
           <DialogHeader>
             <DialogTitle>Postuler à la mission</DialogTitle>
           </DialogHeader>
@@ -1367,7 +1124,7 @@ export default function Marketplace() {
 
           {selectedJobForBid && (
             <div className="mb-6 p-4 bg-muted/50 rounded-lg">
-              <h4 className="font-medium mb-2">{selectedJobForBid.title}</h4>
+              <h4 className="font-medium mb-2 break-words line-clamp-2">{selectedJobForBid.title}</h4>
               <div className="text-sm text-muted-foreground">
                 <span>Budget initial: </span>
                 <span className="font-semibold text-primary">{selectedJobForBid.budget} USDC</span>
@@ -1534,7 +1291,7 @@ export default function Marketplace() {
       {/* Create Job Dialog - Only show if wallet is connected */}
       {accountId && (
         <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-          <DialogContent className="max-w-2xl" aria-describedby="create-job-description">
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" aria-describedby="create-job-description">
             <DialogHeader>
               <DialogTitle>Créer une nouvelle mission</DialogTitle>
             </DialogHeader>
