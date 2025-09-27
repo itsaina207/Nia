@@ -475,13 +475,19 @@ export default function Marketplace() {
   // Fetch bids for selected job
   const fetchJobBids = async (jobId: string) => {
     try {
+      console.log("Fetching bids for job:", jobId);
       const response = await fetch(`/api/marketplace/bids/job/${jobId}`);
       const result = await response.json();
+      console.log("Bids response:", result);
       if (result.success) {
         setJobBids(result.bids || []);
+      } else {
+        console.warn("Failed to fetch bids:", result.error);
+        setJobBids([]);
       }
     } catch (error) {
       console.error("Error fetching bids:", error);
+      setJobBids([]);
     }
   };
 
@@ -560,6 +566,7 @@ export default function Marketplace() {
   };
 
   const handleViewJobDetails = (job: Job) => {
+    console.log("handleViewJobDetails called with job:", job.id, job.title);
     setSelectedJob(job);
     setIsDetailsDialogOpen(true);
     // Fetch bids when opening job details
@@ -873,6 +880,8 @@ export default function Marketplace() {
           <DialogHeader>
             <DialogTitle>{selectedJob?.title}</DialogTitle>
           </DialogHeader>
+          
+          {console.log("Rendering Dialog - isDetailsDialogOpen:", isDetailsDialogOpen, "selectedJob:", selectedJob?.id)}
           
           <p id="job-details-description" className="text-sm text-muted-foreground mb-4">
             Détails complets de la mission et informations pour postuler.
