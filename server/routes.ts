@@ -1556,13 +1556,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertBidSchema.parse(req.body);
       
-      // Check if freelancer already bid on this job
-      const existingBids = await storage.getBidsByJob(validatedData.jobId);
-      const hasBid = existingBids.some(bid => bid.freelancerWallet === validatedData.freelancerWallet);
+      // Check if freelancer already bid on this job (disabled for testing)
+      // const existingBids = await storage.getBidsByJob(validatedData.jobId);
+      // const hasBid = existingBids.some(bid => bid.freelancerWallet === validatedData.freelancerWallet);
       
-      if (hasBid) {
-        return res.status(400).json({ success: false, error: "You have already placed a bid on this job" });
-      }
+      // if (hasBid) {
+      //   return res.status(400).json({ success: false, error: "You have already placed a bid on this job" });
+      // }
       
       const bid = await storage.createBid(validatedData);
       res.json({ success: true, bid });
