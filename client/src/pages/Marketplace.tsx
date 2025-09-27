@@ -549,13 +549,6 @@ export default function Marketplace() {
       // Refresh data to show updated status
       queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
       fetchJobBids(selectedJob.id);
-      
-      // Close the dialog and re-open it to show updated state
-      setIsDetailsDialogOpen(false);
-      setTimeout(() => {
-        queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
-        handleViewJobDetails(selectedJob);
-      }, 1000);
 
     } catch (error: any) {
       toast({
@@ -567,6 +560,7 @@ export default function Marketplace() {
   };
 
   const handleViewJobDetails = (job: Job) => {
+    console.log("handleViewJobDetails called with job:", job.id, job.title);
     setSelectedJob(job);
     setIsDetailsDialogOpen(true);
     // Fetch bids when opening job details
