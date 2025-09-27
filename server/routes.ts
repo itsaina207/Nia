@@ -1704,6 +1704,149 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ===== HIP-796 INSPIRED ESCROW ENDPOINTS =====
+  
+  // Joint Escrow: Multi-party approval system
+  app.post("/api/marketplace/escrow/joint", async (req, res) => {
+    try {
+      const { clientWallet, freelancerWallet, amount, jobId } = req.body;
+      
+      if (!clientWallet || !freelancerWallet || !amount || !jobId) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Missing required fields: clientWallet, freelancerWallet, amount, jobId" 
+        });
+      }
+
+      console.log(`🤝 Creating Joint Escrow (HIP-796) for job ${jobId}`);
+      
+      const jointEscrowResult = await hederaService.createJointEscrow(
+        clientWallet,
+        freelancerWallet, 
+        parseFloat(amount),
+        jobId
+      );
+
+      res.json({
+        success: true,
+        message: "Joint Escrow créé avec succès ! Nécessite signatures: Client + Freelancer + Médiateur",
+        escrow: jointEscrowResult,
+        nextSteps: [
+          "Le client doit signer la transaction",
+          "Le freelancer doit signer la transaction", 
+          "Le médiateur doit signer pour libérer les fonds"
+        ]
+      });
+      
+    } catch (error: any) {
+      console.error("Joint Escrow creation failed:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  // Time-Locked Escrow: Automatic unlock after deadline
+  app.post("/api/marketplace/escrow/time-locked", async (req, res) => {
+    try {
+      const { clientWallet, freelancerWallet, amount, unlockDate, jobId } = req.body;
+      
+      if (!clientWallet || !freelancerWallet || !amount || !unlockDate || !jobId) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Missing required fields: clientWallet, freelancerWallet, amount, unlockDate, jobId" 
+        });
+      }
+
+      console.log(`⏰ Creating Time-Locked Escrow (HIP-796) for job ${jobId}`);
+      
+      const timeLockedResult = await hederaService.createTimeLockedEscrow(
+        clientWallet,
+        freelancerWallet,
+        parseFloat(amount),
+        new Date(unlockDate),
+        jobId
+      );
+
+      res.json({
+        success: true,
+        message: `Escrow verrouillé temporellement créé ! Se déverrouillera automatiquement le ${new Date(unlockDate).toLocaleDateString()}`,
+        escrow: timeLockedResult,
+        features: {
+          autoUnlock: true,
+          unlockDate: new Date(unlockDate).toISOString(),
+          escrowType: "time_locked"
+        }
+      });
+      
+    } catch (error: any) {
+      console.error("Time-Locked Escrow creation failed:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  // Conditional Escrow: Release based on job completion conditions
+  app.post("/api/marketplace/escrow/conditional", async (req, res) => {
+    try {
+      const { clientWallet, freelancerWallet, amount, conditions, jobId } = req.body;
+      
+      if (!clientWallet || !freelancerWallet || !amount || !conditions || !jobId) {
+        return res.status(400).json({ 
+          success: false, 
+          error: "Missing required fields: clientWallet, freelancerWallet, amount, conditions[], jobId" 
+        });
+      }
+
+      console.log(`🎯 Creating Conditional Escrow (HIP-796) for job ${jobId}`);
+      
+      const conditionalResult = await hederaService.createConditionalEscrow(
+        clientWallet,
+        freelancerWallet,
+        parseFloat(amount),
+        conditions,
+        jobId
+      );
+
+      res.json({
+        success: true,
+        message: `Escrow conditionnel créé ! Sera libéré quand toutes les conditions seront remplies`,
+        escrow: conditionalResult,
+        conditions: {
+          total: conditions.length,
+          required: conditions,
+          completed: []
+        }
+      });
+      
+    } catch (error: any) {
+      console.error("Conditional Escrow creation failed:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  // Advanced Escrow Status Check
+  app.get("/api/marketplace/escrow/status/:scheduleId", async (req, res) => {
+    try {
+      const { scheduleId } = req.params;
+      
+      console.log(`📊 Checking Advanced Escrow Status for ${scheduleId}`);
+      
+      const statusResult = await hederaService.getAdvancedEscrowStatus(scheduleId);
+
+      res.json({
+        success: true,
+        status: statusResult,
+        features: {
+          hip796Inspired: true,
+          realTimeStatus: true,
+          advancedTracking: true
+        }
+      });
+      
+    } catch (error: any) {
+      console.error("Escrow status check failed:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // Test Hedera connection endpoint
   app.get("/api/hedera/test", async (req, res) => {
     try {
