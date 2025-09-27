@@ -807,13 +807,37 @@ class DbStorage implements IStorage {
       conditions.push(eq(jobs.status, status));
     }
     
+    const query = this.db.select({
+      id: jobs.id,
+      title: jobs.title,
+      description: jobs.description,
+      categoryId: jobs.categoryId,
+      budget: jobs.budget,
+      deadline: jobs.deadline,
+      clientWallet: jobs.clientWallet,
+      status: jobs.status,
+      createdAt: jobs.createdAt,
+      updatedAt: jobs.updatedAt,
+      escrowContractId: jobs.escrowContractId,
+      escrowContract: {
+        id: escrowContracts.id,
+        transactionId: escrowContracts.transactionId,
+        status: escrowContracts.status,
+        amount: escrowContracts.amount,
+        fundedAt: escrowContracts.fundedAt,
+        releasedAt: escrowContracts.releasedAt
+      }
+    })
+    .from(jobs)
+    .leftJoin(escrowContracts, eq(jobs.escrowContractId, escrowContracts.id));
+    
     if (conditions.length > 0) {
-      return await this.db.select().from(jobs)
+      return await query
         .where(and(...conditions))
         .orderBy(desc(jobs.createdAt));
     }
     
-    return await this.db.select().from(jobs)
+    return await query
       .orderBy(desc(jobs.createdAt));
   }
 

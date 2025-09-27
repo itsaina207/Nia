@@ -1438,9 +1438,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           "funded", // User already paid!
           {
             transactionId: transactionId,
-            scheduleId: scheduleId,
-            fundedAt: new Date(),
-            realPayment: true
+            fundedAt: new Date()
           }
         );
 
