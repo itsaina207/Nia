@@ -274,6 +274,8 @@ export const escrowContracts = pgTable("escrow_contracts", {
   contractAddress: text("contract_address"), // Hedera smart contract address
   transactionId: text("transaction_id"), // Hedera transaction ID for funding
   status: text("status").notNull().default("pending"), // pending, funded, released, disputed, cancelled
+  freelancerDelivered: boolean("freelancer_delivered").default(false), // Work delivered by freelancer
+  clientApproved: boolean("client_approved").default(false), // Work approved by client
   fundedAt: timestamp("funded_at"),
   releasedAt: timestamp("released_at"),
   disputeReason: text("dispute_reason"), // Reason for dispute if any

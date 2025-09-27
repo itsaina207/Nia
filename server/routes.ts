@@ -1664,6 +1664,157 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // HEDERA ESCROW INTEGRATION ENDPOINTS
   
+  // Early Release Endpoints - for delivery and approval
+  app.post("/api/marketplace/escrow/:id/deliver", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { freelancerWallet } = req.body;
+      
+      if (!freelancerWallet) {
+        return res.status(400).json({ success: false, error: "Freelancer wallet required" });
+      }
+      
+      const contract = await storage.getEscrowContractByJob(id);
+      if (!contract) {
+        return res.status(404).json({ success: false, error: "Escrow contract not found" });
+      }
+      
+      if (contract.status !== "funded") {
+        return res.status(400).json({ success: false, error: "Escrow must be funded before delivery" });
+      }
+      
+      if (contract.freelancerWallet !== freelancerWallet) {
+        return res.status(403).json({ success: false, error: "Only the assigned freelancer can mark work as delivered" });
+      }
+      
+      if (contract.freelancerDelivered) {
+        return res.status(400).json({ success: false, error: "Work already marked as delivered" });
+      }
+      
+      // Mark work as delivered
+      const updatedContract = await storage.updateEscrowStatus(contract.id, contract.status, {
+        freelancerDelivered: true
+      });
+      
+      // Check if both conditions are met for auto-release
+      if (updatedContract && updatedContract.clientApproved && updatedContract.freelancerDelivered) {
+        // Auto-release funds using Hedera scheduled transaction signature
+        try {
+          console.log(`🚀 Auto-releasing escrow funds for job ${id} - both conditions met!`);
+          
+          // In a real implementation, this would trigger the scheduled transaction execution
+          // For now, we'll update the status to released
+          await storage.updateEscrowStatus(contract.id, "released", {
+            releasedAt: new Date()
+          });
+          
+          res.json({ 
+            success: true, 
+            message: "Travail marqué comme livré et fonds libérés automatiquement !",
+            contract: updatedContract,
+            autoReleased: true
+          });
+        } catch (releaseError) {
+          console.error("Auto-release failed:", releaseError);
+          res.json({ 
+            success: true, 
+            message: "Travail marqué comme livré. En attente d'approbation client.",
+            contract: updatedContract,
+            autoReleased: false
+          });
+        }
+      } else {
+        res.json({ 
+          success: true, 
+          message: "Travail marqué comme livré. En attente d'approbation client.",
+          contract: updatedContract,
+          autoReleased: false
+        });
+      }
+      
+    } catch (error: any) {
+      console.error("Error marking work as delivered:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
+  app.post("/api/marketplace/escrow/:id/approve", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { clientWallet } = req.body;
+      
+      if (!clientWallet) {
+        return res.status(400).json({ success: false, error: "Client wallet required" });
+      }
+      
+      const contract = await storage.getEscrowContractByJob(id);
+      if (!contract) {
+        return res.status(404).json({ success: false, error: "Escrow contract not found" });
+      }
+      
+      if (contract.status !== "funded") {
+        return res.status(400).json({ success: false, error: "Escrow must be funded before approval" });
+      }
+      
+      if (contract.clientWallet !== clientWallet) {
+        return res.status(403).json({ success: false, error: "Only the client can approve work" });
+      }
+      
+      if (!contract.freelancerDelivered) {
+        return res.status(400).json({ success: false, error: "Work must be delivered before approval" });
+      }
+      
+      if (contract.clientApproved) {
+        return res.status(400).json({ success: false, error: "Work already approved" });
+      }
+      
+      // Mark work as approved
+      const updatedContract = await storage.updateEscrowStatus(contract.id, contract.status, {
+        clientApproved: true
+      });
+      
+      // Check if both conditions are met for auto-release
+      if (updatedContract && updatedContract.clientApproved && updatedContract.freelancerDelivered) {
+        // Auto-release funds using Hedera scheduled transaction signature
+        try {
+          console.log(`🚀 Auto-releasing escrow funds for job ${id} - client approved!`);
+          
+          // In a real implementation, this would trigger the scheduled transaction execution
+          // For now, we'll update the status to released
+          await storage.updateEscrowStatus(contract.id, "released", {
+            releasedAt: new Date()
+          });
+          
+          res.json({ 
+            success: true, 
+            message: "Travail approuvé et fonds libérés automatiquement au freelancer !",
+            contract: updatedContract,
+            autoReleased: true
+          });
+        } catch (releaseError) {
+          console.error("Auto-release failed:", releaseError);
+          res.json({ 
+            success: true, 
+            message: "Travail approuvé par le client.",
+            contract: updatedContract,
+            autoReleased: false
+          });
+        }
+      } else {
+        res.json({ 
+          success: true, 
+          message: "Travail approuvé par le client.",
+          contract: updatedContract,
+          autoReleased: false
+        });
+      }
+      
+    } catch (error: any) {
+      console.error("Error approving work:", error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+  
   app.post("/api/marketplace/escrow/:id/fund", async (req, res) => {
     try {
       const { id } = req.params;

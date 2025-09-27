@@ -504,6 +504,8 @@ export class MemStorage implements IStorage {
       status: "pending",
       contractAddress: insertContract.contractAddress || null,
       transactionId: insertContract.transactionId || null,
+      freelancerDelivered: false,
+      clientApproved: false,
       fundedAt: null,
       releasedAt: null,
       disputeReason: null,
@@ -831,7 +833,9 @@ class DbStorage implements IStorage {
         status: escrowContracts.status,
         amount: escrowContracts.amount,
         fundedAt: escrowContracts.fundedAt,
-        releasedAt: escrowContracts.releasedAt
+        releasedAt: escrowContracts.releasedAt,
+        freelancerDelivered: escrowContracts.freelancerDelivered,
+        clientApproved: escrowContracts.clientApproved
       }
     })
     .from(jobs)
