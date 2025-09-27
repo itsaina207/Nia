@@ -66,7 +66,6 @@ type CreateJobFormData = z.infer<typeof createJobFormSchema>;
 
 // Form schema for creating bids
 const createBidFormSchema = z.object({
-  proposedPrice: z.string().min(1, "Prix proposé requis"),
   message: z.string().min(10, "Message doit faire au moins 10 caractères"),
   estimatedDuration: z.string().min(1, "Durée estimée requise"),
 });
@@ -138,7 +137,6 @@ export default function Marketplace() {
   const createBidForm = useForm<CreateBidFormData>({
     resolver: zodResolver(createBidFormSchema),
     defaultValues: {
-      proposedPrice: "",
       message: "",
       estimatedDuration: "",
     }
@@ -440,7 +438,7 @@ export default function Marketplace() {
         body: JSON.stringify({
           jobId: selectedJobForBid.id,
           freelancerWallet: accountId,
-          proposedPrice: data.proposedPrice,
+          proposedPrice: selectedJobForBid.budget, // Use job budget as fixed price - no bidding
           message: data.message,
           estimatedDuration: data.estimatedDuration
         })
@@ -517,42 +515,30 @@ export default function Marketplace() {
         throw new Error("Erreur lors de la mise à jour de la mission");
       }
 
-      // Create or update escrow contract with freelancer
-      if (selectedJob.escrowContract) {
-        // Update existing escrow with freelancer
-        const escrowResponse = await fetch(`/api/marketplace/escrow/${selectedJob.escrowContract.id}/status`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ 
-            status: "pending",
-            freelancerWallet: freelancerWallet
-          })
-        });
+      // Get and update existing escrow contract with freelancer
+      try {
+        // First, get the job with escrow info
+        const jobDetailResponse = await fetch(`/api/marketplace/jobs/${selectedJob.id}`);
+        if (jobDetailResponse.ok) {
+          const jobDetail = await jobDetailResponse.json();
+          if (jobDetail.success && jobDetail.job.escrowContractId) {
+            // Update the existing escrow with freelancer info
+            const escrowResponse = await fetch(`/api/marketplace/escrow/${jobDetail.job.escrowContractId}/status`, {
+              method: "PUT", 
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ 
+                status: "pending",
+                freelancerWallet: freelancerWallet
+              })
+            });
 
-        if (!escrowResponse.ok) {
-          console.warn("Could not update escrow contract");
-        }
-      } else {
-        // Create new escrow contract for this job
-        try {
-          const escrowCreateResponse = await fetch("/api/marketplace/escrow", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              jobId: selectedJob.id,
-              clientWallet: selectedJob.clientWallet,
-              freelancerWallet: freelancerWallet,
-              amount: selectedJob.budget,
-              status: "pending"
-            })
-          });
-
-          if (!escrowCreateResponse.ok) {
-            console.warn("Could not create escrow contract");
+            if (!escrowResponse.ok) {
+              console.warn("Could not update escrow contract");
+            }
           }
-        } catch (escrowError) {
-          console.warn("Error creating escrow:", escrowError);
         }
+      } catch (escrowError) {
+        console.warn("Error updating escrow:", escrowError);
       }
 
       toast({
@@ -1032,8 +1018,7 @@ export default function Marketplace() {
                             </Badge>
                           </div>
                           <div className="text-right">
-                            <div className="font-semibold text-primary">{bid.proposedPrice} USDC</div>
-                            <div className="text-sm text-muted-foreground">{bid.estimatedDuration}</div>
+                            <div className="text-sm text-muted-foreground">Durée: {bid.estimatedDuration}</div>
                           </div>
                         </div>
                         <p className="text-sm mb-3">{bid.message}</p>
@@ -1106,16 +1091,12 @@ export default function Marketplace() {
                           ) : selectedJob.escrowContract.clientApproved && selectedJob.escrowContract.releasedAt ? (
                             // Work delivered, approved, and funds released
                             <Button 
-                              className="flex-1 bg-green-600 hover:bg-green-700"
-                              onClick={() => {
-                                // Trigger wallet action to claim funds
-                                if (walletInterface) {
-                                  walletInterface.executeScheduledTransaction(selectedJob.escrowContract.transactionId);
-                                }
-                              }}
-                              data-testid="button-claim-funds"
+                              variant="outline"
+                              className="flex-1"
+                              disabled
+                              data-testid="text-funds-released"
                             >
-                              💰 Récupérer mes fonds
+                              💰 Fonds libérés - Récupérés
                             </Button>
                           ) : (
                             <Button 
@@ -1223,23 +1204,7 @@ export default function Marketplace() {
           
           <Form {...createBidForm}>
             <form onSubmit={createBidForm.handleSubmit(handleCreateBid)} className="space-y-6">
-              <FormField
-                control={createBidForm.control}
-                name="proposedPrice"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Prix proposé (USDC)</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="number" 
-                        placeholder="Votre prix en USDC"
-                        {...field}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+{/* Prix fixe basé sur le budget du job - pas d'enchères */}
               
               <FormField
                 control={createBidForm.control}
