@@ -517,13 +517,14 @@ export default function Marketplace() {
         throw new Error("Erreur lors de la mise à jour de la mission");
       }
 
-      // Update escrow contract with freelancer
+      // Create or update escrow contract with freelancer
       if (selectedJob.escrowContract) {
+        // Update existing escrow with freelancer
         const escrowResponse = await fetch(`/api/marketplace/escrow/${selectedJob.escrowContract.id}/status`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ 
-            status: selectedJob.escrowContract.status,
+            status: "pending",
             freelancerWallet: freelancerWallet
           })
         });
@@ -531,16 +532,44 @@ export default function Marketplace() {
         if (!escrowResponse.ok) {
           console.warn("Could not update escrow contract");
         }
+      } else {
+        // Create new escrow contract for this job
+        try {
+          const escrowCreateResponse = await fetch("/api/marketplace/escrow", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              jobId: selectedJob.id,
+              clientWallet: selectedJob.clientWallet,
+              freelancerWallet: freelancerWallet,
+              amount: selectedJob.budget,
+              status: "pending"
+            })
+          });
+
+          if (!escrowCreateResponse.ok) {
+            console.warn("Could not create escrow contract");
+          }
+        } catch (escrowError) {
+          console.warn("Error creating escrow:", escrowError);
+        }
       }
 
       toast({
         title: "Candidature acceptée !",
-        description: "Le freelancer a été assigné à la mission"
+        description: "Le freelancer a été assigné. L'escrow sera créé pour sécuriser la mission."
       });
 
-      // Refresh data
+      // Refresh data to show updated status
       queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
       fetchJobBids(selectedJob.id);
+      
+      // Close the dialog and re-open it to show updated state
+      setIsDetailsDialogOpen(false);
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
+        handleViewJobDetails(selectedJob);
+      }, 1000);
 
     } catch (error: any) {
       toast({
@@ -1025,35 +1054,95 @@ export default function Marketplace() {
 
               {/* Actions */}
               <div className="flex gap-3 pt-4 border-t">
-                {/* Early Release Actions - for delivery and approval */}
-                {selectedJob.escrowContract && selectedJob.escrowContract.status === 'funded' && (
+                {/* Escrow funding prompt */}
+                {selectedJob.escrowContract && selectedJob.escrowContract.status === 'pending' && accountId === selectedJob.clientWallet && (
+                  <div className="w-full mb-4 p-4 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800">
+                    <div className="flex items-start gap-3">
+                      <div className="text-orange-600 dark:text-orange-400 mt-0.5">
+                        <Shield className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1">
+                        <h4 className="font-medium text-orange-900 dark:text-orange-100 mb-2">
+                          Dépôt d'escrow requis
+                        </h4>
+                        <p className="text-sm text-orange-700 dark:text-orange-300 mb-3">
+                          Pour sécuriser cette mission, vous devez déposer le montant du budget ({selectedJob.budget} USDC) en escrow.
+                        </p>
+                        <Button
+                          onClick={() => {
+                            setPendingJob({
+                              job: selectedJob,
+                              depositAmount: selectedJob.budget
+                            });
+                            setEscrowModalOpen(true);
+                          }}
+                          className="bg-orange-600 hover:bg-orange-700 text-white"
+                          data-testid="button-fund-escrow"
+                        >
+                          <Shield className="w-4 h-4 mr-2" />
+                          Déposer en escrow
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Delivery and approval actions */}
+                {selectedJob.escrowContract && (selectedJob.escrowContract.status === 'funded' || selectedJob.escrowContract.status === 'pending') && (
                   <>
                     {/* Freelancer actions */}
                     {accountId === selectedJob.escrowContract.freelancerWallet && (
                       <>
-                        {!selectedJob.escrowContract.freelancerDelivered ? (
-                          <Button 
-                            className="flex-1"
-                            onClick={() => handleDeliverWork(selectedJob.id)}
-                            data-testid="button-deliver-work"
-                          >
-                            📦 Marquer comme livré
-                          </Button>
+                        {selectedJob.escrowContract.status === 'funded' ? (
+                          // Escrow is funded - normal workflow
+                          !selectedJob.escrowContract.freelancerDelivered ? (
+                            <Button 
+                              className="flex-1"
+                              onClick={() => handleDeliverWork(selectedJob.id)}
+                              data-testid="button-deliver-work"
+                            >
+                              📦 Marquer comme livré
+                            </Button>
+                          ) : selectedJob.escrowContract.clientApproved && selectedJob.escrowContract.releasedAt ? (
+                            // Work delivered, approved, and funds released
+                            <Button 
+                              className="flex-1 bg-green-600 hover:bg-green-700"
+                              onClick={() => {
+                                // Trigger wallet action to claim funds
+                                if (walletInterface) {
+                                  walletInterface.executeScheduledTransaction(selectedJob.escrowContract.transactionId);
+                                }
+                              }}
+                              data-testid="button-claim-funds"
+                            >
+                              💰 Récupérer mes fonds
+                            </Button>
+                          ) : (
+                            <Button 
+                              variant="outline"
+                              className="flex-1"
+                              disabled
+                              data-testid="text-work-delivered"
+                            >
+                              ✅ Travail livré
+                            </Button>
+                          )
                         ) : (
+                          // Escrow pending - show waiting message
                           <Button 
                             variant="outline"
                             className="flex-1"
                             disabled
-                            data-testid="text-work-delivered"
+                            data-testid="text-awaiting-escrow"
                           >
-                            ✅ Travail livré
+                            ⏳ En attente du dépôt escrow
                           </Button>
                         )}
                       </>
                     )}
                     
                     {/* Client actions */}
-                    {accountId === selectedJob.clientWallet && (
+                    {accountId === selectedJob.clientWallet && selectedJob.escrowContract.status === 'funded' && (
                       <>
                         {selectedJob.escrowContract.freelancerDelivered && !selectedJob.escrowContract.clientApproved ? (
                           <Button 
@@ -1070,7 +1159,7 @@ export default function Marketplace() {
                             disabled
                             data-testid="text-work-approved"
                           >
-                            ✅ Travail approuvé
+                            ✅ Travail approuvé {selectedJob.escrowContract.releasedAt ? '- Fonds libérés' : ''}
                           </Button>
                         ) : (
                           <Button 
