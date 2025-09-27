@@ -1,7 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { walletConnectWallet } from "@/services/wallets/walletconnect/walletConnectClient";
-import { AccountId } from "@hashgraph/sdk";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -55,7 +53,7 @@ type CreateJobFormData = z.infer<typeof createJobFormSchema>;
 
 export default function Marketplace() {
   const { toast } = useToast();
-  const { accountId } = useWalletInterface();
+  const { accountId, walletInterface } = useWalletInterface();
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -185,7 +183,7 @@ export default function Marketplace() {
   };
 
   const handleEscrowDeposit = async () => {
-    if (!pendingJob || !accountId) return;
+    if (!pendingJob || !accountId || !walletInterface) return;
 
     try {
       // Use user's wallet to create escrow with their own HBAR
@@ -193,8 +191,8 @@ export default function Marketplace() {
       console.log(`💰 Amount: ${pendingJob.depositAmount} HBAR`);
       console.log(`👨‍💻 Freelancer: ${pendingJob.job.clientWallet}`); // Note: This is temporary, should be actual freelancer
       
-      const escrowResult = await walletConnectWallet.createEscrowDeposit(
-        AccountId.fromString(pendingJob.job.clientWallet), // Freelancer address (temporary)
+      const escrowResult = await walletInterface.createEscrowDeposit(
+        pendingJob.job.clientWallet, // Freelancer address (temporary)  
         parseFloat(pendingJob.depositAmount), // Amount in HBAR
         pendingJob.job.id // Job ID
       );

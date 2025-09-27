@@ -309,6 +309,14 @@ class MetaMaskWallet implements WalletInterface {
     throw new Error("L'association programmée de tokens HTS nécessite WalletConnect. Utilisez WalletConnect pour cette fonctionnalité.");
   }
 
+  async createEscrowDeposit(freelancerAddress: AccountId, amount: number, jobId: string): Promise<{
+    scheduleId: string;
+    transactionId: string;
+  }> {
+    // MetaMask cannot create native HTS scheduled transactions for escrow
+    throw new Error("Les escrows programmés HTS natifs nécessitent WalletConnect. Utilisez WalletConnect pour cette fonctionnalité.");
+  }
+
   async disconnect() {
     try {
       const { ethereum } = window as any;

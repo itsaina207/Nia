@@ -25,4 +25,10 @@ export interface WalletInterface {
     scheduleId: string;
     transactionId: string;
   }>;
+
+  // Escrow Management
+  createEscrowDeposit: (freelancerAddress: AccountId, amount: number, jobId: string) => Promise<{
+    scheduleId: string;
+    transactionId: string;
+  }>;
 }
