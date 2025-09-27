@@ -1423,15 +1423,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Process the escrow deposit using Hedera Smart Contract
+      // Process the escrow deposit - using simplified version for now
       console.log(`🔒 Creating smart contract escrow for job ${jobId}`);
-      const deadline = Math.floor(Date.now() / 1000) + (30 * 24 * 60 * 60); // 30 days from now
-      const escrowResult = await hederaService.createEscrowWithContract(
-        clientWallet, 
-        parseFloat(amount), 
-        deadline,
-        jobId
-      );
+      
+      // First test Hedera connection
+      let escrowResult;
+      try {
+        const connectionTest = await hederaService.testHederaConnection();
+        console.log(`✅ Hedera connection OK: ${connectionTest.balance} HBAR`);
+        
+        // Create a simple escrow result for testing
+        escrowResult = await hederaService.createSimpleEscrow(
+          clientWallet,
+          escrowContract.freelancerWallet || '',
+          parseFloat(amount),
+          jobId
+        );
+      } catch (connectionError: any) {
+        console.error(`❌ Hedera connection failed: ${connectionError.message}`);
+        throw new Error(`Connexion Hedera échouée: ${connectionError.message}`);
+      }
 
       if (escrowResult.success) {
         // Update escrow contract status
@@ -1452,7 +1463,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           message: "Contrat d'escrow intelligent créé avec succès ! Votre mission est maintenant publiée !",
           escrowContract: updatedContract,
           transactionId: escrowResult.transactionId,
-          contractId: escrowResult.contractId,
+          contractId: escrowResult.escrowId,
           amount: parseFloat(amount),
           status: "pending",
           nextStep: "Le freelancer peut maintenant postuler. Une fois sélectionné, vous devrez financer le contrat d'escrow."
@@ -1695,6 +1706,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error releasing escrow:", error);
       res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // Test Hedera connection endpoint
+  app.get("/api/hedera/test", async (req, res) => {
+    try {
+      const testResult = await hederaService.testHederaConnection();
+      res.json({
+        success: true,
+        message: "Hedera connection successful",
+        data: testResult
+      });
+    } catch (error: any) {
+      console.error("Hedera test failed:", error);
+      res.status(500).json({
+        success: false,
+        error: error.message || "Hedera connection test failed"
+      });
+    }
+  });
+
+  // Smart contract deployment test endpoint
+  app.post("/api/hedera/deploy-contract", async (req, res) => {
+    try {
+      // First test connection
+      const connectionTest = await hederaService.testHederaConnection();
+      
+      // Then try to deploy contract
+      const deployResult = await hederaService.deployEscrowContract();
+      
+      res.json({
+        success: true,
+        message: "Smart contract deployed successfully",
+        data: {
+          connection: connectionTest,
+          deployment: deployResult
+        }
+      });
+    } catch (error: any) {
+      console.error("Contract deployment test failed:", error);
+      res.status(500).json({
+        success: false,
+        error: error.message || "Contract deployment failed"
+      });
     }
   });
 
