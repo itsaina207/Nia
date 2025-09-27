@@ -11,9 +11,11 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Search, DollarSign, Clock, Users, TrendingUp, Shield, AlertTriangle } from "lucide-react";
+import { Plus, Search, DollarSign, Clock, Users, TrendingUp, Shield, AlertTriangle, Wallet } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
+import { useWalletInterface } from "../services/wallets/useWalletInterface";
+import { WalletSelectionDialog } from "../components/WalletSelectionDialog";
 
 interface JobCategory {
   id: string;
@@ -51,6 +53,7 @@ type CreateJobFormData = z.infer<typeof createJobFormSchema>;
 
 export default function Marketplace() {
   const { toast } = useToast();
+  const { accountId } = useWalletInterface();
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -58,6 +61,7 @@ export default function Marketplace() {
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
   const [escrowModalOpen, setEscrowModalOpen] = useState(false);
   const [pendingJob, setPendingJob] = useState<any>(null);
+  const [walletDialogOpen, setWalletDialogOpen] = useState(false);
 
   // Fetch categories
   const { data: categoriesData, isLoading: categoriesLoading } = useQuery({
@@ -83,7 +87,7 @@ export default function Marketplace() {
       categoryId: "",
       budget: "",
       deadline: "",
-      clientWallet: "0.0.6898545", // Using a valid registered wallet
+      clientWallet: accountId || "", // Use connected wallet
       status: "open"
     }
   });
@@ -115,12 +119,24 @@ export default function Marketplace() {
   };
 
   const handleCreateJob = async (data: CreateJobFormData) => {
+    // Check if wallet is connected
+    if (!accountId) {
+      toast({
+        title: "Wallet Required",
+        description: "Please connect your wallet to create a job",
+        variant: "destructive"
+      });
+      setWalletDialogOpen(true);
+      return;
+    }
+
     try {
       const response = await fetch("/api/marketplace/jobs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...data,
+          clientWallet: accountId, // Use connected wallet address
           budget: data.budget, // Keep as string
           deadline: data.deadline // Keep as string, server will handle conversion
         })
@@ -241,13 +257,60 @@ export default function Marketplace() {
           </p>
         </div>
         
-        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-create-job" className="gap-2">
+        <div className="flex items-center gap-4">
+          {/* Wallet Status */}
+          {accountId ? (
+            <div className="flex items-center gap-2 px-3 py-2 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+              <Wallet className="w-4 h-4 text-green-600" />
+              <span className="text-sm text-green-800 dark:text-green-200 font-mono">
+                {accountId}
+              </span>
+            </div>
+          ) : (
+            <Button
+              variant="outline"
+              onClick={() => setWalletDialogOpen(true)}
+              className="gap-2"
+              data-testid="button-connect-wallet-marketplace"
+            >
+              <Wallet className="w-4 h-4" />
+              Connect Wallet
+            </Button>
+          )}
+
+          {/* Create Job Button */}
+          {accountId ? (
+            <Button
+              onClick={() => setIsCreateDialogOpen(true)}
+              className="gap-2"
+              data-testid="button-create-job"
+            >
               <Plus className="w-4 h-4" />
               Créer une mission
             </Button>
-          </DialogTrigger>
+          ) : (
+            <Button
+              onClick={() => {
+                toast({
+                  title: "Wallet Required",
+                  description: "Please connect your wallet to create jobs",
+                  variant: "destructive"
+                });
+                setWalletDialogOpen(true);
+              }}
+              className="gap-2"
+              data-testid="button-create-job-disabled"
+            >
+              <Plus className="w-4 h-4" />
+              Créer une mission
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Create Job Dialog - Only show if wallet is connected */}
+      {accountId && (
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
           <DialogContent className="max-w-2xl" aria-describedby="create-job-description">
             <DialogHeader>
               <DialogTitle>Créer une nouvelle mission</DialogTitle>
@@ -371,7 +434,7 @@ export default function Marketplace() {
             </Form>
           </DialogContent>
         </Dialog>
-      </div>
+      )}
 
       {/* Stats Overview */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -710,6 +773,13 @@ export default function Marketplace() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Wallet Selection Dialog */}
+      <WalletSelectionDialog
+        open={walletDialogOpen}
+        setOpen={setWalletDialogOpen}
+        onClose={() => setWalletDialogOpen(false)}
+      />
     </div>
   );
 }
