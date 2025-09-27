@@ -1703,8 +1703,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log(`🚀 Auto-releasing escrow funds for job ${id} - both conditions met!`);
           
           // Execute the real Hedera scheduled transaction to release funds
+          if (!updatedContract.contractAddress) {
+            throw new Error("No scheduled transaction ID found for this escrow");
+          }
+          
           const releaseResult = await hederaService.signAndExecuteScheduledTransaction(
-            updatedContract.contractId // This is the schedule ID from the escrow creation
+            updatedContract.contractAddress // This is the schedule ID from the escrow creation
           );
           
           console.log(`✅ Scheduled transaction executed successfully: ${releaseResult.transactionId}`);
@@ -1712,7 +1716,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Update status to released with transaction details
           await storage.updateEscrowStatus(contract.id, "released", {
             releasedAt: new Date(),
-            releaseTransactionId: releaseResult.transactionId
+            transactionId: releaseResult.transactionId // Store release transaction ID
           });
           
           res.json({ 
@@ -1787,8 +1791,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           console.log(`🚀 Auto-releasing escrow funds for job ${id} - client approved!`);
           
           // Execute the real Hedera scheduled transaction to release funds
+          if (!updatedContract.contractAddress) {
+            throw new Error("No scheduled transaction ID found for this escrow");
+          }
+          
           const releaseResult = await hederaService.signAndExecuteScheduledTransaction(
-            updatedContract.contractId // This is the schedule ID from the escrow creation
+            updatedContract.contractAddress // This is the schedule ID from the escrow creation
           );
           
           console.log(`✅ Scheduled transaction executed successfully: ${releaseResult.transactionId}`);
@@ -1796,7 +1804,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Update status to released with transaction details
           await storage.updateEscrowStatus(contract.id, "released", {
             releasedAt: new Date(),
-            releaseTransactionId: releaseResult.transactionId
+            transactionId: releaseResult.transactionId // Store release transaction ID
           });
           
           res.json({ 
