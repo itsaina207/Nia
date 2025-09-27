@@ -12,7 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Plus, Search, DollarSign, Clock, Users, TrendingUp, Shield, AlertTriangle } from "lucide-react";
+import { Plus, Search, DollarSign, Clock, Users, TrendingUp, Shield, AlertTriangle, ExternalLink } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { queryClient } from "@/lib/queryClient";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
@@ -36,6 +36,15 @@ interface Job {
   status: string;
   createdAt: string;
   updatedAt: string;
+  escrowContractId?: string;
+  escrowContract?: {
+    id: string;
+    transactionId?: string;
+    status: string;
+    amount: string;
+    fundedAt?: string;
+    releasedAt?: string;
+  };
 }
 
 // Form schema for creating jobs
@@ -50,6 +59,22 @@ const createJobFormSchema = z.object({
 });
 
 type CreateJobFormData = z.infer<typeof createJobFormSchema>;
+
+// Helper function to create Hedera explorer links
+const getExplorerLink = (type: 'transaction' | 'account' | 'schedule', id: string) => {
+  const baseUrl = 'https://hashscan.io/testnet';
+  
+  switch (type) {
+    case 'transaction':
+      return `${baseUrl}/transaction/${id}`;
+    case 'account':
+      return `${baseUrl}/account/${id}`;
+    case 'schedule':
+      return `${baseUrl}/transaction/${id}`;
+    default:
+      return `${baseUrl}`;
+  }
+};
 
 export default function Marketplace() {
   const { toast } = useToast();
@@ -583,9 +608,17 @@ export default function Marketplace() {
                       <CardTitle className="text-lg line-clamp-2" data-testid={`text-job-title-${job.id}`}>
                         {job.title}
                       </CardTitle>
-                      <Badge variant={getStatusBadgeVariant(job.status)} data-testid={`badge-job-status-${job.id}`}>
-                        {getStatusLabel(job.status)}
-                      </Badge>
+                      <div className="flex gap-2">
+                        <Badge variant={getStatusBadgeVariant(job.status)} data-testid={`badge-job-status-${job.id}`}>
+                          {getStatusLabel(job.status)}
+                        </Badge>
+                        {job.escrowContract && (
+                          <Badge variant="secondary" className="bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200">
+                            <Shield className="w-3 h-3 mr-1" />
+                            Escrow {job.escrowContract.status}
+                          </Badge>
+                        )}
+                      </div>
                     </div>
                     
                     {category && (
@@ -723,8 +756,17 @@ export default function Marketplace() {
                     <div>
                       <span className="font-medium">Publié le:</span> {new Date(selectedJob.createdAt).toLocaleDateString('fr-FR')}
                     </div>
-                    <div>
-                      <span className="font-medium">Client:</span> {selectedJob.clientWallet}
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">Client:</span> 
+                      <span className="font-mono text-sm">{selectedJob.clientWallet}</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 w-6 p-0"
+                        onClick={() => window.open(getExplorerLink('account', selectedJob.clientWallet), '_blank')}
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                      </Button>
                     </div>
                   </div>
                 </div>
@@ -752,6 +794,52 @@ export default function Marketplace() {
                   <p className="text-sm whitespace-pre-wrap">{selectedJob.description}</p>
                 </div>
               </div>
+
+              {/* Escrow Information */}
+              {selectedJob.escrowContract && (
+                <div>
+                  <h3 className="font-semibold mb-2 flex items-center gap-2">
+                    <Shield className="w-4 h-4 text-orange-500" />
+                    Informations Escrow
+                  </h3>
+                  <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-lg border border-orange-200 dark:border-orange-800">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="font-medium">Statut:</span>
+                        <Badge variant="secondary" className="ml-2 bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200">
+                          {selectedJob.escrowContract.status}
+                        </Badge>
+                      </div>
+                      <div>
+                        <span className="font-medium">Montant:</span> {selectedJob.escrowContract.amount} USDC
+                      </div>
+                      {selectedJob.escrowContract.transactionId && (
+                        <div className="md:col-span-2">
+                          <span className="font-medium">Transaction ID:</span>
+                          <div className="flex items-center gap-2 mt-1">
+                            <code className="text-xs bg-muted px-2 py-1 rounded font-mono">
+                              {selectedJob.escrowContract.transactionId}
+                            </code>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 w-6 p-0"
+                              onClick={() => window.open(getExplorerLink('transaction', selectedJob.escrowContract!.transactionId!), '_blank')}
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                      {selectedJob.escrowContract.fundedAt && (
+                        <div>
+                          <span className="font-medium">Financé le:</span> {new Date(selectedJob.escrowContract.fundedAt).toLocaleDateString('fr-FR')}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {/* Additional Info */}
               <div>
