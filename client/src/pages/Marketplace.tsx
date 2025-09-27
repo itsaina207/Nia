@@ -477,14 +477,11 @@ export default function Marketplace() {
   const fetchJobBids = async (jobId: string) => {
     setIsLoadingBids(true);
     try {
-      console.log("Fetching bids for job:", jobId);
       const response = await fetch(`/api/marketplace/bids/job/${jobId}`);
       const result = await response.json();
-      console.log("Bids response:", result);
       if (result.success) {
         setJobBids(result.bids || []);
       } else {
-        console.warn("Failed to fetch bids:", result.error);
         setJobBids([]);
       }
     } catch (error) {
@@ -570,16 +567,385 @@ export default function Marketplace() {
   };
 
   const handleViewJobDetails = (job: Job) => {
-    console.log("handleViewJobDetails called with job:", job.id, job.title);
     setSelectedJob(job);
-    // Fetch bids before opening dialog to ensure data is loaded
+    setIsDetailsDialogOpen(true);
+    // Fetch bids when opening job details
     if (job.id) {
       fetchJobBids(job.id);
     }
-    // Small delay to ensure state is updated
-    setTimeout(() => {
-      setIsDetailsDialogOpen(true);
-    }, 100);
+  };
+
+  // Component for common job information display
+  const JobDetailsInfo = ({ job, categories, accountId, getStatusBadgeVariant, getStatusLabel, getExplorerLink }: any) => (
+    <>
+      {/* Job Info */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div>
+          <h3 className="font-semibold mb-2">Informations générales</h3>
+          <div className="space-y-2 text-sm">
+            <div>
+              <span className="font-medium">Budget:</span> <span className="text-primary font-semibold">{job.budget} USDC</span>
+            </div>
+            <div>
+              <span className="font-medium">Statut:</span> <Badge variant={getStatusBadgeVariant(job.status)}>{getStatusLabel(job.status)}</Badge>
+            </div>
+            <div>
+              <span className="font-medium">Date limite:</span> {job.deadline ? new Date(job.deadline).toLocaleDateString('fr-FR') : 'Non spécifiée'}
+            </div>
+            <div>
+              <span className="font-medium">Publié le:</span> {new Date(job.createdAt).toLocaleDateString('fr-FR')}
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="font-medium">Client:</span> 
+              <span className="font-mono text-sm">{job.clientWallet}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-6 w-6 p-0"
+                onClick={() => window.open(getExplorerLink('account', job.clientWallet), '_blank')}
+              >
+                <ExternalLink className="w-3 h-3" />
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h3 className="font-semibold mb-2">Catégorie</h3>
+          {(() => {
+            const category = categories.find((c: any) => c.id === job.categoryId);
+            return category ? (
+              <div className="text-sm">
+                <div className="font-medium">{category.name}</div>
+                <div className="text-muted-foreground">{category.description}</div>
+              </div>
+            ) : (
+              <div className="text-sm text-muted-foreground">Catégorie non trouvée</div>
+            );
+          })()}
+        </div>
+      </div>
+
+      {/* Description */}
+      <div>
+        <h3 className="font-semibold mb-2">Description du projet</h3>
+        <div className="bg-muted/50 p-4 rounded-lg">
+          <p className="text-sm whitespace-pre-wrap">{job.description}</p>
+        </div>
+      </div>
+
+      {/* Escrow Information */}
+      {job.escrowContract && (
+        <div>
+          <h3 className="font-semibold mb-2 flex items-center gap-2">
+            <Shield className="w-4 h-4 text-orange-500" />
+            Informations Escrow
+          </h3>
+          <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-lg border border-orange-200 dark:border-orange-800">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="font-medium">Statut:</span>
+                <Badge variant="secondary" className="ml-2 bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200">
+                  {job.escrowContract.status}
+                </Badge>
+              </div>
+              <div>
+                <span className="font-medium">Montant:</span> {job.escrowContract.amount} USDC
+              </div>
+              {job.escrowContract.transactionId && (
+                <div className="md:col-span-2">
+                  <span className="font-medium">Transaction ID:</span>
+                  <div className="flex items-center gap-2 mt-1">
+                    <code className="text-xs bg-muted px-2 py-1 rounded font-mono">
+                      {job.escrowContract.transactionId}
+                    </code>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-6 p-0"
+                      onClick={() => window.open(getExplorerLink('transaction', job.escrowContract!.transactionId!), '_blank')}
+                    >
+                      <ExternalLink className="w-3 h-3" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+              {job.escrowContract.fundedAt && (
+                <div>
+                  <span className="font-medium">Financé le:</span> {new Date(job.escrowContract.fundedAt).toLocaleDateString('fr-FR')}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  // Component for client-specific view (job owner)
+  const ClientJobView = ({ job, jobBids, onAcceptBid, onFundEscrow, onApproveWork, toast }: any) => (
+    <>
+      {/* Candidatures Management */}
+      <div>
+        <h3 className="font-semibold mb-3">
+          Candidatures ({jobBids.length})
+          {jobBids.length === 0 && (
+            <span className="text-sm text-muted-foreground ml-2">(Chargement...)</span>
+          )}
+        </h3>
+        {jobBids.length > 0 ? (
+          <div className="space-y-3">
+            {jobBids.map((bid: any) => (
+              <div key={bid.id} className="bg-muted/30 p-4 rounded-lg border">
+                <div className="flex justify-between items-start mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium">Freelancer:</span>
+                    <span className="font-mono text-sm">{bid.freelancerWallet}</span>
+                    <Badge variant={bid.status === 'accepted' ? 'default' : 'secondary'}>
+                      {bid.status === 'pending' ? 'En attente' : bid.status === 'accepted' ? 'Acceptée' : bid.status}
+                    </Badge>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-sm text-muted-foreground">Durée: {bid.estimatedDuration}</div>
+                  </div>
+                </div>
+                <p className="text-sm mb-3">{bid.message}</p>
+                
+                {/* Accept/Reject buttons for pending bids */}
+                {bid.status === 'pending' && job.status === 'open' && (
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      onClick={() => onAcceptBid(bid.id, bid.freelancerWallet)}
+                      data-testid={`button-accept-bid-${bid.id}`}
+                    >
+                      ✅ Accepter cette candidature
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        toast({
+                          title: "Fonctionnalité à venir",
+                          description: "La fonction de rejet sera disponible prochainement"
+                        });
+                      }}
+                      data-testid={`button-reject-bid-${bid.id}`}
+                    >
+                      ❌ Rejeter
+                    </Button>
+                  </div>
+                )}
+                
+                {bid.status === 'accepted' && (
+                  <div className="flex items-center gap-2 mt-2">
+                    <Badge variant="default" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">
+                      ✅ Candidature acceptée
+                    </Badge>
+                    {job.status === 'in_progress' && (
+                      <span className="text-sm text-muted-foreground">
+                        Mission en cours...
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-6 text-muted-foreground">
+            <p>Aucune candidature pour le moment</p>
+            <p className="text-sm mt-1">Les freelancers intéressés pourront postuler à votre mission</p>
+          </div>
+        )}
+      </div>
+
+      {/* Client Actions */}
+      <div className="flex gap-3 pt-4 border-t">
+        {/* Escrow funding prompt */}
+        {job.escrowContract && job.escrowContract.status === 'pending' && (
+          <div className="w-full mb-4 p-4 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800">
+            <div className="flex items-start gap-3">
+              <div className="text-orange-600 dark:text-orange-400 mt-0.5">
+                <Shield className="w-5 h-5" />
+              </div>
+              <div className="flex-1">
+                <h4 className="font-medium text-orange-900 dark:text-orange-100 mb-2">
+                  Dépôt d'escrow requis
+                </h4>
+                <p className="text-sm text-orange-700 dark:text-orange-300 mb-3">
+                  Pour sécuriser cette mission, vous devez déposer le montant du budget ({job.budget} USDC) en escrow.
+                </p>
+                <Button
+                  onClick={onFundEscrow}
+                  className="bg-orange-600 hover:bg-orange-700 text-white"
+                  data-testid="button-fund-escrow"
+                >
+                  <Shield className="w-4 h-4 mr-2" />
+                  Déposer en escrow
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Work approval actions */}
+        {job.escrowContract && job.escrowContract.status === 'funded' && (
+          <>
+            {job.escrowContract.freelancerDelivered && !job.escrowContract.clientApproved ? (
+              <Button 
+                className="flex-1 bg-green-600 hover:bg-green-700"
+                onClick={() => onApproveWork(job.id)}
+                data-testid="button-approve-work"
+              >
+                ✅ Approuver le travail
+              </Button>
+            ) : job.escrowContract.clientApproved ? (
+              <Button 
+                variant="outline"
+                className="flex-1"
+                disabled
+                data-testid="text-work-approved"
+              >
+                ✅ Travail approuvé {job.escrowContract.releasedAt ? '- Fonds libérés' : ''}
+              </Button>
+            ) : (
+              <Button 
+                variant="outline"
+                className="flex-1"
+                disabled
+                data-testid="text-awaiting-delivery"
+              >
+                ⏳ En attente de livraison
+              </Button>
+            )}
+          </>
+        )}
+      </div>
+    </>
+  );
+
+  // Component for freelancer-specific view
+  const FreelancerJobView = ({ job, jobBids, accountId, onApplyForJob, onDeliverWork }: any) => {
+    const userBid = jobBids.find((bid: any) => bid.freelancerWallet === accountId);
+    const hasApplied = !!userBid;
+    
+    return (
+      <>
+        {/* Application Status */}
+        {hasApplied ? (
+          <div>
+            <h3 className="font-semibold mb-3">Votre candidature</h3>
+            <div className="bg-muted/30 p-4 rounded-lg border">
+              <div className="flex items-center gap-2 mb-2">
+                <Badge variant={userBid.status === 'accepted' ? 'default' : userBid.status === 'pending' ? 'secondary' : 'outline'}>
+                  {userBid.status === 'pending' ? '⏳ En attente' : 
+                   userBid.status === 'accepted' ? '✅ Acceptée' : 
+                   userBid.status === 'rejected' ? '❌ Refusée' : userBid.status}
+                </Badge>
+                <span className="text-sm text-muted-foreground">
+                  Durée estimée: {userBid.estimatedDuration}
+                </span>
+              </div>
+              <p className="text-sm text-muted-foreground mb-3">Votre message:</p>
+              <p className="text-sm">{userBid.message}</p>
+              
+              {userBid.status === 'accepted' && job.status === 'in_progress' && (
+                <div className="mt-3 p-3 bg-green-50 dark:bg-green-900/20 rounded-lg border border-green-200 dark:border-green-800">
+                  <p className="text-sm text-green-800 dark:text-green-200 font-medium">
+                    🎉 Félicitations ! Votre candidature a été acceptée. La mission est maintenant en cours.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div>
+            <h3 className="font-semibold mb-3">Postuler à cette mission</h3>
+            <div className="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+              <p className="text-sm text-blue-800 dark:text-blue-200 mb-3">
+                Cette mission correspond à vos compétences ? Postulez maintenant pour proposer vos services au client.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Freelancer Actions */}
+        <div className="flex gap-3 pt-4 border-t">
+          {/* If user is assigned freelancer, show delivery actions */}
+          {job.escrowContract && accountId === job.escrowContract.freelancerWallet ? (
+            <>
+              {job.escrowContract.status === 'funded' ? (
+                // Escrow is funded - normal workflow
+                !job.escrowContract.freelancerDelivered ? (
+                  <Button 
+                    className="flex-1"
+                    onClick={() => onDeliverWork(job.id)}
+                    data-testid="button-deliver-work"
+                  >
+                    📦 Marquer comme livré
+                  </Button>
+                ) : job.escrowContract.clientApproved && job.escrowContract.releasedAt ? (
+                  // Work delivered, approved, and funds released
+                  <Button 
+                    variant="outline"
+                    className="flex-1"
+                    disabled
+                    data-testid="text-funds-released"
+                  >
+                    💰 Fonds libérés - Récupérés
+                  </Button>
+                ) : (
+                  <Button 
+                    variant="outline"
+                    className="flex-1"
+                    disabled
+                    data-testid="text-work-delivered"
+                  >
+                    ✅ Travail livré
+                  </Button>
+                )
+              ) : (
+                // Escrow pending - show waiting message
+                <Button 
+                  variant="outline"
+                  className="flex-1"
+                  disabled
+                  data-testid="text-awaiting-escrow"
+                >
+                  ⏳ En attente du dépôt escrow
+                </Button>
+              )}
+            </>
+          ) : (
+            // Not assigned or no application yet
+            <>
+              {!hasApplied ? (
+                <Button 
+                  className="flex-1" 
+                  data-testid="button-apply-job"
+                  onClick={() => onApplyForJob(job)}
+                >
+                  Postuler à cette mission
+                </Button>
+              ) : (
+                <Button 
+                  variant="outline"
+                  className="flex-1"
+                  disabled
+                  data-testid="text-application-submitted"
+                >
+                  Candidature envoyée
+                </Button>
+              )}
+              <Button variant="outline" data-testid="button-contact-client">
+                Contacter le client
+              </Button>
+            </>
+          )}
+        </div>
+      </>
+    );
   };
 
   if (categoriesLoading) {
@@ -883,7 +1249,6 @@ export default function Marketplace() {
 
       {/* Job Details Dialog */}
       <Dialog open={isDetailsDialogOpen} onOpenChange={(open) => {
-        console.log("Dialog onOpenChange called with:", open);
         setIsDetailsDialogOpen(open);
         if (!open) {
           // Clear state when closing
@@ -897,350 +1262,47 @@ export default function Marketplace() {
           </DialogHeader>
           
           <p id="job-details-description" className="text-sm text-muted-foreground mb-4">
-            Détails complets de la mission et informations pour postuler.
+            Détails complets de la mission et informations.
           </p>
 
           {selectedJob ? (
             <div className="space-y-6">
-              {/* Job Info */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                  <h3 className="font-semibold mb-2">Informations générales</h3>
-                  <div className="space-y-2 text-sm">
-                    <div>
-                      <span className="font-medium">Budget:</span> <span className="text-primary font-semibold">{selectedJob.budget} USDC</span>
-                    </div>
-                    <div>
-                      <span className="font-medium">Statut:</span> <Badge variant={getStatusBadgeVariant(selectedJob.status)}>{getStatusLabel(selectedJob.status)}</Badge>
-                    </div>
-                    <div>
-                      <span className="font-medium">Date limite:</span> {selectedJob.deadline ? new Date(selectedJob.deadline).toLocaleDateString('fr-FR') : 'Non spécifiée'}
-                    </div>
-                    <div>
-                      <span className="font-medium">Publié le:</span> {new Date(selectedJob.createdAt).toLocaleDateString('fr-FR')}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium">Client:</span> 
-                      <span className="font-mono text-sm">{selectedJob.clientWallet}</span>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 w-6 p-0"
-                        onClick={() => window.open(getExplorerLink('account', selectedJob.clientWallet), '_blank')}
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <h3 className="font-semibold mb-2">Catégorie</h3>
-                  {(() => {
-                    const category = categories.find(c => c.id === selectedJob.categoryId);
-                    return category ? (
-                      <div className="text-sm">
-                        <div className="font-medium">{category.name}</div>
-                        <div className="text-muted-foreground">{category.description}</div>
-                      </div>
-                    ) : (
-                      <div className="text-sm text-muted-foreground">Catégorie non trouvée</div>
-                    );
-                  })()}
-                </div>
-              </div>
-
-              {/* Description */}
-              <div>
-                <h3 className="font-semibold mb-2">Description du projet</h3>
-                <div className="bg-muted/50 p-4 rounded-lg">
-                  <p className="text-sm whitespace-pre-wrap">{selectedJob.description}</p>
-                </div>
-              </div>
-
-              {/* Escrow Information */}
-              {selectedJob.escrowContract && (
-                <div>
-                  <h3 className="font-semibold mb-2 flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-orange-500" />
-                    Informations Escrow
-                  </h3>
-                  <div className="bg-orange-50 dark:bg-orange-900/20 p-4 rounded-lg border border-orange-200 dark:border-orange-800">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <span className="font-medium">Statut:</span>
-                        <Badge variant="secondary" className="ml-2 bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200">
-                          {selectedJob.escrowContract.status}
-                        </Badge>
-                      </div>
-                      <div>
-                        <span className="font-medium">Montant:</span> {selectedJob.escrowContract.amount} USDC
-                      </div>
-                      {selectedJob.escrowContract.transactionId && (
-                        <div className="md:col-span-2">
-                          <span className="font-medium">Transaction ID:</span>
-                          <div className="flex items-center gap-2 mt-1">
-                            <code className="text-xs bg-muted px-2 py-1 rounded font-mono">
-                              {selectedJob.escrowContract.transactionId}
-                            </code>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 w-6 p-0"
-                              onClick={() => window.open(getExplorerLink('transaction', selectedJob.escrowContract!.transactionId!), '_blank')}
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                      {selectedJob.escrowContract.fundedAt && (
-                        <div>
-                          <span className="font-medium">Financé le:</span> {new Date(selectedJob.escrowContract.fundedAt).toLocaleDateString('fr-FR')}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
+              {/* Common Job Information */}
+              <JobDetailsInfo 
+                job={selectedJob} 
+                categories={categories} 
+                accountId={accountId}
+                getStatusBadgeVariant={getStatusBadgeVariant}
+                getStatusLabel={getStatusLabel}
+                getExplorerLink={getExplorerLink}
+              />
+              
+              {/* Role-based content */}
+              {accountId === selectedJob.clientWallet ? (
+                <ClientJobView 
+                  job={selectedJob}
+                  jobBids={jobBids}
+                  accountId={accountId}
+                  onAcceptBid={handleAcceptBid}
+                  onFundEscrow={() => {
+                    setPendingJob({
+                      job: selectedJob,
+                      depositAmount: selectedJob.budget
+                    });
+                    setEscrowModalOpen(true);
+                  }}
+                  onApproveWork={handleApproveWork}
+                  toast={toast}
+                />
+              ) : (
+                <FreelancerJobView 
+                  job={selectedJob}
+                  jobBids={jobBids}
+                  accountId={accountId}
+                  onApplyForJob={handleApplyForJob}
+                  onDeliverWork={handleDeliverWork}
+                />
               )}
-
-              {/* Additional Info */}
-              <div>
-                <h3 className="font-semibold mb-2">Informations supplémentaires</h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                  <div>
-                    <span className="font-medium">Type:</span> Mission standard
-                  </div>
-                  <div>
-                    <span className="font-medium">Disponibilité:</span> Immédiate
-                  </div>
-                </div>
-              </div>
-
-              {/* Bids Section - Always show for job owner */}
-              {selectedJob.clientWallet === accountId && (
-                <div>
-                  <h3 className="font-semibold mb-3">
-                    Candidatures ({jobBids.length})
-                    {jobBids.length === 0 && (
-                      <span className="text-sm text-muted-foreground ml-2">(Chargement...)</span>
-                    )}
-                  </h3>
-                  {jobBids.length > 0 ? (
-                    <div className="space-y-3">
-                      {jobBids.map((bid: any) => (
-                        <div key={bid.id} className="bg-muted/30 p-4 rounded-lg border">
-                          <div className="flex justify-between items-start mb-2">
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">Freelancer:</span>
-                              <span className="font-mono text-sm">{bid.freelancerWallet}</span>
-                              <Badge variant={bid.status === 'accepted' ? 'default' : 'secondary'}>
-                                {bid.status === 'pending' ? 'En attente' : bid.status === 'accepted' ? 'Acceptée' : bid.status}
-                              </Badge>
-                            </div>
-                            <div className="text-right">
-                              <div className="text-sm text-muted-foreground">Durée: {bid.estimatedDuration}</div>
-                            </div>
-                          </div>
-                          <p className="text-sm mb-3">{bid.message}</p>
-                          {/* Only show accept/reject buttons if current user is the job owner (client) */}
-                          {bid.status === 'pending' && selectedJob.status === 'open' && accountId === selectedJob.clientWallet && (
-                            <div className="flex gap-2">
-                              <Button
-                                size="sm"
-                                onClick={() => handleAcceptBid(bid.id, bid.freelancerWallet)}
-                                data-testid={`button-accept-bid-${bid.id}`}
-                              >
-                                ✅ Accepter cette candidature
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                  // Reject bid functionality can be added later
-                                  toast({
-                                    title: "Fonctionnalité à venir",
-                                    description: "La fonction de rejet sera disponible prochainement"
-                                  });
-                                }}
-                                data-testid={`button-reject-bid-${bid.id}`}
-                              >
-                                ❌ Rejeter
-                              </Button>
-                            </div>
-                          )}
-                          
-                          {/* Show status for freelancers or when bid is not pending */}
-                          {(bid.status === 'pending' && accountId !== selectedJob.clientWallet) && (
-                            <div className="flex items-center gap-2 mt-2">
-                              <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100">
-                                ⏳ Candidature en attente de réponse
-                              </Badge>
-                            </div>
-                          )}
-                          {bid.status === 'accepted' && (
-                            <div className="flex items-center gap-2 mt-2">
-                              <Badge variant="default" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">
-                                ✅ Candidature acceptée
-                              </Badge>
-                              {selectedJob.status === 'in_progress' && (
-                                <span className="text-sm text-muted-foreground">
-                                  Mission en cours...
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="text-center py-6 text-muted-foreground">
-                      <p>Aucune candidature pour le moment</p>
-                      <p className="text-sm mt-1">Les freelancers intéressés pourront postuler à votre mission</p>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Actions */}
-              <div className="flex gap-3 pt-4 border-t">
-                {/* Escrow funding prompt */}
-                {selectedJob.escrowContract && selectedJob.escrowContract.status === 'pending' && accountId === selectedJob.clientWallet && (
-                  <div className="w-full mb-4 p-4 bg-orange-50 dark:bg-orange-900/20 rounded-lg border border-orange-200 dark:border-orange-800">
-                    <div className="flex items-start gap-3">
-                      <div className="text-orange-600 dark:text-orange-400 mt-0.5">
-                        <Shield className="w-5 h-5" />
-                      </div>
-                      <div className="flex-1">
-                        <h4 className="font-medium text-orange-900 dark:text-orange-100 mb-2">
-                          Dépôt d'escrow requis
-                        </h4>
-                        <p className="text-sm text-orange-700 dark:text-orange-300 mb-3">
-                          Pour sécuriser cette mission, vous devez déposer le montant du budget ({selectedJob.budget} USDC) en escrow.
-                        </p>
-                        <Button
-                          onClick={() => {
-                            setPendingJob({
-                              job: selectedJob,
-                              depositAmount: selectedJob.budget
-                            });
-                            setEscrowModalOpen(true);
-                          }}
-                          className="bg-orange-600 hover:bg-orange-700 text-white"
-                          data-testid="button-fund-escrow"
-                        >
-                          <Shield className="w-4 h-4 mr-2" />
-                          Déposer en escrow
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Delivery and approval actions */}
-                {selectedJob.escrowContract && (selectedJob.escrowContract.status === 'funded' || selectedJob.escrowContract.status === 'pending') && (
-                  <>
-                    {/* Freelancer actions */}
-                    {accountId === selectedJob.escrowContract.freelancerWallet && (
-                      <>
-                        {selectedJob.escrowContract.status === 'funded' ? (
-                          // Escrow is funded - normal workflow
-                          !selectedJob.escrowContract.freelancerDelivered ? (
-                            <Button 
-                              className="flex-1"
-                              onClick={() => handleDeliverWork(selectedJob.id)}
-                              data-testid="button-deliver-work"
-                            >
-                              📦 Marquer comme livré
-                            </Button>
-                          ) : selectedJob.escrowContract.clientApproved && selectedJob.escrowContract.releasedAt ? (
-                            // Work delivered, approved, and funds released
-                            <Button 
-                              variant="outline"
-                              className="flex-1"
-                              disabled
-                              data-testid="text-funds-released"
-                            >
-                              💰 Fonds libérés - Récupérés
-                            </Button>
-                          ) : (
-                            <Button 
-                              variant="outline"
-                              className="flex-1"
-                              disabled
-                              data-testid="text-work-delivered"
-                            >
-                              ✅ Travail livré
-                            </Button>
-                          )
-                        ) : (
-                          // Escrow pending - show waiting message
-                          <Button 
-                            variant="outline"
-                            className="flex-1"
-                            disabled
-                            data-testid="text-awaiting-escrow"
-                          >
-                            ⏳ En attente du dépôt escrow
-                          </Button>
-                        )}
-                      </>
-                    )}
-                    
-                    {/* Client actions */}
-                    {accountId === selectedJob.clientWallet && selectedJob.escrowContract.status === 'funded' && (
-                      <>
-                        {selectedJob.escrowContract.freelancerDelivered && !selectedJob.escrowContract.clientApproved ? (
-                          <Button 
-                            className="flex-1 bg-green-600 hover:bg-green-700"
-                            onClick={() => handleApproveWork(selectedJob.id)}
-                            data-testid="button-approve-work"
-                          >
-                            ✅ Approuver le travail
-                          </Button>
-                        ) : selectedJob.escrowContract.clientApproved ? (
-                          <Button 
-                            variant="outline"
-                            className="flex-1"
-                            disabled
-                            data-testid="text-work-approved"
-                          >
-                            ✅ Travail approuvé {selectedJob.escrowContract.releasedAt ? '- Fonds libérés' : ''}
-                          </Button>
-                        ) : (
-                          <Button 
-                            variant="outline"
-                            className="flex-1"
-                            disabled
-                            data-testid="text-awaiting-delivery"
-                          >
-                            ⏳ En attente de livraison
-                          </Button>
-                        )}
-                      </>
-                    )}
-                  </>
-                )}
-                
-                {/* Default actions for non-escrow or other users */}
-                {(!selectedJob.escrowContract || 
-                  selectedJob.escrowContract.status !== 'funded' || 
-                  (accountId !== selectedJob.clientWallet && 
-                   accountId !== selectedJob.escrowContract.freelancerWallet)) && (
-                  <>
-                    <Button 
-                      className="flex-1" 
-                      data-testid="button-apply-job"
-                      onClick={() => handleApplyForJob(selectedJob)}
-                    >
-                      Postuler à cette mission
-                    </Button>
-                    <Button variant="outline" data-testid="button-contact-client">
-                      Contacter le client
-                    </Button>
-                  </>
-                )}
-              </div>
             </div>
           ) : (
             <div className="flex items-center justify-center py-8">
