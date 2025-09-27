@@ -567,6 +567,8 @@ export default function Marketplace() {
   };
 
   const handleViewJobDetails = (job: Job) => {
+    console.log("🔍 handleViewJobDetails called with job:", job?.id, job?.title);
+    console.log("🔍 Setting selectedJob and opening dialog");
     setSelectedJob(job);
     setIsDetailsDialogOpen(true);
     // Fetch bids when opening job details
@@ -1083,7 +1085,11 @@ export default function Marketplace() {
                         <Button 
                           variant="outline" 
                           className="w-full"
-                          onClick={() => handleViewJobDetails(job)}
+                          onClick={() => {
+                            console.log("🚨 Freelancer button clicked! Job:", job?.id);
+                            alert("Freelancer button clicked! Job ID: " + job?.id);
+                            handleViewJobDetails(job);
+                          }}
                           data-testid={`button-view-job-${job.id}`}
                         >
                           Voir détails
@@ -1453,7 +1459,11 @@ export default function Marketplace() {
                           <Button 
                             variant="outline" 
                             className="w-full"
-                            onClick={() => handleViewJobDetails(job)}
+                            onClick={() => {
+                              console.log("🚨 Button clicked! Job:", job?.id);
+                              alert("Button clicked! Job ID: " + job?.id);
+                              handleViewJobDetails(job);
+                            }}
                             data-testid={`button-view-my-job-${job.id}`}
                           >
                             Voir détails & candidatures
