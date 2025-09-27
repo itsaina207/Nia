@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { AccountId } from "@hashgraph/sdk";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -192,7 +193,7 @@ export default function Marketplace() {
       console.log(`👨‍💻 Freelancer: ${pendingJob.job.clientWallet}`); // Note: This is temporary, should be actual freelancer
       
       const escrowResult = await walletInterface.createEscrowDeposit(
-        pendingJob.job.clientWallet, // Freelancer address (temporary)  
+        AccountId.fromString(pendingJob.job.clientWallet), // Freelancer address (temporary)  
         parseFloat(pendingJob.depositAmount), // Amount in HBAR
         pendingJob.job.id // Job ID
       );
