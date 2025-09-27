@@ -1423,51 +1423,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Process the REAL escrow deposit using Hedera Smart Contract - NO MOCK!
-      console.log(`🔒 Creating REAL smart contract escrow for job ${jobId}`);
+      // Check if user paid with their wallet (REAL HBAR transactions)
+      const { scheduleId, transactionId, userPaid } = req.body;
       
-      // First ensure Hedera connection is working
-      const connectionTest = await hederaService.testHederaConnection();
-      console.log(`✅ Hedera connection verified: ${connectionTest.balance} HBAR`);
-      
-      // Create REAL escrow with smart contract deployment
-      const deadline = Math.floor(Date.now() / 1000) + (30 * 24 * 60 * 60); // 30 days from now
-      const escrowResult = await hederaService.createEscrowWithContract(
-        escrowContract.freelancerWallet || clientWallet, // freelancer address
-        parseFloat(amount), // amount in tokens/HBAR
-        deadline, // deadline timestamp
-        jobId // job identifier
-      );
-
-      if (escrowResult.success) {
-        // Update escrow contract status
+      if (userPaid && scheduleId && transactionId) {
+        // User paid with their own wallet - REAL transaction!
+        console.log(`💰 REAL escrow payment from user wallet: ${clientWallet}`);
+        console.log(`📝 Schedule ID: ${scheduleId}`);
+        console.log(`🔗 Transaction ID: ${transactionId}`);
+        
+        // Update escrow contract with real transaction details
         const updatedContract = await storage.updateEscrowStatus(
           escrowContract.id, 
-          "pending",
+          "funded", // User already paid!
           {
-            transactionId: escrowResult.transactionId,
-            fundedAt: new Date()
+            transactionId: transactionId,
+            scheduleId: scheduleId,
+            fundedAt: new Date(),
+            realPayment: true
           }
         );
 
-        // Update job status to published
+        // Update job status to published since payment is done
         await storage.updateJobStatus(jobId, "open");
 
         res.json({
           success: true,
-          message: "Contrat d'escrow intelligent créé avec succès ! Votre mission est maintenant publiée !",
+          message: "Escrow créé avec votre wallet ! Mission publiée avec succès !",
           escrowContract: updatedContract,
-          transactionId: escrowResult.transactionId,
-          contractId: escrowResult.contractId,
+          transactionId: transactionId,
+          scheduleId: scheduleId,
           amount: parseFloat(amount),
-          status: "pending",
-          nextStep: "Le freelancer peut maintenant postuler. Une fois sélectionné, vous devrez financer le contrat d'escrow."
+          status: "funded",
+          realPayment: true,
+          nextStep: "Votre mission est publiée ! Les freelancers peuvent maintenant postuler."
         });
       } else {
-        res.status(500).json({
-          success: false,
-          error: "Échec du dépôt d'escrow. Vérifiez votre solde et les autorisations de tokens."
-        });
+        // Fallback to old system (should not happen)
+        console.log(`🔒 Fallback: Creating backend escrow for job ${jobId}`);
+        
+        const connectionTest = await hederaService.testHederaConnection();
+        console.log(`✅ Hedera connection verified: ${connectionTest.balance} HBAR`);
+        
+        const deadline = Math.floor(Date.now() / 1000) + (30 * 24 * 60 * 60);
+        const escrowResult = await hederaService.createEscrowWithContract(
+          escrowContract.freelancerWallet || clientWallet,
+          parseFloat(amount),
+          deadline,
+          jobId
+        );
+
+        if (escrowResult.success) {
+          const updatedContract = await storage.updateEscrowStatus(
+            escrowContract.id, 
+            "pending",
+            {
+              transactionId: escrowResult.transactionId,
+              fundedAt: new Date()
+            }
+          );
+
+          await storage.updateJobStatus(jobId, "open");
+
+          res.json({
+            success: true,
+            message: "Escrow backend créé",
+            escrowContract: updatedContract,
+            transactionId: escrowResult.transactionId,
+            amount: parseFloat(amount),
+            status: "pending"
+          });
+        } else {
+          res.status(500).json({
+            success: false,
+            error: "Échec du dépôt d'escrow."
+          });
+        }
       }
     } catch (error: any) {
       console.error("Error processing escrow deposit:", error);

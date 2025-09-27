@@ -254,6 +254,46 @@ class WalletConnectWallet implements WalletInterface {
     }
   }
 
+  // Escrow Management - User pays with their own HBAR
+  async createEscrowDeposit(freelancerAddress: AccountId, amount: number, jobId: string): Promise<{
+    scheduleId: string;
+    transactionId: string;
+  }> {
+    try {
+      const signer = this.getSigner();
+      const accountId = this.getAccountId();
+
+      // Create a transfer transaction for escrow
+      const transferTx = new TransferTransaction()
+        .addHbarTransfer(accountId, new Hbar(-amount))
+        .addHbarTransfer(freelancerAddress, new Hbar(amount))
+        .setTransactionMemo(`Escrow ${jobId}`)
+        .setMaxTransactionFee(new Hbar(5));
+
+      // Create scheduled transaction for escrow
+      const scheduleTx = new ScheduleCreateTransaction()
+        .setScheduledTransaction(transferTx)
+        .setScheduleMemo(`Escrow job ${jobId}`)
+        .setMaxTransactionFee(new Hbar(10));
+
+      await scheduleTx.freezeWithSigner(signer);
+      const txResult = await scheduleTx.executeWithSigner(signer);
+      const receipt = await txResult.getReceipt(hederaClient);
+      
+      if (!receipt.scheduleId) {
+        throw new Error("Failed to create escrow - no schedule ID received");
+      }
+
+      return {
+        scheduleId: receipt.scheduleId.toString(),
+        transactionId: txResult.transactionId.toString()
+      };
+    } catch (error: any) {
+      console.error("WalletConnect escrow creation error:", error);
+      throw error;
+    }
+  }
+
   // Purpose: build contract execute transaction and send to wallet for signing and execution
   // Returns: Promise<TransactionId | null>
   async executeContractFunction(contractId: ContractId, functionName: string, functionParameters: ContractFunctionParameterBuilder, gasLimit: number) {

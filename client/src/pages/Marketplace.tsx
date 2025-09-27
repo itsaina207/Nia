@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { walletConnectWallet } from "@/services/wallets/walletconnect/walletConnectClient";
+import { AccountId } from "@hashgraph/sdk";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -183,29 +185,40 @@ export default function Marketplace() {
   };
 
   const handleEscrowDeposit = async () => {
-    if (!pendingJob) return;
+    if (!pendingJob || !accountId) return;
 
     try {
+      // Use user's wallet to create escrow with their own HBAR
+      console.log(`💰 Creating REAL escrow with user's wallet: ${accountId}`);
+      console.log(`💰 Amount: ${pendingJob.depositAmount} HBAR`);
+      console.log(`👨‍💻 Freelancer: ${pendingJob.job.clientWallet}`); // Note: This is temporary, should be actual freelancer
+      
+      const escrowResult = await walletConnectWallet.createEscrowDeposit(
+        AccountId.fromString(pendingJob.job.clientWallet), // Freelancer address (temporary)
+        parseFloat(pendingJob.depositAmount), // Amount in HBAR
+        pendingJob.job.id // Job ID
+      );
+
+      // Notify backend about the successful escrow
       const response = await fetch("/api/marketplace/escrow/deposit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           jobId: pendingJob.job.id,
-          clientWallet: pendingJob.job.clientWallet,
-          amount: pendingJob.depositAmount
+          clientWallet: accountId,
+          amount: pendingJob.depositAmount,
+          scheduleId: escrowResult.scheduleId,
+          transactionId: escrowResult.transactionId,
+          userPaid: true // Flag indicating user paid with their wallet
         })
       });
-
-      if (!response.ok) {
-        throw new Error("Erreur lors du dépôt d'escrow");
-      }
 
       const result = await response.json();
       
       if (result.success) {
         toast({
-          title: "Dépôt réussi !",
-          description: result.message || "Votre mission est maintenant publiée !",
+          title: "Escrow créé avec votre wallet !",
+          description: `Transaction ID: ${escrowResult.transactionId}`,
         });
         setEscrowModalOpen(false);
         setPendingJob(null);
@@ -216,9 +229,10 @@ export default function Marketplace() {
         throw new Error(result.error);
       }
     } catch (error: any) {
+      console.error("Escrow création error:", error);
       toast({
-        title: "Erreur de dépôt",
-        description: error.message || "Échec du dépôt d'escrow",
+        title: "Erreur de dépôt escrow",
+        description: error.message || "Échec du dépôt. Vérifiez votre solde HBAR.",
         variant: "destructive"
       });
     }
