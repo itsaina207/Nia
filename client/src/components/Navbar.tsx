@@ -32,7 +32,8 @@ export default function Navbar() {
 
   // Show wallet and depositor features only on depositor routes
   const isDepositorRoute = location === '/registration' || location === '/claim-lp-tokens' || location === '/redeem-lp-tokens';
-  const showWalletFeatures = isDepositorRoute || isAdmin;
+  const isMarketplaceRoute = location === '/marketplace';
+  const showWalletFeatures = isDepositorRoute || isMarketplaceRoute || isAdmin;
 
   // Determine which depositor links to show based on registration status and wallet connection
   const showRegistrationLink = location === '/registration' || (location === '/claim-lp-tokens' && accountId && !isAlreadyRegistered);
@@ -198,8 +199,8 @@ export default function Navbar() {
             <>
               {/* Admin button removed from home page since there's already "I am an Admin" card */}
 
-              {/* Only show wallet features on depositor routes */}
-              {isDepositorRoute && (
+              {/* Show wallet features on depositor routes and marketplace */}
+              {(isDepositorRoute || isMarketplaceRoute) && (
                 <>
                   {accountId ? (
                     <div className="flex items-center gap-2">
