@@ -560,7 +560,6 @@ export default function Marketplace() {
   };
 
   const handleViewJobDetails = (job: Job) => {
-    console.log("handleViewJobDetails called with job:", job.id, job.title);
     setSelectedJob(job);
     setIsDetailsDialogOpen(true);
     // Fetch bids when opening job details
@@ -1017,7 +1016,8 @@ export default function Marketplace() {
                             </div>
                           </div>
                           <p className="text-sm mb-3">{bid.message}</p>
-                          {bid.status === 'pending' && selectedJob.status === 'open' && (
+                          {/* Only show accept/reject buttons if current user is the job owner (client) */}
+                          {bid.status === 'pending' && selectedJob.status === 'open' && accountId === selectedJob.clientWallet && (
                             <div className="flex gap-2">
                               <Button
                                 size="sm"
@@ -1040,6 +1040,15 @@ export default function Marketplace() {
                               >
                                 ❌ Rejeter
                               </Button>
+                            </div>
+                          )}
+                          
+                          {/* Show status for freelancers or when bid is not pending */}
+                          {(bid.status === 'pending' && accountId !== selectedJob.clientWallet) && (
+                            <div className="flex items-center gap-2 mt-2">
+                              <Badge variant="secondary" className="bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100">
+                                ⏳ Candidature en attente de réponse
+                              </Badge>
                             </div>
                           )}
                           {bid.status === 'accepted' && (
