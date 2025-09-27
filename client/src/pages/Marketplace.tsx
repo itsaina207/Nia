@@ -1002,38 +1002,73 @@ export default function Marketplace() {
                 </div>
               </div>
 
-              {/* Bids Section - Only show for job owner */}
-              {selectedJob.clientWallet === accountId && jobBids.length > 0 && (
+              {/* Bids Section - Always show for job owner */}
+              {selectedJob.clientWallet === accountId && (
                 <div>
                   <h3 className="font-semibold mb-3">Candidatures ({jobBids.length})</h3>
-                  <div className="space-y-3">
-                    {jobBids.map((bid: any) => (
-                      <div key={bid.id} className="bg-muted/30 p-4 rounded-lg border">
-                        <div className="flex justify-between items-start mb-2">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium">Freelancer:</span>
-                            <span className="font-mono text-sm">{bid.freelancerWallet}</span>
-                            <Badge variant={bid.status === 'accepted' ? 'default' : 'secondary'}>
-                              {bid.status}
-                            </Badge>
+                  {jobBids.length > 0 ? (
+                    <div className="space-y-3">
+                      {jobBids.map((bid: any) => (
+                        <div key={bid.id} className="bg-muted/30 p-4 rounded-lg border">
+                          <div className="flex justify-between items-start mb-2">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium">Freelancer:</span>
+                              <span className="font-mono text-sm">{bid.freelancerWallet}</span>
+                              <Badge variant={bid.status === 'accepted' ? 'default' : 'secondary'}>
+                                {bid.status === 'pending' ? 'En attente' : bid.status === 'accepted' ? 'Acceptée' : bid.status}
+                              </Badge>
+                            </div>
+                            <div className="text-right">
+                              <div className="text-sm text-muted-foreground">Durée: {bid.estimatedDuration}</div>
+                            </div>
                           </div>
-                          <div className="text-right">
-                            <div className="text-sm text-muted-foreground">Durée: {bid.estimatedDuration}</div>
-                          </div>
+                          <p className="text-sm mb-3">{bid.message}</p>
+                          {bid.status === 'pending' && selectedJob.status === 'open' && (
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                onClick={() => handleAcceptBid(bid.id, bid.freelancerWallet)}
+                                data-testid={`button-accept-bid-${bid.id}`}
+                              >
+                                ✅ Accepter cette candidature
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  // Reject bid functionality can be added later
+                                  toast({
+                                    title: "Fonctionnalité à venir",
+                                    description: "La fonction de rejet sera disponible prochainement"
+                                  });
+                                }}
+                                data-testid={`button-reject-bid-${bid.id}`}
+                              >
+                                ❌ Rejeter
+                              </Button>
+                            </div>
+                          )}
+                          {bid.status === 'accepted' && (
+                            <div className="flex items-center gap-2 mt-2">
+                              <Badge variant="default" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100">
+                                ✅ Candidature acceptée
+                              </Badge>
+                              {selectedJob.status === 'in_progress' && (
+                                <span className="text-sm text-muted-foreground">
+                                  Mission en cours...
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
-                        <p className="text-sm mb-3">{bid.message}</p>
-                        {bid.status === 'pending' && selectedJob.status === 'open' && (
-                          <Button
-                            size="sm"
-                            onClick={() => handleAcceptBid(bid.id, bid.freelancerWallet)}
-                            data-testid={`button-accept-bid-${bid.id}`}
-                          >
-                            Accepter cette candidature
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-6 text-muted-foreground">
+                      <p>Aucune candidature pour le moment</p>
+                      <p className="text-sm mt-1">Les freelancers intéressés pourront postuler à votre mission</p>
+                    </div>
+                  )}
                 </div>
               )}
 
