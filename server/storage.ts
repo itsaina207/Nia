@@ -835,7 +835,8 @@ class DbStorage implements IStorage {
         fundedAt: escrowContracts.fundedAt,
         releasedAt: escrowContracts.releasedAt,
         freelancerDelivered: escrowContracts.freelancerDelivered,
-        clientApproved: escrowContracts.clientApproved
+        clientApproved: escrowContracts.clientApproved,
+        freelancerWallet: escrowContracts.freelancerWallet
       }
     })
     .from(jobs)
