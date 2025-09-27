@@ -64,7 +64,7 @@ export interface IStorage {
   getJobs(categoryId?: string, status?: string): Promise<Job[]>;
   getJobById(id: string): Promise<Job | undefined>;
   getJobsByClient(clientWallet: string): Promise<Job[]>;
-  updateJobStatus(id: string, status: string, selectedBidId?: string): Promise<Job | undefined>;
+  updateJobStatus(id: string, status: string, selectedBidId?: string, escrowContractId?: string): Promise<Job | undefined>;
   
   // Marketplace methods - Bids
   createBid(bid: InsertBid): Promise<Bid>;
@@ -865,10 +865,13 @@ class DbStorage implements IStorage {
       .orderBy(desc(jobs.createdAt));
   }
 
-  async updateJobStatus(id: string, status: string, selectedBidId?: string): Promise<Job | undefined> {
+  async updateJobStatus(id: string, status: string, selectedBidId?: string, escrowContractId?: string): Promise<Job | undefined> {
     const updates: any = { status, updatedAt: new Date() };
     if (selectedBidId) {
       updates.selectedBidId = selectedBidId;
+    }
+    if (escrowContractId) {
+      updates.escrowContractId = escrowContractId;
     }
     
     const result = await this.db.update(jobs)

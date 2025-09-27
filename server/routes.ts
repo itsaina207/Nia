@@ -1516,13 +1516,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ success: false, error: "Status is required" });
       }
       
-      const job = await storage.updateJobStatus(id, status, selectedBidId);
-      
-      if (!job) {
-        return res.status(404).json({ success: false, error: "Job not found" });
+      // If accepting a bid, ensure escrow contract is linked to the job
+      if (status === "in_progress" && selectedBidId) {
+        const existingEscrow = await storage.getEscrowContractByJob(id);
+        if (existingEscrow) {
+          // Update job with escrow contract ID
+          const job = await storage.updateJobStatus(id, status, selectedBidId, existingEscrow.id);
+          if (!job) {
+            return res.status(404).json({ success: false, error: "Job not found" });
+          }
+          res.json({ success: true, job });
+        } else {
+          // No escrow found, update without escrow
+          const job = await storage.updateJobStatus(id, status, selectedBidId);
+          if (!job) {
+            return res.status(404).json({ success: false, error: "Job not found" });
+          }
+          res.json({ success: true, job });
+        }
+      } else {
+        // Normal status update
+        const job = await storage.updateJobStatus(id, status, selectedBidId);
+        if (!job) {
+          return res.status(404).json({ success: false, error: "Job not found" });
+        }
+        res.json({ success: true, job });
       }
-      
-      res.json({ success: true, job });
     } catch (error: any) {
       console.error("Error updating job status:", error);
       res.status(500).json({ success: false, error: error.message });
