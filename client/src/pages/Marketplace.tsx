@@ -99,6 +99,7 @@ export default function Marketplace() {
   const [isBidDialogOpen, setIsBidDialogOpen] = useState(false);
   const [selectedJobForBid, setSelectedJobForBid] = useState<Job | null>(null);
   const [jobBids, setJobBids] = useState<any[]>([]);
+  const [isLoadingBids, setIsLoadingBids] = useState(false);
   const [escrowModalOpen, setEscrowModalOpen] = useState(false);
   const [pendingJob, setPendingJob] = useState<any>(null);
   const [isDepositing, setIsDepositing] = useState(false);
@@ -474,6 +475,7 @@ export default function Marketplace() {
 
   // Fetch bids for selected job
   const fetchJobBids = async (jobId: string) => {
+    setIsLoadingBids(true);
     try {
       console.log("Fetching bids for job:", jobId);
       const response = await fetch(`/api/marketplace/bids/job/${jobId}`);
@@ -488,6 +490,8 @@ export default function Marketplace() {
     } catch (error) {
       console.error("Error fetching bids:", error);
       setJobBids([]);
+    } finally {
+      setIsLoadingBids(false);
     }
   };
 
@@ -568,11 +572,14 @@ export default function Marketplace() {
   const handleViewJobDetails = (job: Job) => {
     console.log("handleViewJobDetails called with job:", job.id, job.title);
     setSelectedJob(job);
-    setIsDetailsDialogOpen(true);
-    // Fetch bids when opening job details
+    // Fetch bids before opening dialog to ensure data is loaded
     if (job.id) {
       fetchJobBids(job.id);
     }
+    // Small delay to ensure state is updated
+    setTimeout(() => {
+      setIsDetailsDialogOpen(true);
+    }, 100);
   };
 
   if (categoriesLoading) {
@@ -875,19 +882,25 @@ export default function Marketplace() {
       </Dialog>
 
       {/* Job Details Dialog */}
-      <Dialog open={isDetailsDialogOpen} onOpenChange={setIsDetailsDialogOpen}>
+      <Dialog open={isDetailsDialogOpen} onOpenChange={(open) => {
+        console.log("Dialog onOpenChange called with:", open);
+        setIsDetailsDialogOpen(open);
+        if (!open) {
+          // Clear state when closing
+          setSelectedJob(null);
+          setJobBids([]);
+        }
+      }}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto" aria-describedby="job-details-description">
           <DialogHeader>
-            <DialogTitle>{selectedJob?.title}</DialogTitle>
+            <DialogTitle>{selectedJob?.title || "Détails de la mission"}</DialogTitle>
           </DialogHeader>
-          
-          {console.log("Rendering Dialog - isDetailsDialogOpen:", isDetailsDialogOpen, "selectedJob:", selectedJob?.id)}
           
           <p id="job-details-description" className="text-sm text-muted-foreground mb-4">
             Détails complets de la mission et informations pour postuler.
           </p>
 
-          {selectedJob && (
+          {selectedJob ? (
             <div className="space-y-6">
               {/* Job Info */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1007,7 +1020,12 @@ export default function Marketplace() {
               {/* Bids Section - Always show for job owner */}
               {selectedJob.clientWallet === accountId && (
                 <div>
-                  <h3 className="font-semibold mb-3">Candidatures ({jobBids.length})</h3>
+                  <h3 className="font-semibold mb-3">
+                    Candidatures ({jobBids.length})
+                    {jobBids.length === 0 && (
+                      <span className="text-sm text-muted-foreground ml-2">(Chargement...)</span>
+                    )}
+                  </h3>
                   {jobBids.length > 0 ? (
                     <div className="space-y-3">
                       {jobBids.map((bid: any) => (
@@ -1223,6 +1241,10 @@ export default function Marketplace() {
                   </>
                 )}
               </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center py-8">
+              <p className="text-muted-foreground">Chargement des détails de la mission...</p>
             </div>
           )}
         </DialogContent>
