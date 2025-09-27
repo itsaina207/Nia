@@ -63,6 +63,15 @@ const createJobFormSchema = z.object({
 
 type CreateJobFormData = z.infer<typeof createJobFormSchema>;
 
+// Form schema for creating bids
+const createBidFormSchema = z.object({
+  proposedPrice: z.string().min(1, "Prix proposé requis"),
+  message: z.string().min(10, "Message doit faire au moins 10 caractères"),
+  estimatedDuration: z.string().min(1, "Durée estimée requise"),
+});
+
+type CreateBidFormData = z.infer<typeof createBidFormSchema>;
+
 // Helper function to create Hedera explorer links
 const getExplorerLink = (type: 'transaction' | 'account' | 'schedule', id: string) => {
   const baseUrl = 'https://hashscan.io/testnet';
@@ -87,6 +96,9 @@ export default function Marketplace() {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false);
+  const [isBidDialogOpen, setIsBidDialogOpen] = useState(false);
+  const [selectedJobForBid, setSelectedJobForBid] = useState<Job | null>(null);
+  const [jobBids, setJobBids] = useState<any[]>([]);
   const [escrowModalOpen, setEscrowModalOpen] = useState(false);
   const [pendingJob, setPendingJob] = useState<any>(null);
   const [isDepositing, setIsDepositing] = useState(false);
@@ -117,6 +129,16 @@ export default function Marketplace() {
       deadline: "",
       clientWallet: accountId || "", // Use connected wallet
       status: "open"
+    }
+  });
+
+  // Form for creating bids
+  const createBidForm = useForm<CreateBidFormData>({
+    resolver: zodResolver(createBidFormSchema),
+    defaultValues: {
+      proposedPrice: "",
+      message: "",
+      estimatedDuration: "",
     }
   });
 
@@ -380,9 +402,159 @@ export default function Marketplace() {
     }
   };
 
+  // Handle apply for job action
+  const handleApplyForJob = async (job: Job) => {
+    if (!accountId) {
+      toast({
+        title: "Wallet Required",
+        description: "Please connect your wallet to apply for jobs",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    if (accountId === job.clientWallet) {
+      toast({
+        title: "Action non autorisée", 
+        description: "Vous ne pouvez pas postuler à votre propre mission",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setSelectedJobForBid(job);
+    setIsBidDialogOpen(true);
+  };
+
+  // Handle create bid submission
+  const handleCreateBid = async (data: CreateBidFormData) => {
+    if (!selectedJobForBid || !accountId) return;
+
+    try {
+      const response = await fetch("/api/marketplace/bids", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          jobId: selectedJobForBid.id,
+          freelancerWallet: accountId,
+          proposedPrice: data.proposedPrice,
+          message: data.message,
+          estimatedDuration: data.estimatedDuration
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error("Erreur lors de la candidature");
+      }
+
+      const result = await response.json();
+      
+      if (result.success) {
+        toast({
+          title: "Candidature envoyée !",
+          description: "Votre candidature a été envoyée au client"
+        });
+        setIsBidDialogOpen(false);
+        createBidForm.reset();
+        
+        // Refresh jobs data
+        queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
+      } else {
+        throw new Error(result.error);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Erreur",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Fetch bids for selected job
+  const fetchJobBids = async (jobId: string) => {
+    try {
+      const response = await fetch(`/api/marketplace/bids/job/${jobId}`);
+      const result = await response.json();
+      if (result.success) {
+        setJobBids(result.bids || []);
+      }
+    } catch (error) {
+      console.error("Error fetching bids:", error);
+    }
+  };
+
+  // Handle accept bid
+  const handleAcceptBid = async (bidId: string, freelancerWallet: string) => {
+    if (!selectedJob) return;
+
+    try {
+      // Update bid status to accepted
+      const bidResponse = await fetch(`/api/marketplace/bids/${bidId}/status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "accepted" })
+      });
+
+      if (!bidResponse.ok) {
+        throw new Error("Erreur lors de l'acceptation de la candidature");
+      }
+
+      // Update job status and assign freelancer
+      const jobResponse = await fetch(`/api/marketplace/jobs/${selectedJob.id}/status`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          status: "in_progress",
+          selectedBidId: bidId
+        })
+      });
+
+      if (!jobResponse.ok) {
+        throw new Error("Erreur lors de la mise à jour de la mission");
+      }
+
+      // Update escrow contract with freelancer
+      if (selectedJob.escrowContract) {
+        const escrowResponse = await fetch(`/api/marketplace/escrow/${selectedJob.escrowContract.id}/status`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ 
+            status: selectedJob.escrowContract.status,
+            freelancerWallet: freelancerWallet
+          })
+        });
+
+        if (!escrowResponse.ok) {
+          console.warn("Could not update escrow contract");
+        }
+      }
+
+      toast({
+        title: "Candidature acceptée !",
+        description: "Le freelancer a été assigné à la mission"
+      });
+
+      // Refresh data
+      queryClient.invalidateQueries({ queryKey: ["/api/marketplace/jobs"] });
+      fetchJobBids(selectedJob.id);
+
+    } catch (error: any) {
+      toast({
+        title: "Erreur",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  };
+
   const handleViewJobDetails = (job: Job) => {
     setSelectedJob(job);
     setIsDetailsDialogOpen(true);
+    // Fetch bids when opening job details
+    if (job.id) {
+      fetchJobBids(job.id);
+    }
   };
 
   if (categoriesLoading) {
@@ -959,6 +1131,42 @@ export default function Marketplace() {
                 </div>
               </div>
 
+              {/* Bids Section - Only show for job owner */}
+              {selectedJob.clientWallet === accountId && jobBids.length > 0 && (
+                <div>
+                  <h3 className="font-semibold mb-3">Candidatures ({jobBids.length})</h3>
+                  <div className="space-y-3">
+                    {jobBids.map((bid: any) => (
+                      <div key={bid.id} className="bg-muted/30 p-4 rounded-lg border">
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">Freelancer:</span>
+                            <span className="font-mono text-sm">{bid.freelancerWallet}</span>
+                            <Badge variant={bid.status === 'accepted' ? 'default' : 'secondary'}>
+                              {bid.status}
+                            </Badge>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-semibold text-primary">{bid.proposedPrice} USDC</div>
+                            <div className="text-sm text-muted-foreground">{bid.estimatedDuration}</div>
+                          </div>
+                        </div>
+                        <p className="text-sm mb-3">{bid.message}</p>
+                        {bid.status === 'pending' && selectedJob.status === 'open' && (
+                          <Button
+                            size="sm"
+                            onClick={() => handleAcceptBid(bid.id, bid.freelancerWallet)}
+                            data-testid={`button-accept-bid-${bid.id}`}
+                          >
+                            Accepter cette candidature
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Actions */}
               <div className="flex gap-3 pt-4 border-t">
                 {/* Early Release Actions - for delivery and approval */}
@@ -1029,7 +1237,11 @@ export default function Marketplace() {
                   (accountId !== selectedJob.clientWallet && 
                    accountId !== selectedJob.escrowContract.freelancerWallet)) && (
                   <>
-                    <Button className="flex-1" data-testid="button-apply-job">
+                    <Button 
+                      className="flex-1" 
+                      data-testid="button-apply-job"
+                      onClick={() => handleApplyForJob(selectedJob)}
+                    >
                       Postuler à cette mission
                     </Button>
                     <Button variant="outline" data-testid="button-contact-client">
@@ -1040,6 +1252,100 @@ export default function Marketplace() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Bid Creation Dialog */}
+      <Dialog open={isBidDialogOpen} onOpenChange={setIsBidDialogOpen}>
+        <DialogContent className="max-w-2xl" aria-describedby="bid-creation-description">
+          <DialogHeader>
+            <DialogTitle>Postuler à la mission</DialogTitle>
+          </DialogHeader>
+          
+          <p id="bid-creation-description" className="text-sm text-muted-foreground mb-4">
+            Présentez votre candidature pour cette mission.
+          </p>
+
+          {selectedJobForBid && (
+            <div className="mb-6 p-4 bg-muted/50 rounded-lg">
+              <h4 className="font-medium mb-2">{selectedJobForBid.title}</h4>
+              <div className="text-sm text-muted-foreground">
+                <span>Budget initial: </span>
+                <span className="font-semibold text-primary">{selectedJobForBid.budget} USDC</span>
+              </div>
+            </div>
+          )}
+          
+          <Form {...createBidForm}>
+            <form onSubmit={createBidForm.handleSubmit(handleCreateBid)} className="space-y-6">
+              <FormField
+                control={createBidForm.control}
+                name="proposedPrice"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Prix proposé (USDC)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        type="number" 
+                        placeholder="Votre prix en USDC"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={createBidForm.control}
+                name="estimatedDuration"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Durée estimée</FormLabel>
+                    <FormControl>
+                      <Input 
+                        placeholder="Ex: 2 semaines, 5 jours..."
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              
+              <FormField
+                control={createBidForm.control}
+                name="message"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Message de candidature</FormLabel>
+                    <FormControl>
+                      <Textarea 
+                        placeholder="Présentez-vous et expliquez pourquoi vous êtes le bon choix pour cette mission..."
+                        className="min-h-[120px]"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="flex gap-3 pt-4">
+                <Button type="submit" className="flex-1" data-testid="button-submit-bid">
+                  Envoyer ma candidature
+                </Button>
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => setIsBidDialogOpen(false)}
+                  data-testid="button-cancel-bid"
+                >
+                  Annuler
+                </Button>
+              </div>
+            </form>
+          </Form>
         </DialogContent>
       </Dialog>
 
