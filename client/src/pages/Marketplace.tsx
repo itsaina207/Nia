@@ -630,7 +630,7 @@ export default function Marketplace() {
 
       {/* Escrow Deposit Modal */}
       <Dialog open={escrowModalOpen} onOpenChange={setEscrowModalOpen}>
-        <DialogContent className="max-w-md" aria-describedby="escrow-description">
+        <DialogContent className="max-w-lg w-[90vw] max-h-[90vh] overflow-y-auto" aria-describedby="escrow-description">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Shield className="w-5 h-5 text-orange-500" />
@@ -646,19 +646,19 @@ export default function Marketplace() {
             
             {pendingJob && (
               <div className="bg-muted p-4 rounded-lg space-y-2">
-                <div className="flex justify-between">
-                  <span className="font-medium">Mission:</span>
-                  <span className="text-sm">{pendingJob.job.title}</span>
+                <div className="flex justify-between items-start gap-2">
+                  <span className="font-medium shrink-0">Mission:</span>
+                  <span className="text-sm text-right break-words">{pendingJob.job.title}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span className="font-medium">Montant à déposer:</span>
-                  <span className="text-lg font-bold text-green-600">
+                <div className="flex justify-between items-center gap-2">
+                  <span className="font-medium shrink-0">Montant à déposer:</span>
+                  <span className="text-lg font-bold text-green-600 shrink-0">
                     {pendingJob.depositAmount} USDC
                   </span>
                 </div>
-                <div className="flex justify-between text-sm text-muted-foreground">
-                  <span>Wallet client:</span>
-                  <span className="font-mono">{pendingJob.job.clientWallet}</span>
+                <div className="flex justify-between items-center gap-2 text-sm text-muted-foreground">
+                  <span className="shrink-0">Wallet client:</span>
+                  <span className="font-mono text-right break-all">{pendingJob.job.clientWallet}</span>
                 </div>
               </div>
             )}
