@@ -313,9 +313,7 @@ export class MemStorage implements IStorage {
       ...insertClaim,
       id,
       status: insertClaim.status ?? "pending",
-      walletAddress: null,
       transactionId: null,
-      claimedAt: null,
       createdAt: new Date() 
     };
     this.mgaClaims.set(id, claim);
@@ -338,9 +336,7 @@ export class MemStorage implements IStorage {
     const claim = this.mgaClaims.get(id);
     if (claim) {
       claim.status = "claimed";
-      claim.walletAddress = walletAddress;
       claim.transactionId = transactionId;
-      claim.claimedAt = new Date();
       this.mgaClaims.set(id, claim);
       return claim;
     }
@@ -348,8 +344,18 @@ export class MemStorage implements IStorage {
   }
 
   async getMgaClaimsByWallet(walletAddress: string): Promise<MgaClaim[]> {
+    // Since mga_claims doesn't have walletAddress column anymore,
+    // we need to find claims through the registration phone number
+    const registration = Array.from(this.registrations.values()).find(
+      (reg) => reg.walletAddress === walletAddress
+    );
+    
+    if (!registration) {
+      return [];
+    }
+    
     return Array.from(this.mgaClaims.values()).filter(
-      (claim) => claim.walletAddress === walletAddress
+      (claim) => claim.phoneNumber === registration.phoneNumber
     ).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
@@ -809,9 +815,7 @@ class DbStorage implements IStorage {
     const result = await this.db.update(mgaClaims)
       .set({ 
         status: "claimed",
-        walletAddress,
-        transactionId,
-        claimedAt: sql`NOW()`
+        transactionId
       })
       .where(eq(mgaClaims.id, id))
       .returning();
@@ -819,8 +823,18 @@ class DbStorage implements IStorage {
   }
 
   async getMgaClaimsByWallet(walletAddress: string): Promise<MgaClaim[]> {
+    // Since mga_claims doesn't have walletAddress column anymore,
+    // we need to find claims through the registration phone number
+    const registration = await this.db.select().from(registrations)
+      .where(eq(registrations.walletAddress, walletAddress))
+      .limit(1);
+    
+    if (!registration[0]) {
+      return [];
+    }
+    
     return await this.db.select().from(mgaClaims)
-      .where(eq(mgaClaims.walletAddress, walletAddress))
+      .where(eq(mgaClaims.phoneNumber, registration[0].phoneNumber))
       .orderBy(desc(mgaClaims.createdAt));
   }
 

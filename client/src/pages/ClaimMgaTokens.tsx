@@ -17,9 +17,7 @@ interface MgaClaim {
   mgaAmount: string;
   mgaTokenId: string;
   status: string;
-  walletAddress?: string | null;
   transactionId?: string | null;
-  claimedAt?: string | null;
   createdAt: string;
 }
 
@@ -400,12 +398,6 @@ export default function ClaimMgaTokens() {
                     <p className="text-sm text-gray-600">Créé le</p>
                     <p className="font-medium">{new Date(claim.createdAt).toLocaleDateString()}</p>
                   </div>
-                  {claim.claimedAt && (
-                    <div>
-                      <p className="text-sm text-gray-600">Réclamé le</p>
-                      <p className="font-medium">{new Date(claim.claimedAt).toLocaleDateString()}</p>
-                    </div>
-                  )}
                 </div>
 
                 {claim.transactionId && (

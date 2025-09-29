@@ -145,9 +145,7 @@ export const mgaClaims = pgTable("mga_claims", {
   mgaAmount: text("mga_amount").notNull(), // Amount of MGA tokens available to claim
   mgaTokenId: varchar("mga_token_id").notNull(), // MGA token ID
   status: text("status").notNull().default("pending"), // pending, claimed
-  walletAddress: text("wallet_address").references(() => registrations.walletAddress), // Set when claimed
   transactionId: text("minted_transaction_id"), // Hedera transaction ID when claimed
-  claimedAt: timestamp("claimed_at"), // When it was claimed
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
