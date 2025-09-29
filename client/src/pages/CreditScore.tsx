@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { TrendingUp, Clock, User, MessageSquare, RefreshCw, BarChart } from "lucide-react";
+import ClassificationBadge from "@/components/ClassificationBadge";
 
 interface CreditScore {
   id: string;
@@ -12,6 +13,12 @@ interface CreditScore {
   time: string;
   message: string;
   createdAt: string;
+  // Classification fields
+  category?: string | null;
+  subcategory?: string | null;
+  isFinancial?: boolean | null;
+  creditScore?: number | null;
+  extractedData?: string | null;
 }
 
 interface CreditScoresResponse {
@@ -169,7 +176,7 @@ export default function CreditScore() {
                       className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
                       data-testid={`credit-score-entry-${creditScore.id}`}
                     >
-                      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                      <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
                         {/* Sender */}
                         <div className="flex items-center gap-2">
                           <User className="w-4 h-4 text-muted-foreground" />
@@ -181,23 +188,17 @@ export default function CreditScore() {
                           </div>
                         </div>
 
-                        {/* Score */}
+                        {/* Classification */}
                         <div className="flex items-center gap-2">
-                          <TrendingUp className="w-4 h-4 text-muted-foreground" />
                           <div>
-                            {scoreData ? (
-                              <Badge 
-                                variant={getScoreBadgeVariant(scoreData.score, scoreData.maxScore)}
-                                data-testid={`text-score-${creditScore.id}`}
-                              >
-                                {scoreData.score}/{scoreData.maxScore}
-                              </Badge>
-                            ) : (
-                              <Badge variant="outline" data-testid={`text-score-${creditScore.id}`}>
-                                N/A
-                              </Badge>
-                            )}
-                            <p className="text-xs text-muted-foreground mt-1">Score</p>
+                            <ClassificationBadge
+                              category={creditScore.category}
+                              subcategory={creditScore.subcategory}
+                              isFinancial={creditScore.isFinancial}
+                              creditScore={creditScore.creditScore}
+                              size="sm"
+                            />
+                            <p className="text-xs text-muted-foreground mt-1">Classification</p>
                           </div>
                         </div>
 
@@ -220,6 +221,29 @@ export default function CreditScore() {
                               {formatDate(creditScore.createdAt)}
                             </p>
                             <p className="text-xs text-muted-foreground">Reçu le</p>
+                          </div>
+                        </div>
+
+                        {/* Extracted Data */}
+                        <div className="flex items-center gap-2">
+                          <BarChart className="w-4 h-4 text-muted-foreground" />
+                          <div>
+                            {creditScore.extractedData && (() => {
+                              try {
+                                const data = JSON.parse(creditScore.extractedData);
+                                const amount = data.amount;
+                                const balance = data.balance;
+                                return (
+                                  <div className="text-sm">
+                                    {amount && <p>Montant: {amount} AR</p>}
+                                    {balance && <p>Solde: {balance} AR</p>}
+                                  </div>
+                                );
+                              } catch {
+                                return <p className="text-sm text-muted-foreground">-</p>;
+                              }
+                            })()}
+                            <p className="text-xs text-muted-foreground mt-1">Données</p>
                           </div>
                         </div>
 
