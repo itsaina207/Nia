@@ -1,0 +1,504 @@
+import { useState, useEffect } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { useToast } from "@/hooks/use-toast";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle } from "lucide-react";
+import { useWalletInterface } from "../services/wallets/useWalletInterface";
+
+interface MgaClaim {
+  id: string;
+  paymentLogId: string;
+  phoneNumber: string;
+  amount: string;
+  status: string;
+  walletAddress?: string | null;
+  transactionId?: string | null;
+  claimedAt?: string | null;
+  createdAt: string;
+}
+
+interface Registration {
+  id: string;
+  walletAddress: string;
+  hederaAccountId?: string | null;
+  phoneNumber: string;
+  createdAt: string;
+}
+
+export default function ClaimMgaTokens() {
+  const { toast } = useToast();
+  const { accountId, walletInterface } = useWalletInterface();
+  const [mgaClaims, setMgaClaims] = useState<MgaClaim[]>([]);
+  const [registration, setRegistration] = useState<Registration | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [claimingTokenIds, setClaimingTokenIds] = useState<Set<string>>(new Set());
+  const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
+  const [hederaAccountInput, setHederaAccountInput] = useState("");
+  const [isUpdatingAccount, setIsUpdatingAccount] = useState(false);
+  const [associationDialogOpen, setAssociationDialogOpen] = useState(false);
+  const [associationInstructions, setAssociationInstructions] = useState<{
+    tokenId: string;
+    accountId: string;
+    instructions: string[];
+  } | null>(null);
+
+  const checkRegistrationAndFetchClaims = async () => {
+    if (!accountId) {
+      setIsLoading(false);
+      return;
+    }
+
+    try {
+      // Check if wallet is registered
+      const regResponse = await fetch(`/api/registrations/wallet/${accountId}`);
+      const regResult = await regResponse.json();
+
+      if (!regResult.success || !regResult.isRegistered) {
+        setRegistration(null);
+        setMgaClaims([]);
+        setIsLoading(false);
+        return;
+      }
+
+      setRegistration(regResult.registration);
+
+      // Fetch MGA claims for this phone number
+      const claimsResponse = await fetch(`/api/mga-claims/phone/${regResult.registration.phoneNumber}`);
+      const claimsResult = await claimsResponse.json();
+
+      if (claimsResult.success) {
+        setMgaClaims(claimsResult.claims);
+      } else {
+        setMgaClaims([]);
+      }
+    } catch (error: any) {
+      console.error("Error fetching data:", error);
+      toast({
+        title: "Erreur",
+        description: "Impossible de charger les données",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const refreshData = async () => {
+    setIsRefreshing(true);
+    await checkRegistrationAndFetchClaims();
+    setIsRefreshing(false);
+  };
+
+  useEffect(() => {
+    checkRegistrationAndFetchClaims();
+  }, [accountId]);
+
+  const claimMgaTokens = async (claimId: string) => {
+    if (!accountId || !registration) {
+      toast({
+        title: "Erreur",
+        description: "Wallet non connecté ou non enregistré",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setClaimingTokenIds(prev => new Set(Array.from(prev).concat(claimId)));
+
+    try {
+      const response = await fetch("/api/mga-claims/claim", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          claimId,
+          walletAddress: accountId,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (response.ok && result.success) {
+        toast({
+          title: "Succès !",
+          description: result.message,
+        });
+        
+        // Refresh data to show updated status
+        await refreshData();
+      } else {
+        if (result.associationRequired) {
+          setAssociationInstructions({
+            tokenId: result.tokenId,
+            accountId: result.accountId,
+            instructions: result.instructions
+          });
+          setAssociationDialogOpen(true);
+        } else {
+          throw new Error(result.error || "Échec du claim");
+        }
+      }
+    } catch (error: any) {
+      console.error("Claim error:", error);
+      toast({
+        title: "Erreur de claim",
+        description: error.message || "Impossible de claim les tokens MGA",
+        variant: "destructive",
+      });
+    } finally {
+      setClaimingTokenIds(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(claimId);
+        return newSet;
+      });
+    }
+  };
+
+  const updateHederaAccount = async () => {
+    if (!accountId || !hederaAccountInput.trim()) return;
+
+    setIsUpdatingAccount(true);
+
+    try {
+      const response = await fetch(`/api/registrations/${accountId}/hedera-account`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          hederaAccountId: hederaAccountInput.trim(),
+        }),
+      });
+
+      const result = await response.json();
+
+      if (response.ok && result.success) {
+        toast({
+          title: "Succès !",
+          description: "Account ID Hedera mis à jour avec succès",
+        });
+        setUpdateDialogOpen(false);
+        setHederaAccountInput("");
+        await refreshData(); // Refresh to get updated registration
+      } else {
+        throw new Error(result.error || "Échec de la mise à jour");
+      }
+    } catch (error: any) {
+      console.error("Update error:", error);
+      toast({
+        title: "Erreur de mise à jour",
+        description: error.message || "Impossible de mettre à jour l'Account ID Hedera",
+        variant: "destructive",
+      });
+    } finally {
+      setIsUpdatingAccount(false);
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case "pending":
+        return <Badge variant="secondary" className="flex items-center gap-1">
+          <Clock className="h-3 w-3" />
+          En attente
+        </Badge>;
+      case "claimed":
+        return <Badge variant="default" className="flex items-center gap-1 bg-green-600">
+          <CheckCircle className="h-3 w-3" />
+          Réclamé
+        </Badge>;
+      default:
+        return <Badge variant="destructive" className="flex items-center gap-1">
+          <XCircle className="h-3 w-3" />
+          {status}
+        </Badge>;
+    }
+  };
+
+  const totalClaimableAmount = mgaClaims
+    .filter(claim => claim.status === "pending")
+    .reduce((sum, claim) => sum + parseInt(claim.amount), 0);
+
+  const totalClaimedAmount = mgaClaims
+    .filter(claim => claim.status === "claimed")
+    .reduce((sum, claim) => sum + parseInt(claim.amount), 0);
+
+  if (isLoading) {
+    return (
+      <div className="container mx-auto p-6 space-y-6">
+        <div className="flex items-center justify-center p-8">
+          <RefreshCw className="h-8 w-8 animate-spin" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!accountId) {
+    return (
+      <div className="container mx-auto p-6">
+        <Card>
+          <CardContent className="p-6 text-center">
+            <Wallet className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+            <h3 className="text-lg font-semibold mb-2">Wallet Non Connecté</h3>
+            <p className="text-gray-600 mb-4">
+              Veuillez connecter votre wallet pour voir vos claims MGA.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!registration) {
+    return (
+      <div className="container mx-auto p-6">
+        <Card>
+          <CardContent className="p-6 text-center">
+            <Smartphone className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+            <h3 className="text-lg font-semibold mb-2">Wallet Non Enregistré</h3>
+            <p className="text-gray-600 mb-4">
+              Votre wallet n'est pas encore enregistré. Veuillez vous enregistrer d'abord pour accéder à vos claims MGA.
+            </p>
+            <Button onClick={() => window.location.href = '/registration'} data-testid="button-go-to-registration">
+              Aller à l'enregistrement
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Réclamer mes tokens MGA</h1>
+          <p className="text-gray-600">
+            Gérez vos claims de tokens MGA associés à votre numéro : {registration.phoneNumber}
+          </p>
+        </div>
+        <Button 
+          onClick={refreshData} 
+          disabled={isRefreshing}
+          variant="outline"
+          data-testid="button-refresh-data"
+        >
+          <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+          Actualiser
+        </Button>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <Card>
+          <CardContent className="p-6 text-center">
+            <Coins className="h-8 w-8 mx-auto mb-2 text-blue-600" />
+            <h3 className="text-2xl font-bold">{totalClaimableAmount.toLocaleString()}</h3>
+            <p className="text-sm text-gray-600">MGA disponibles</p>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-6 text-center">
+            <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-600" />
+            <h3 className="text-2xl font-bold">{totalClaimedAmount.toLocaleString()}</h3>
+            <p className="text-sm text-gray-600">MGA réclamés</p>
+          </CardContent>
+        </Card>
+        
+        <Card>
+          <CardContent className="p-6 text-center">
+            <Wallet className="h-8 w-8 mx-auto mb-2 text-purple-600" />
+            <h3 className="text-2xl font-bold">{mgaClaims.length}</h3>
+            <p className="text-sm text-gray-600">Total claims</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Account Status */}
+      {!registration.hederaAccountId && (
+        <Alert>
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="flex items-center justify-between">
+            <span>
+              Votre Account ID Hedera est manquant. Vous devez l'ajouter pour pouvoir réclamer vos tokens MGA.
+            </span>
+            <Dialog open={updateDialogOpen} onOpenChange={setUpdateDialogOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm" data-testid="button-update-hedera-account">
+                  <Settings className="h-3 w-3 mr-1" />
+                  Mettre à jour
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Mettre à jour Account ID Hedera</DialogTitle>
+                  <DialogDescription>
+                    Entrez votre Account ID Hedera (format: 0.0.123456) pour pouvoir recevoir des tokens MGA.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                  <div>
+                    <Label htmlFor="hederaAccount">Account ID Hedera</Label>
+                    <Input
+                      id="hederaAccount"
+                      placeholder="0.0.123456"
+                      value={hederaAccountInput}
+                      onChange={(e) => setHederaAccountInput(e.target.value)}
+                      data-testid="input-hedera-account"
+                    />
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button 
+                    onClick={updateHederaAccount} 
+                    disabled={isUpdatingAccount || !hederaAccountInput.trim()}
+                    data-testid="button-save-hedera-account"
+                  >
+                    {isUpdatingAccount ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                        Mise à jour...
+                      </>
+                    ) : (
+                      "Sauvegarder"
+                    )}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {/* MGA Claims */}
+      {mgaClaims.length > 0 ? (
+        <div className="space-y-4">
+          <h2 className="text-xl font-semibold">Vos Claims MGA</h2>
+          {mgaClaims.map((claim) => (
+            <Card key={claim.id} className="relative">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-2">
+                    <Coins className="h-5 w-5" />
+                    {parseInt(claim.amount).toLocaleString()} MGA
+                  </CardTitle>
+                  {getStatusBadge(claim.status)}
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div>
+                    <p className="text-sm text-gray-600">Créé le</p>
+                    <p className="font-medium">{new Date(claim.createdAt).toLocaleDateString()}</p>
+                  </div>
+                  {claim.claimedAt && (
+                    <div>
+                      <p className="text-sm text-gray-600">Réclamé le</p>
+                      <p className="font-medium">{new Date(claim.claimedAt).toLocaleDateString()}</p>
+                    </div>
+                  )}
+                </div>
+
+                {claim.transactionId && (
+                  <div className="mb-4">
+                    <p className="text-sm text-gray-600 mb-1">Transaction Hedera</p>
+                    <a 
+                      href={`https://hashscan.io/testnet/transaction/${claim.transactionId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm"
+                      data-testid={`link-transaction-${claim.id}`}
+                    >
+                      {claim.transactionId}
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  </div>
+                )}
+
+                <div className="flex gap-2">
+                  {claim.status === "pending" && registration.hederaAccountId && (
+                    <Button
+                      onClick={() => claimMgaTokens(claim.id)}
+                      disabled={claimingTokenIds.has(claim.id)}
+                      data-testid={`button-claim-${claim.id}`}
+                    >
+                      {claimingTokenIds.has(claim.id) ? (
+                        <>
+                          <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                          Claim en cours...
+                        </>
+                      ) : (
+                        <>
+                          <Coins className="h-4 w-4 mr-2" />
+                          Réclamer {parseInt(claim.amount).toLocaleString()} MGA
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Card>
+          <CardContent className="p-6 text-center">
+            <Coins className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+            <h3 className="text-lg font-semibold mb-2">Aucun claim MGA</h3>
+            <p className="text-gray-600">
+              Vous n'avez pas encore de claims MGA associés à votre numéro de téléphone.
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Association Dialog */}
+      <Dialog open={associationDialogOpen} onOpenChange={setAssociationDialogOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Association de token requise</DialogTitle>
+            <DialogDescription>
+              Vous devez associer le token MGA à votre compte Hedera avant de pouvoir le réclamer.
+            </DialogDescription>
+          </DialogHeader>
+          
+          {associationInstructions && (
+            <div className="space-y-4">
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  Token ID: <code className="font-mono">{associationInstructions.tokenId}</code>
+                  <br />
+                  Account ID: <code className="font-mono">{associationInstructions.accountId}</code>
+                </AlertDescription>
+              </Alert>
+              
+              <div>
+                <h4 className="font-medium mb-2">Instructions:</h4>
+                <ol className="list-decimal list-inside space-y-1 text-sm">
+                  {associationInstructions.instructions.map((instruction, index) => (
+                    <li key={index}>{instruction}</li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          )}
+          
+          <DialogFooter>
+            <Button onClick={() => setAssociationDialogOpen(false)} data-testid="button-close-association-dialog">
+              Fermer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -150,9 +150,9 @@ export default function Navbar() {
                       className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
                         location === "/claim-lp-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
                       }`}
-                      data-testid="link-claim-lp-tokens"
+                      data-testid="link-claim-mga-tokens"
                     >
-                      My LP Tokens
+                      Mes MGA Tokens
                     </Link>
                   )}
                   {showRedeemLink && (

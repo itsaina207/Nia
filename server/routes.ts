@@ -409,26 +409,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
           transactionId: mintResult.transactionId
         });
         
-        // Create LP token record for this payment - user can claim these with their phone number
+        // Create MGA claim record for this payment - user can claim MGA tokens directly with their phone number
         try {
-          const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
-          
           // Normalize phone number - store in international format for consistency
           const normalizedPhone = normalizePhoneNumber(phone);
           
-          const lpToken = await storage.createLpToken({
+          const mgaClaim = await storage.createMgaClaim({
             paymentLogId: paymentLog.id,
-            tokenId: LP_TOKEN_ID, // Use real LP token ID
-            baseTokenId: MGA_TOKEN_ID,
-            amount: tokensToMint.toString(),
             phoneNumber: normalizedPhone.international, // Store in international format
+            amount: tokensToMint.toString(),
             status: "pending"
           });
           
-          console.log(`LP token record created for phone ${phone} -> ${normalizedPhone.international}: ${lpToken.id} (${tokensToMint} LP tokens, tokenId: ${LP_TOKEN_ID})`);
-        } catch (lpError) {
-          console.error("Error creating LP token record:", lpError);
-          // Don't fail the main payment if LP token creation fails
+          console.log(`MGA claim record created for phone ${phone} -> ${normalizedPhone.international}: ${mgaClaim.id} (${tokensToMint} MGA tokens)`);
+        } catch (claimError) {
+          console.error("Error creating MGA claim record:", claimError);
+          // Don't fail the main payment if MGA claim creation fails
         }
         
         res.json({
@@ -813,6 +809,162 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error fetching LP token claims by wallet:", error);
       res.status(500).json({ error: error.message || "Failed to fetch LP token claims" });
+    }
+  });
+
+  // MGA Claims endpoints
+  app.get("/api/mga-claims/phone/:phoneNumber", async (req, res) => {
+    try {
+      const { phoneNumber } = req.params;
+      const normalizedPhone = normalizePhoneNumber(phoneNumber);
+      const claims = await storage.getMgaClaimsByPhone(normalizedPhone.international);
+      res.json({ success: true, claims });
+    } catch (error: any) {
+      console.error("Error fetching MGA claims by phone:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch MGA claims" });
+    }
+  });
+
+  app.post("/api/mga-claims/claim", async (req, res) => {
+    try {
+      const { claimId, walletAddress } = req.body;
+      
+      if (!claimId || !walletAddress) {
+        return res.status(400).json({ error: "Missing required fields: claimId, walletAddress" });
+      }
+      
+      // Check if user is registered
+      const registration = await storage.getRegistrationByWallet(walletAddress);
+      if (!registration) {
+        return res.status(403).json({ error: "Wallet address not registered. Please register first." });
+      }
+      
+      // Get MGA claim details
+      const mgaClaims = await storage.getMgaClaimsByPhone(registration.phoneNumber);
+      const mgaClaim = mgaClaims.find(claim => claim.id === claimId);
+      
+      if (!mgaClaim) {
+        return res.status(404).json({ error: "MGA claim not found for this phone number" });
+      }
+      
+      if (mgaClaim.status !== "pending") {
+        return res.status(400).json({ error: "MGA tokens already claimed or invalid status" });
+      }
+      
+      // Check if user has Hedera Account ID for transfers
+      if (!registration.hederaAccountId) {
+        return res.status(400).json({ 
+          error: "Account ID Hedera manquant. Veuillez mettre à jour votre inscription avec votre Account ID Hedera pour recevoir les tokens MGA."
+        });
+      }
+      
+      const MGA_TOKEN_ID = "0.0.6887879"; // MGA Stablecoin token
+      const network: HederaNetwork = "testnet";
+      
+      console.log(`🪂 Preparing transfer of ${mgaClaim.amount} MGA tokens (${MGA_TOKEN_ID}) to Hedera account ${registration.hederaAccountId}...`);
+      
+      // Check token association for MGA tokens
+      try {
+        const associated = await isAssociated(registration.hederaAccountId, MGA_TOKEN_ID, network);
+        if (!associated) {
+          console.log(`🔗 Token ${MGA_TOKEN_ID} not associated with account ${registration.hederaAccountId}`);
+          
+          return res.status(400).json({
+            associationRequired: true,
+            tokenId: MGA_TOKEN_ID,
+            accountId: registration.hederaAccountId,
+            error: `Le token MGA n'est pas associé à votre compte Hedera. Veuillez associer le token ${MGA_TOKEN_ID} dans votre wallet, puis réessayer.`,
+            instructions: [
+              "1. Ouvrez votre wallet Hedera (HashPack, Blade, etc.)",
+              "2. Trouvez l'option 'Associer un token' ou 'Associate Token'",
+              `3. Entrez l'ID du token : ${MGA_TOKEN_ID}`,
+              "4. Confirmez l'association",
+              "5. Revenez ici et cliquez à nouveau sur 'Réclamer'"
+            ]
+          });
+        }
+      } catch (associationError: any) {
+        console.error("Association check failed:", associationError);
+        return res.status(500).json({ 
+          error: "Impossible de vérifier l'association du token",
+          details: associationError.message 
+        });
+      }
+      
+      // Airdrop MGA tokens to user's account
+      try {
+        const airdropResult = await hederaService.airdropTokens(
+          MGA_TOKEN_ID,
+          registration.hederaAccountId,
+          parseInt(mgaClaim.amount)
+        );
+        
+        if (!airdropResult.success) {
+          throw new Error("Airdrop failed");
+        }
+        
+        console.log(`✅ Successfully airdropped ${mgaClaim.amount} MGA tokens to ${registration.hederaAccountId}. TX: ${airdropResult.transactionId}`);
+        
+        // Update MGA claim status
+        const updatedClaim = await storage.updateMgaClaimStatus(mgaClaim.id, walletAddress, airdropResult.transactionId);
+        
+        // Save token operation for tracking
+        try {
+          await storage.createTokenOperation({
+            tokenId: MGA_TOKEN_ID,
+            operation: "airdrop",
+            amount: mgaClaim.amount,
+            transactionId: airdropResult.transactionId,
+            supplyBefore: null,
+            supplyAfter: null
+          });
+        } catch (opError) {
+          console.error("Error saving token operation:", opError);
+          // Don't fail the claim if operation logging fails
+        }
+        
+        res.json({
+          success: true,
+          message: `Successfully claimed ${parseInt(mgaClaim.amount).toLocaleString()} MGA tokens!`,
+          claim: updatedClaim,
+          transactionId: airdropResult.transactionId,
+          tokenId: MGA_TOKEN_ID,
+          tokenSymbol: "MGA",
+          explorerUrl: `https://hashscan.io/testnet/transaction/${airdropResult.transactionId}`
+        });
+        
+      } catch (airdropError: any) {
+        console.error("Airdrop failed:", airdropError);
+        return res.status(500).json({ 
+          error: "Impossible d'envoyer les tokens MGA",
+          details: airdropError.message 
+        });
+      }
+      
+    } catch (error: any) {
+      console.error("Error claiming MGA tokens:", error);
+      res.status(500).json({ error: error.message || "Failed to claim MGA tokens" });
+    }
+  });
+
+  app.get("/api/mga-claims", async (req, res) => {
+    try {
+      const claims = await storage.getMgaClaims();
+      res.json({ success: true, claims });
+    } catch (error: any) {
+      console.error("Error fetching MGA claims:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch MGA claims" });
+    }
+  });
+
+  app.get("/api/mga-claims/wallet/:walletAddress", async (req, res) => {
+    try {
+      const { walletAddress } = req.params;
+      const claims = await storage.getMgaClaimsByWallet(walletAddress);
+      res.json({ success: true, claims });
+    } catch (error: any) {
+      console.error("Error fetching MGA claims by wallet:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch MGA claims" });
     }
   });
 

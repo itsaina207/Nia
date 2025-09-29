@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type LpToken, type InsertLpToken, type LpTokenClaim, type InsertLpTokenClaim, type CreditScore, type InsertCreditScore, type JobCategory, type InsertJobCategory, type UserProfile, type InsertUserProfile, type Job, type InsertJob, type Bid, type InsertBid, type EscrowContract, type InsertEscrowContract, users, paymentLogs, tokenOperations, registrations, admins, lpTokens, lpTokenClaims, creditScores, jobCategories, userProfiles, jobs, bids, escrowContracts } from "@shared/schema";
+import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type LpToken, type InsertLpToken, type LpTokenClaim, type InsertLpTokenClaim, type MgaClaim, type InsertMgaClaim, type CreditScore, type InsertCreditScore, type JobCategory, type InsertJobCategory, type UserProfile, type InsertUserProfile, type Job, type InsertJob, type Bid, type InsertBid, type EscrowContract, type InsertEscrowContract, users, paymentLogs, tokenOperations, registrations, admins, lpTokens, lpTokenClaims, mgaClaims, creditScores, jobCategories, userProfiles, jobs, bids, escrowContracts } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -42,6 +42,13 @@ export interface IStorage {
   createLpTokenClaim(claim: InsertLpTokenClaim): Promise<LpTokenClaim>;
   getLpTokenClaims(): Promise<LpTokenClaim[]>;
   getLpTokenClaimsByWallet(walletAddress: string): Promise<(LpTokenClaim & { lpToken?: LpToken })[]>;
+  
+  // MGA Claims methods
+  createMgaClaim(claim: InsertMgaClaim): Promise<MgaClaim>;
+  getMgaClaimsByPhone(phoneNumber: string): Promise<MgaClaim[]>;
+  getMgaClaims(): Promise<MgaClaim[]>;
+  updateMgaClaimStatus(id: string, walletAddress: string, transactionId: string): Promise<MgaClaim | undefined>;
+  getMgaClaimsByWallet(walletAddress: string): Promise<MgaClaim[]>;
   
   // Credit Score methods
   createCreditScore(creditScore: InsertCreditScore): Promise<CreditScore>;
@@ -88,6 +95,7 @@ export class MemStorage implements IStorage {
   private admins: Map<string, Admin>;
   private lpTokens: Map<string, LpToken>;
   private lpTokenClaims: Map<string, LpTokenClaim>;
+  private mgaClaims: Map<string, MgaClaim>;
   private creditScores: Map<string, CreditScore>;
   private jobCategories: Map<string, JobCategory>;
   private userProfiles: Map<string, UserProfile>;
@@ -103,6 +111,7 @@ export class MemStorage implements IStorage {
     this.admins = new Map();
     this.lpTokens = new Map();
     this.lpTokenClaims = new Map();
+    this.mgaClaims = new Map();
     this.creditScores = new Map();
     this.jobCategories = new Map();
     this.userProfiles = new Map();
@@ -295,6 +304,53 @@ export class MemStorage implements IStorage {
       const lpToken = this.lpTokens.get(claim.lpTokenId);
       return { ...claim, lpToken };
     });
+  }
+
+  // MGA Claims methods
+  async createMgaClaim(insertClaim: InsertMgaClaim): Promise<MgaClaim> {
+    const id = randomUUID();
+    const claim: MgaClaim = { 
+      ...insertClaim,
+      id,
+      status: insertClaim.status ?? "pending",
+      walletAddress: null,
+      transactionId: null,
+      claimedAt: null,
+      createdAt: new Date() 
+    };
+    this.mgaClaims.set(id, claim);
+    return claim;
+  }
+
+  async getMgaClaimsByPhone(phoneNumber: string): Promise<MgaClaim[]> {
+    return Array.from(this.mgaClaims.values()).filter(
+      (claim) => claim.phoneNumber === phoneNumber
+    ).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  }
+
+  async getMgaClaims(): Promise<MgaClaim[]> {
+    return Array.from(this.mgaClaims.values()).sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
+  }
+
+  async updateMgaClaimStatus(id: string, walletAddress: string, transactionId: string): Promise<MgaClaim | undefined> {
+    const claim = this.mgaClaims.get(id);
+    if (claim) {
+      claim.status = "claimed";
+      claim.walletAddress = walletAddress;
+      claim.transactionId = transactionId;
+      claim.claimedAt = new Date();
+      this.mgaClaims.set(id, claim);
+      return claim;
+    }
+    return undefined;
+  }
+
+  async getMgaClaimsByWallet(walletAddress: string): Promise<MgaClaim[]> {
+    return Array.from(this.mgaClaims.values()).filter(
+      (claim) => claim.walletAddress === walletAddress
+    ).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
   }
 
   async createCreditScore(insertCreditScore: InsertCreditScore): Promise<CreditScore> {
@@ -730,6 +786,42 @@ class DbStorage implements IStorage {
     );
     
     return claimsWithTokens;
+  }
+
+  // MGA Claims methods
+  async createMgaClaim(insertClaim: InsertMgaClaim): Promise<MgaClaim> {
+    const result = await this.db.insert(mgaClaims).values(insertClaim).returning();
+    return result[0];
+  }
+
+  async getMgaClaimsByPhone(phoneNumber: string): Promise<MgaClaim[]> {
+    return await this.db.select().from(mgaClaims)
+      .where(eq(mgaClaims.phoneNumber, phoneNumber))
+      .orderBy(desc(mgaClaims.createdAt));
+  }
+
+  async getMgaClaims(): Promise<MgaClaim[]> {
+    return await this.db.select().from(mgaClaims)
+      .orderBy(desc(mgaClaims.createdAt));
+  }
+
+  async updateMgaClaimStatus(id: string, walletAddress: string, transactionId: string): Promise<MgaClaim | undefined> {
+    const result = await this.db.update(mgaClaims)
+      .set({ 
+        status: "claimed",
+        walletAddress,
+        transactionId,
+        claimedAt: sql`NOW()`
+      })
+      .where(eq(mgaClaims.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async getMgaClaimsByWallet(walletAddress: string): Promise<MgaClaim[]> {
+    return await this.db.select().from(mgaClaims)
+      .where(eq(mgaClaims.walletAddress, walletAddress))
+      .orderBy(desc(mgaClaims.createdAt));
   }
 
   async createCreditScore(insertCreditScore: InsertCreditScore): Promise<CreditScore> {
