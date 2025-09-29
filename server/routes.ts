@@ -367,27 +367,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid accountId format. Expected format: 0.0.xxxxx" });
       }
       
-      // Use Mirror Node API to get account balances
-      const mirrorNodeUrl = `https://testnet.mirrornode.hedera.com/api/v1/accounts/${accountId}/balances`;
-      const response = await fetch(mirrorNodeUrl);
+      // Try both testnet and mainnet Mirror Node APIs
+      const networks = [
+        { name: 'testnet', url: `https://testnet.mirrornode.hedera.com/api/v1/accounts/${accountId}/balances` },
+        { name: 'mainnet', url: `https://mainnet-public.mirrornode.hedera.com/api/v1/accounts/${accountId}/balances` }
+      ];
       
-      if (!response.ok) {
-        throw new Error(`Mirror Node API error: ${response.statusText}`);
+      let accountData = null;
+      let usedNetwork = null;
+      
+      for (const network of networks) {
+        try {
+          const response = await fetch(network.url);
+          if (response.ok) {
+            accountData = await response.json();
+            usedNetwork = network.name;
+            break;
+          }
+        } catch (error) {
+          console.log(`Failed to fetch from ${network.name}:`, error);
+          continue;
+        }
       }
       
-      const data = await response.json();
+      if (!accountData) {
+        return res.status(404).json({ 
+          error: "Account not found on testnet or mainnet",
+          accountId,
+          mgaBalance: "0"
+        });
+      }
       
       // Extract MGA token balance (0.0.6887879)
       const mgaTokenId = "0.0.6887879";
-      const mgaToken = data.tokens?.find((token: any) => token.token_id === mgaTokenId);
+      const mgaToken = accountData.tokens?.find((token: any) => token.token_id === mgaTokenId);
       const mgaBalance = mgaToken ? mgaToken.balance : "0";
       
       res.json({
         accountId,
-        hbar: data.balances?.[0]?.balance || "0",
+        network: usedNetwork,
+        hbar: accountData.balances?.[0]?.balance || "0",
         mgaBalance,
         mgaTokenId,
-        allTokens: data.tokens || []
+        allTokens: accountData.tokens || []
       });
     } catch (error: any) {
       console.error("Account balance check error:", error);
