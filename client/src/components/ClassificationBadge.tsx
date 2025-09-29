@@ -35,10 +35,10 @@ const categoryConfigs: Record<string, CategoryConfig> = {
     description: "Virement depuis une banque"
   },
   "P2P Incoming": {
-    label: "Transfert Reçu",
+    label: "Transfert Entrant",
     variant: "default", 
     icon: ArrowDownLeft,
-    description: "Transfert d'argent reçu"
+    description: "Transfert d'argent entrant"
   },
   "P2P Outgoing": {
     label: "Transfert Envoyé",
