@@ -9,10 +9,8 @@ import TokenManagement from "@/pages/TokenManagement";
 import MobileMoneyLogs from "@/pages/MobileMoneyLogs";
 import ClaimMgaTokens from "@/pages/ClaimMgaTokens";
 import Registration from "@/pages/Registration";
-import DepositorChoice from "@/pages/DepositorChoice";
 import AdminLogin from "@/pages/AdminLogin";
 import CreditScore from "@/pages/CreditScore";
-import DepositorCreditScore from "@/pages/DepositorCreditScore";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdminRoute from "@/components/AdminRoute";
@@ -23,8 +21,6 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/depositor" component={DepositorChoice} />
-      <Route path="/depositor/credit-score" component={DepositorCreditScore} />
       <Route path="/registration" component={Registration} />
       <Route path="/admin/login" component={AdminLogin} />
       <Route path="/admin">

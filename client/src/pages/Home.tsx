@@ -1,9 +1,12 @@
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
 import { ArrowRight, Coins, TrendingUp, Shield, Users, Globe } from "lucide-react";
+import { useState } from "react";
+import { WalletSelectionDialog } from "@/components/WalletSelectionDialog";
 
 export default function Home() {
   const [, setLocation] = useLocation();
+  const [open, setOpen] = useState(false);
 
   return (
     <div className="min-h-screen bg-white dark:bg-gray-900">
@@ -24,7 +27,7 @@ export default function Home() {
             {/* CTA Button with Gradient */}
             <div className="mt-12">
               <Button 
-                onClick={() => setLocation('/depositor')}
+                onClick={() => setOpen(true)}
                 className="px-12 py-6 text-xl font-semibold bg-gradient-to-r from-blue-600 via-blue-700 to-blue-900 hover:from-blue-700 hover:via-blue-800 hover:to-blue-950 text-white shadow-2xl transform hover:scale-105 transition-all duration-300 rounded-full"
                 data-testid="button-get-started"
               >
@@ -187,11 +190,11 @@ export default function Home() {
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button 
-              onClick={() => setLocation('/depositor')}
+              onClick={() => setOpen(true)}
               className="px-8 py-4 text-lg font-semibold bg-white text-blue-600 hover:bg-gray-100 shadow-lg"
               data-testid="button-start-depositor"
             >
-              Become a depositor
+              Connect Wallet
               <Users className="ml-2 w-5 h-5" />
             </Button>
             
@@ -207,6 +210,12 @@ export default function Home() {
           </div>
         </div>
       </section>
+      
+      <WalletSelectionDialog
+        open={open}
+        setOpen={setOpen}
+        onClose={() => setOpen(false)}
+      />
     </div>
   );
 }
