@@ -458,9 +458,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const { Sender, Date: date, Time: time, Message } = req.body;
       
       // Classify the SMS message using our pattern recognition system
+      console.log(`🔍 Classifying message: "${Message}"`);
       const classification = smsClassifier.classifyMessage(Message || "");
       
       console.log(`📋 Message classified as: ${classification.category}${classification.subcategory ? ` - ${classification.subcategory}` : ""} (Score: ${classification.score}, Financial: ${classification.isFinancial})`);
+      console.log(`📄 Extracted data:`, JSON.stringify(classification.extractedData));
       
       // Validate request body using schema
       const validatedData = insertCreditScoreSchema.parse({

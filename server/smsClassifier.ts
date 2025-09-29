@@ -80,34 +80,34 @@ export class SMSClassifier {
       fieldMapping: ["amount", "sender_msisdn", "balance"]
     },
 
-    // 3D) P2P entrant - format général avec "avez reçu"
+    // 3D) P2P entrant - format simple "avez reçu" + montant
     {
       category: "P2P Incoming",
-      subcategory: "General Transfer",
-      regex: /Vous\s+avez\s+re[çc]u\s+([\d\s.,]+)\s*A?R?.*?solde.*?([\d\s.,]+)\s*A?R?/i,
+      subcategory: "General Transfer", 
+      regex: /Vous\s+avez\s+re[çc]u\s+([\d\.,]+)\s*AR?/i,
       isFinancial: true,
       scoreImpact: 1,
-      fieldMapping: ["amount", "balance"]
+      fieldMapping: ["amount"]
     },
 
     // 3E) P2P entrant - avec nom de l'expéditeur
     {
       category: "P2P Incoming",
       subcategory: "Named Sender Transfer",
-      regex: /Vous\s+avez\s+re[çc]u\s+([\d\s.,]+)\s*A?R?\s+de\s+(.+?)\.\s*.*?solde.*?([\d\s.,]+)\s*A?R?/i,
+      regex: /Vous\s+avez\s+re[çc]u\s+([\d\.,]+)\s*AR?\s+de\s+([^.]+)/i,
       isFinancial: true,
       scoreImpact: 1,
-      fieldMapping: ["amount", "sender_name", "balance"]
+      fieldMapping: ["amount", "sender_name"]
     },
 
-    // 3F) P2P entrant - format avec "envoyé par"
+    // 3F) P2P entrant - format "envoyé par"
     {
       category: "P2P Incoming",
       subcategory: "Sent By Transfer",
-      regex: /([\d\s.,]+)\s*A?R?\s+.*?envoy[ée]s?\s+par\s+(.+?)\s+.*?solde.*?([\d\s.,]+)\s*A?R?/i,
+      regex: /([\d\.,]+)\s*AR?\s+.*?envoy[ée]s?\s+par\s+([^.]+)/i,
       isFinancial: true,
       scoreImpact: 1,
-      fieldMapping: ["amount", "sender_name", "balance"]
+      fieldMapping: ["amount", "sender_name"]
     },
 
     // 4) Paiement marchand
