@@ -1,6 +1,7 @@
 {
-  "name": "rest-express",
+  "name": "mga-stablecoin-dapp",
   "version": "1.0.0",
+  "description": "MGA Stablecoin Management DApp on Hedera",
   "type": "module",
   "license": "MIT",
   "scripts": {
