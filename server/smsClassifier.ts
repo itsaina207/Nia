@@ -50,7 +50,17 @@ export class SMSClassifier {
       fieldMapping: ["amount", "benef_msisdn", "fees", "balance"]
     },
 
-    // 3A) P2P entrant - international (regex amélioré)
+    // 3A) P2P entrant - international avec "de la part de" et numéro +237
+    {
+      category: "P2P Incoming",
+      subcategory: "International Transfer", 
+      regex: /Vous\s+avez\s+recu\s+un\s+transfert\s+de\s+([\d\s.,]+)\s*AR\s+de\s+la\s+part\s+de\s+([\+\d\s]+)\.\s*Nouveau\s+Solde:\s*([\d\s.,]+)\s*AR\s*Trans\s+Id:\s*([A-Za-z0-9.\-]+)/i,
+      isFinancial: true,
+      scoreImpact: 1,
+      fieldMapping: ["amount", "sender", "balance", "txid"]
+    },
+
+    // 3B) P2P entrant - international (regex amélioré pour autres formats)
     {
       category: "P2P Incoming",
       subcategory: "International Transfer", 
@@ -60,7 +70,7 @@ export class SMSClassifier {
       fieldMapping: ["intl", "amount", "sender", "balance", "txid"]
     },
 
-    // 3B) P2P entrant - venant du 03…
+    // 3C) P2P entrant - venant du 03… (transfert domestique)
     {
       category: "P2P Incoming",
       subcategory: "Domestic Transfer",
