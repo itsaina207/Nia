@@ -357,6 +357,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Endpoint to get token balance for a specific account using Mirror Node API
+  app.get("/api/account/:accountId/balance", async (req, res) => {
+    try {
+      const { accountId } = req.params;
+      
+      // Validate accountId format
+      if (!accountId.match(/^0\.0\.[0-9]+$/)) {
+        return res.status(400).json({ error: "Invalid accountId format. Expected format: 0.0.xxxxx" });
+      }
+      
+      // Use Mirror Node API to get account balances
+      const mirrorNodeUrl = `https://testnet.mirrornode.hedera.com/api/v1/accounts/${accountId}/balances`;
+      const response = await fetch(mirrorNodeUrl);
+      
+      if (!response.ok) {
+        throw new Error(`Mirror Node API error: ${response.statusText}`);
+      }
+      
+      const data = await response.json();
+      
+      // Extract MGA token balance (0.0.6887879)
+      const mgaTokenId = "0.0.6887879";
+      const mgaToken = data.tokens?.find((token: any) => token.token_id === mgaTokenId);
+      const mgaBalance = mgaToken ? mgaToken.balance : "0";
+      
+      res.json({
+        accountId,
+        hbar: data.balances?.[0]?.balance || "0",
+        mgaBalance,
+        mgaTokenId,
+        allTokens: data.tokens || []
+      });
+    } catch (error: any) {
+      console.error("Account balance check error:", error);
+      res.status(500).json({ error: error.message || "Failed to get account balance" });
+    }
+  });
+
   // Endpoint to get token information including total supply
   app.get("/api/tokens/:tokenId/info", async (req, res) => {
     try {
