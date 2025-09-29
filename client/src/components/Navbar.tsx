@@ -29,17 +29,21 @@ export default function Navbar() {
     enabled: !!accountId,
   });
 
-  // Get real MGA balance from blockchain using Mirror Node API
-  const { data: accountBalance } = useQuery({
-    queryKey: ["/api/account", accountId, "balance"],
-    enabled: !!accountId,
+  // Get MGA claims from database to calculate balance
+  const { data: mgaClaimsData } = useQuery({
+    queryKey: ["/api/mga-claims/phone", (registrationCheck as any)?.registration?.phoneNumber],
+    enabled: !!(registrationCheck as any)?.registration?.phoneNumber,
   });
 
 
   const isAlreadyRegistered = registrationCheck && typeof registrationCheck === 'object' && registrationCheck !== null && 'isRegistered' in registrationCheck ? (registrationCheck as any).isRegistered : false;
   
-  // Extract MGA balance from Mirror Node response
-  const mgaBalance = accountBalance?.mgaBalance ? parseInt(accountBalance.mgaBalance) : 0;
+  // Calculate MGA balance from claimed tokens in database
+  const mgaBalance = (mgaClaimsData as any)?.claims 
+    ? (mgaClaimsData as any).claims
+        .filter((claim: any) => claim.status === "claimed")
+        .reduce((sum: number, claim: any) => sum + parseInt(claim.mgaAmount), 0)
+    : 0;
 
   // Show wallet and depositor features only on depositor routes
   const isDepositorRoute = location === '/registration' || location === '/claim-mga-tokens';
