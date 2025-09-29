@@ -176,20 +176,18 @@ export default function CreditScore() {
                       className="border rounded-lg p-4 hover:bg-muted/50 transition-colors"
                       data-testid={`credit-score-entry-${creditScore.id}`}
                     >
-                      <div className="grid grid-cols-1 md:grid-cols-6 gap-4">
-                        {/* Sender */}
-                        <div className="flex items-center gap-2">
-                          <User className="w-4 h-4 text-muted-foreground" />
-                          <div>
-                            <p className="font-medium" data-testid={`text-sender-${creditScore.id}`}>
-                              {creditScore.sender}
-                            </p>
-                            <p className="text-xs text-muted-foreground">Utilisateur</p>
+                      <div className="space-y-3">
+                        {/* Top row: Sender and Classification */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <User className="w-4 h-4 text-muted-foreground" />
+                            <div>
+                              <p className="font-medium" data-testid={`text-sender-${creditScore.id}`}>
+                                {creditScore.sender}
+                              </p>
+                              <p className="text-xs text-muted-foreground">Utilisateur</p>
+                            </div>
                           </div>
-                        </div>
-
-                        {/* Classification */}
-                        <div className="flex items-center gap-2">
                           <div>
                             <ClassificationBadge
                               category={creditScore.category ?? null}
@@ -198,63 +196,62 @@ export default function CreditScore() {
                               creditScore={creditScore.creditScore ?? null}
                               size="sm"
                             />
-                            <p className="text-xs text-muted-foreground mt-1">Classification</p>
                           </div>
                         </div>
 
-                        {/* Original Date/Time */}
-                        <div className="flex items-center gap-2">
-                          <Clock className="w-4 h-4 text-muted-foreground" />
-                          <div>
-                            <p className="text-sm" data-testid={`text-original-datetime-${creditScore.id}`}>
-                              {creditScore.date} {creditScore.time}
-                            </p>
-                            <p className="text-xs text-muted-foreground">Date évaluation</p>
+                        {/* Middle row: Dates and Data */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                          <div className="flex items-center gap-2">
+                            <Clock className="w-4 h-4 text-muted-foreground" />
+                            <div>
+                              <p className="text-sm" data-testid={`text-original-datetime-${creditScore.id}`}>
+                                {creditScore.date} {creditScore.time}
+                              </p>
+                              <p className="text-xs text-muted-foreground">Date évaluation</p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <Clock className="w-4 h-4 text-muted-foreground" />
+                            <div>
+                              <p className="text-sm" data-testid={`text-created-${creditScore.id}`}>
+                                {formatDate(creditScore.createdAt)}
+                              </p>
+                              <p className="text-xs text-muted-foreground">Reçu le</p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <BarChart className="w-4 h-4 text-muted-foreground" />
+                            <div>
+                              {creditScore.extractedData && (() => {
+                                try {
+                                  const data = JSON.parse(creditScore.extractedData);
+                                  const amount = data.amount;
+                                  const balance = data.balance;
+                                  return (
+                                    <div className="text-sm">
+                                      {amount && <p className="truncate">Montant: {amount} AR</p>}
+                                      {balance && <p className="truncate">Solde: {balance} AR</p>}
+                                    </div>
+                                  );
+                                } catch {
+                                  return <p className="text-sm text-muted-foreground">-</p>;
+                                }
+                              })()}
+                              <p className="text-xs text-muted-foreground">Données</p>
+                            </div>
                           </div>
                         </div>
 
-                        {/* Created Date */}
-                        <div className="flex items-center gap-2">
-                          <Clock className="w-4 h-4 text-muted-foreground" />
-                          <div>
-                            <p className="text-sm" data-testid={`text-created-${creditScore.id}`}>
-                              {formatDate(creditScore.createdAt)}
-                            </p>
-                            <p className="text-xs text-muted-foreground">Reçu le</p>
-                          </div>
-                        </div>
-
-                        {/* Extracted Data */}
-                        <div className="flex items-center gap-2">
-                          <BarChart className="w-4 h-4 text-muted-foreground" />
-                          <div>
-                            {creditScore.extractedData && (() => {
-                              try {
-                                const data = JSON.parse(creditScore.extractedData);
-                                const amount = data.amount;
-                                const balance = data.balance;
-                                return (
-                                  <div className="text-sm">
-                                    {amount && <p>Montant: {amount} AR</p>}
-                                    {balance && <p>Solde: {balance} AR</p>}
-                                  </div>
-                                );
-                              } catch {
-                                return <p className="text-sm text-muted-foreground">-</p>;
-                              }
-                            })()}
-                            <p className="text-xs text-muted-foreground mt-1">Données</p>
-                          </div>
-                        </div>
-
-                        {/* Message */}
-                        <div className="md:col-span-1 flex items-center gap-2">
-                          <MessageSquare className="w-4 h-4 text-muted-foreground" />
-                          <div className="flex-1">
-                            <p className="text-sm truncate" data-testid={`text-message-${creditScore.id}`}>
+                        {/* Bottom row: Message */}
+                        <div className="flex gap-2">
+                          <MessageSquare className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-1" />
+                          <div className="flex-1 min-w-0">
+                            <p className="text-sm break-words" data-testid={`text-message-${creditScore.id}`}>
                               {creditScore.message}
                             </p>
-                            <p className="text-xs text-muted-foreground">Message</p>
+                            <p className="text-xs text-muted-foreground mt-1">Message</p>
                           </div>
                         </div>
                       </div>
