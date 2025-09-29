@@ -18,7 +18,7 @@ export default function Home() {
               Bring liquidity on-chain, cash out locally.
             </p>
             <p className="text-lg md:text-xl text-gray-600 dark:text-gray-400 max-w-3xl mx-auto leading-relaxed mt-6">
-              Nia permet de représenter la mobile money sur la blockchain afin de permettre les transferts à moindre coûts, fournir de la liquidité, payer et permettre les échanges avec les autres stablecoins pour effectuer des retraits.
+              Nia enables representing mobile money on blockchain to allow cost-effective transfers, provide liquidity, make payments, and exchange with other stablecoins for withdrawals.
             </p>
             
             {/* CTA Button with Gradient */}
@@ -28,7 +28,7 @@ export default function Home() {
                 className="px-12 py-6 text-xl font-semibold bg-gradient-to-r from-blue-600 via-blue-700 to-blue-900 hover:from-blue-700 hover:via-blue-800 hover:to-blue-950 text-white shadow-2xl transform hover:scale-105 transition-all duration-300"
                 data-testid="button-get-started"
               >
-                Commencer maintenant
+                Get Started
                 <ArrowRight className="ml-3 w-6 h-6" />
               </Button>
             </div>
@@ -41,10 +41,10 @@ export default function Home() {
         <div className="container mx-auto max-w-6xl px-4">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6">
-              Pourquoi choisir Nia ?
+              Why choose Nia?
             </h2>
             <p className="text-xl text-gray-600 dark:text-gray-400 max-w-3xl mx-auto">
-              Une plateforme révolutionnaire qui connecte la mobile money traditionnelle à l'écosystème blockchain
+              A revolutionary platform that connects traditional mobile money to the blockchain ecosystem
             </p>
           </div>
 
@@ -55,10 +55,10 @@ export default function Home() {
                 <Coins className="w-8 h-8 text-blue-600 dark:text-blue-400" />
               </div>
               <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-                Transferts économiques
+                Cost-effective transfers
               </h3>
               <p className="text-gray-600 dark:text-gray-400">
-                Réduisez considérablement les coûts de vos transferts grâce à la technologie blockchain
+                Significantly reduce your transfer costs thanks to blockchain technology
               </p>
             </div>
 
@@ -68,10 +68,10 @@ export default function Home() {
                 <TrendingUp className="w-8 h-8 text-green-600 dark:text-green-400" />
               </div>
               <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-                Fournir de la liquidité
+                Provide liquidity
               </h3>
               <p className="text-gray-600 dark:text-gray-400">
-                Participez aux pools de liquidité et générez des revenus passifs avec vos actifs
+                Participate in liquidity pools and generate passive income with your assets
               </p>
             </div>
 
@@ -81,10 +81,10 @@ export default function Home() {
                 <Globe className="w-8 h-8 text-purple-600 dark:text-purple-400" />
               </div>
               <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-                Échanges simplifiés
+                Simplified exchanges
               </h3>
               <p className="text-gray-600 dark:text-gray-400">
-                Échangez facilement avec d'autres stablecoins et effectuez des retraits en toute simplicité
+                Easily exchange with other stablecoins and withdraw with complete simplicity
               </p>
             </div>
           </div>
@@ -96,7 +96,7 @@ export default function Home() {
         <div className="container mx-auto max-w-6xl px-4">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6">
-              Comment ça fonctionne ?
+              How does it work?
             </h2>
           </div>
 
@@ -107,10 +107,10 @@ export default function Home() {
               </div>
               <div>
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                  Créer un compte
+                  Create an account
                 </h3>
                 <p className="text-gray-600 dark:text-gray-400">
-                  Connectez-vous à Nia et renseignez votre numéro de téléphone.
+                  Connect to Nia and enter your phone number.
                 </p>
               </div>
             </div>
@@ -121,10 +121,10 @@ export default function Home() {
               </div>
               <div>
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                  Ajoutez de la mobile money au compte Nia
+                  Add mobile money to Nia account
                 </h3>
                 <p className="text-gray-600 dark:text-gray-400">
-                  Envoyez de la mobile money au numéro dédié séquestre Nia avec votre numéro.
+                  Send mobile money to Nia's dedicated escrow number with your number.
                 </p>
               </div>
             </div>
@@ -135,10 +135,10 @@ export default function Home() {
               </div>
               <div>
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                  L'équivalent de ce que vous avez envoyé est créé sur la chaîne
+                  The equivalent of what you sent is created on-chain
                 </h3>
                 <p className="text-gray-600 dark:text-gray-400">
-                  Recevez l'équivalent de ce que vous avez créé sur la chaîne.
+                  Receive the equivalent of what you created on-chain.
                 </p>
               </div>
             </div>
@@ -149,10 +149,10 @@ export default function Home() {
               </div>
               <div>
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                  Utilisez vos tokens
+                  Use your tokens
                 </h3>
                 <p className="text-gray-600 dark:text-gray-400">
-                  Transférez, fournissez de la liquidité, payez ou échangez selon vos besoins.
+                  Transfer, provide liquidity, pay or exchange according to your needs.
                 </p>
               </div>
             </div>
@@ -163,10 +163,10 @@ export default function Home() {
               </div>
               <div>
                 <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                  Retirez vos tokens au besoin
+                  Withdraw your tokens as needed
                 </h3>
                 <p className="text-gray-600 dark:text-gray-400">
-                  Faites une demande et recevez en mobile money sur votre compte.
+                  Make a request and receive mobile money in your account.
                 </p>
               </div>
             </div>
@@ -179,10 +179,10 @@ export default function Home() {
       <section className="py-24 bg-gradient-to-r from-blue-600 via-blue-700 to-blue-900">
         <div className="container mx-auto max-w-4xl px-4 text-center">
           <h2 className="text-4xl md:text-5xl font-bold text-white mb-6">
-            Prêt à commencer ?
+            Ready to get started?
           </h2>
           <p className="text-xl text-blue-100 mb-10 max-w-2xl mx-auto">
-            Rejoignez la révolution de la mobile money décentralisée et découvrez une nouvelle façon de gérer vos actifs
+            Join the decentralized mobile money revolution and discover a new way to manage your assets
           </p>
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -191,7 +191,7 @@ export default function Home() {
               className="px-8 py-4 text-lg font-semibold bg-white text-blue-600 hover:bg-gray-100 shadow-lg"
               data-testid="button-start-depositor"
             >
-              Devenir déposant
+              Become a depositor
               <Users className="ml-2 w-5 h-5" />
             </Button>
             
@@ -201,7 +201,7 @@ export default function Home() {
               className="px-8 py-4 text-lg font-semibold border-white text-white hover:bg-white hover:text-blue-600"
               data-testid="button-admin-access"
             >
-              Accès administrateur
+              Admin access
               <Shield className="ml-2 w-5 h-5" />
             </Button>
           </div>
