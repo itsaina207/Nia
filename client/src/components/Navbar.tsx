@@ -29,14 +29,18 @@ export default function Navbar() {
     enabled: !!accountId,
   });
 
-  // Get MGA claims to calculate balance
-  const { data: mgaClaimsData } = useQuery({
-    queryKey: ["/api/mga-claims/phone", registrationCheck?.registration?.phoneNumber],
-    enabled: !!registrationCheck?.registration?.phoneNumber,
+  // Get real MGA token balance from wallet
+  const { data: walletBalance } = useQuery({
+    queryKey: ["/api/account/balance", accountId],
+    enabled: !!accountId,
   });
 
 
   const isAlreadyRegistered = registrationCheck && typeof registrationCheck === 'object' && registrationCheck !== null && 'isRegistered' in registrationCheck ? (registrationCheck as any).isRegistered : false;
+  
+  // Extract MGA token balance from wallet balance
+  const mgaTokenId = "0.0.6887879";
+  const mgaBalance = (walletBalance as any)?.tokens?.find((token: any) => token.tokenId === mgaTokenId)?.balance || "0";
 
   // Show wallet and depositor features only on depositor routes
   const isDepositorRoute = location === '/registration' || location === '/claim-mga-tokens';
@@ -248,24 +252,18 @@ export default function Navbar() {
                             <div>
                               <p className="text-xs text-muted-foreground">Balance MGA</p>
                               <p className="text-sm font-medium">
-                                {mgaClaimsData?.claims 
-                                  ? `${mgaClaimsData.claims
-                                      .filter((claim: any) => claim.status === "claimed")
-                                      .reduce((sum: number, claim: any) => sum + parseInt(claim.mgaAmount), 0)
-                                      .toLocaleString()} MGA`
-                                  : "0 MGA"
-                                }
+                                {parseInt(mgaBalance).toLocaleString()} MGA
                               </p>
                             </div>
                           </div>
                           
                           {/* Phone Number */}
-                          {registrationCheck?.registration?.phoneNumber && (
+                          {(registrationCheck as any)?.registration?.phoneNumber && (
                             <div className="flex items-center gap-2">
                               <Phone className="h-4 w-4 text-muted-foreground" />
                               <div>
                                 <p className="text-xs text-muted-foreground">Téléphone</p>
-                                <p className="text-sm font-medium">{registrationCheck.registration.phoneNumber}</p>
+                                <p className="text-sm font-medium">{(registrationCheck as any).registration.phoneNumber}</p>
                               </div>
                             </div>
                           )}
