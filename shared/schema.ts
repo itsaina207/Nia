@@ -94,48 +94,6 @@ export const insertAdminSchema = createInsertSchema(admins).pick({
 export type InsertAdmin = z.infer<typeof insertAdminSchema>;
 export type Admin = typeof admins.$inferSelect;
 
-// LP Token tables
-export const lpTokens = pgTable("lp_tokens", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  paymentLogId: varchar("payment_log_id").notNull().references(() => paymentLogs.id),
-  tokenId: text("token_id").notNull(), // LP token ID from Hedera
-  baseTokenId: text("base_token_id").notNull().default("0.0.6887879"), // MGA Stablecoin
-  amount: text("amount").notNull(), // Amount of LP tokens created
-  phoneNumber: text("phone_number").notNull(), // Phone that can claim
-  status: text("status").notNull().default("pending"), // pending, claimed
-  createdAt: timestamp("created_at").defaultNow().notNull(),
-});
-
-export const insertLpTokenSchema = createInsertSchema(lpTokens).pick({
-  paymentLogId: true,
-  tokenId: true,
-  baseTokenId: true,
-  amount: true,
-  phoneNumber: true,
-  status: true,
-});
-
-export type InsertLpToken = z.infer<typeof insertLpTokenSchema>;
-export type LpToken = typeof lpTokens.$inferSelect;
-
-export const lpTokenClaims = pgTable("lp_token_claims", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  lpTokenId: varchar("lp_token_id").notNull().references(() => lpTokens.id),
-  walletAddress: text("wallet_address").notNull().references(() => registrations.walletAddress),
-  phoneNumber: text("phone_number").notNull(),
-  transactionId: text("transaction_id").notNull(), // Hedera transaction ID
-  claimedAt: timestamp("claimed_at").defaultNow().notNull(),
-});
-
-export const insertLpTokenClaimSchema = createInsertSchema(lpTokenClaims).pick({
-  lpTokenId: true,
-  walletAddress: true,
-  phoneNumber: true,
-  transactionId: true,
-});
-
-export type InsertLpTokenClaim = z.infer<typeof insertLpTokenClaimSchema>;
-export type LpTokenClaim = typeof lpTokenClaims.$inferSelect;
 
 // MGA Direct Claims - New simplified system
 export const mgaClaims = pgTable("mga_claims", {

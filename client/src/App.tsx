@@ -7,10 +7,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/Home";
 import TokenManagement from "@/pages/TokenManagement";
 import MobileMoneyLogs from "@/pages/MobileMoneyLogs";
-import LpTokenManagement from "@/pages/LpTokenManagement";
-import ClaimLpTokens from "@/pages/ClaimLpTokens";
 import ClaimMgaTokens from "@/pages/ClaimMgaTokens";
-import RedeemLpTokens from "@/pages/RedeemLpTokens";
 import Registration from "@/pages/Registration";
 import DepositorChoice from "@/pages/DepositorChoice";
 import AdminLogin from "@/pages/AdminLogin";
@@ -41,19 +38,12 @@ function Router() {
           <MobileMoneyLogs />
         </AdminRoute>
       </Route>
-      <Route path="/admin/lp-tokens">
-        <AdminRoute>
-          <LpTokenManagement />
-        </AdminRoute>
-      </Route>
       <Route path="/admin/credit-score">
         <AdminRoute>
           <CreditScore />
         </AdminRoute>
       </Route>
-      <Route path="/claim-lp-tokens" component={ClaimMgaTokens} />
       <Route path="/claim-mga-tokens" component={ClaimMgaTokens} />
-      <Route path="/redeem-lp-tokens" component={RedeemLpTokens} />
       <Route path="/marketplace" component={Marketplace} />
       <Route component={NotFound} />
     </Switch>

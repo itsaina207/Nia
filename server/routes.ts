@@ -2,12 +2,12 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { hederaService } from "./hederaService";
-import { insertRegistrationSchema, insertAdminSchema, insertLpTokenSchema, insertLpTokenClaimSchema, insertCreditScoreSchema, insertJobCategorySchema, insertUserProfileSchema, insertJobSchema, insertBidSchema, insertEscrowContractSchema } from "@shared/schema";
+import { insertRegistrationSchema, insertAdminSchema, insertCreditScoreSchema, insertJobCategorySchema, insertUserProfileSchema, insertJobSchema, insertBidSchema, insertEscrowContractSchema } from "@shared/schema";
 import { resolveToAccountId, isAssociated, validateAccountInput, type HederaNetwork } from "./hederaResolver";
 
 // Token constants
 const MGA_TOKEN_ID = "0.0.6887879"; // Real MGA Stablecoin token
-const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
+
 const USDC_TOKEN_ID = "0.0.6887879"; // Using MGA as USDC for demo purposes
 
 // Phone number normalization utilities for Madagascar
@@ -530,239 +530,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Endpoint to retroactively create LP tokens for existing payment logs
-  app.post("/api/lp-tokens/generate-missing", async (req, res) => {
-    try {
-      // Get all payment logs
-      const paymentLogs = await storage.getPaymentLogs();
-      
-      // Get existing LP tokens to avoid duplicates
-      const existingLpTokens = await storage.getLpTokens();
-      const existingPaymentLogIds = new Set(existingLpTokens.map(token => token.paymentLogId));
-      
-      let createdCount = 0;
-      const MGA_TOKEN_ID = "0.0.6887879";
-      const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
-      
-      // Create LP tokens for payment logs that don't have them yet
-      for (const paymentLog of paymentLogs) {
-        if (!existingPaymentLogIds.has(paymentLog.id)) {
-          try {
-            const lpTokenId = `LP-${MGA_TOKEN_ID}-${Date.now()}-${paymentLog.id}`;
-            
-            // Normalize phone number - store in international format for consistency
-            const normalizedPhone = normalizePhoneNumber(paymentLog.phone);
-            
-            // Create LP tokens record - LP tokens will be minted when claimed
-            await storage.createLpToken({
-              paymentLogId: paymentLog.id,
-              tokenId: LP_TOKEN_ID, // Use real LP token ID
-              baseTokenId: MGA_TOKEN_ID,
-              amount: paymentLog.tokensMinted.toString(),
-              phoneNumber: normalizedPhone.international, // Store in international format
-              status: "pending"
-            });
-            
-            createdCount++;
-            console.log(`Created LP token for payment log ${paymentLog.id} - phone: ${paymentLog.phone} -> ${normalizedPhone.international}, amount: ${paymentLog.tokensMinted}`);
-          } catch (error) {
-            console.error(`Error creating LP token for payment log ${paymentLog.id}:`, error);
-          }
-        }
-      }
-      
-      res.json({
-        success: true,
-        message: `Generated ${createdCount} missing LP tokens`,
-        createdCount,
-        totalPaymentLogs: paymentLogs.length,
-        existingLpTokens: existingLpTokens.length
-      });
-      
-    } catch (error: any) {
-      console.error("Error generating missing LP tokens:", error);
-      res.status(500).json({ error: error.message || "Failed to generate LP tokens" });
-    }
-  });
 
-  // LP Token endpoints
-  app.get("/api/lp-tokens", async (req, res) => {
-    try {
-      const lpTokens = await storage.getLpTokens();
-      res.json({ success: true, lpTokens });
-    } catch (error: any) {
-      console.error("Error fetching LP tokens:", error);
-      res.status(500).json({ error: error.message || "Failed to fetch LP tokens" });
-    }
-  });
 
-  app.get("/api/lp-tokens/phone/:phoneNumber", async (req, res) => {
-    try {
-      const { phoneNumber } = req.params;
-      
-      // Get all LP tokens with claims and filter by phone number matching
-      const allLpTokens = await storage.getLpTokens();
-      const allLpTokensWithClaims = await storage.getLpTokensWithClaims(phoneNumber);
-      
-      // Filter LP tokens that match the phone number (in any format)
-      const matchingTokens = allLpTokensWithClaims.length > 0 
-        ? allLpTokensWithClaims
-        : allLpTokens.filter(token => {
-            return phoneNumbersMatch(token.phoneNumber, phoneNumber);
-          });
-      
-      console.log(`Searching LP tokens for phone ${phoneNumber}:`);
-      console.log(`Found ${matchingTokens.length} matching tokens`);
-      if (matchingTokens.length > 0) {
-        console.log(`Token phone numbers: ${matchingTokens.map(t => t.phoneNumber).join(', ')}`);
-      }
-      
-      res.json({ success: true, lpTokens: matchingTokens });
-    } catch (error: any) {
-      console.error("Error fetching LP tokens by phone:", error);
-      res.status(500).json({ error: error.message || "Failed to fetch LP tokens" });
-    }
-  });
 
-  // Claim LP tokens endpoint - allows registered users to claim their LP tokens
-  app.post("/api/lp-tokens/claim", async (req, res) => {
-    try {
-      const { lpTokenId, walletAddress } = req.body;
-      
-      if (!lpTokenId || !walletAddress) {
-        return res.status(400).json({ error: "Missing required fields: lpTokenId, walletAddress" });
-      }
-      
-      // Check if user is registered
-      const registration = await storage.getRegistrationByWallet(walletAddress);
-      if (!registration) {
-        return res.status(403).json({ error: "Wallet address not registered. Please register first." });
-      }
-      
-      // Get LP token details
-      const lpTokens = await storage.getLpTokensByPhone(registration.phoneNumber);
-      const lpToken = lpTokens.find(token => token.id === lpTokenId);
-      
-      if (!lpToken) {
-        return res.status(404).json({ error: "LP token not found for this phone number" });
-      }
-      
-      if (lpToken.status !== "pending") {
-        return res.status(400).json({ error: "LP token already claimed or invalid status" });
-      }
-      
-      // Real implementation: Airdrop LP tokens on Hedera blockchain
-      const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
-      
-      // Check if user has Hedera Account ID for airdrops
-      if (!registration.hederaAccountId) {
-        return res.status(400).json({ 
-          error: "Account ID Hedera manquant. Veuillez mettre à jour votre inscription avec votre Account ID Hedera pour recevoir les airdrops."
-        });
-      }
-      
-      console.log(`🪂 Preparing airdrop of ${lpToken.amount} LP tokens (${LP_TOKEN_ID}) to Hedera account ${registration.hederaAccountId}...`);
-      
-      const network: HederaNetwork = "testnet";
-      
-      // Step 1: Check token association
-      try {
-        const associated = await isAssociated(registration.hederaAccountId, LP_TOKEN_ID, network);
-        if (!associated) {
-          console.log(`🔗 Token ${LP_TOKEN_ID} not associated with account ${registration.hederaAccountId}`);
-          
-          return res.status(400).json({
-            associationRequired: true,
-            tokenId: LP_TOKEN_ID,
-            accountId: registration.hederaAccountId,
-            error: `Le token LP aMGA n'est pas associé à votre compte Hedera. Veuillez associer le token ${LP_TOKEN_ID} dans votre wallet, puis réessayer.`,
-            instructions: [
-              "1. Ouvrez votre wallet Hedera (HashPack, Blade, etc.)",
-              "2. Trouvez l'option 'Associer un token' ou 'Associate Token'",
-              `3. Entrez l'ID du token : ${LP_TOKEN_ID}`,
-              "4. Confirmez l'association",
-              "5. Revenez ici et cliquez à nouveau sur 'Réclamer'"
-            ],
-            nextStep: "manual_association"
-          });
-        } else {
-          console.log(`✅ Token ${LP_TOKEN_ID} is already associated with account ${registration.hederaAccountId}`);
-        }
-      } catch (error: any) {
-        console.error(`❌ Failed to verify token association:`, error);
-        return res.status(500).json({
-          error: "Impossible de vérifier l'association du token. Vérifiez que votre Account ID Hedera est valide.",
-          details: error.message
-        });
-      }
-      
-      let transactionId, pendingAirdrops;
-      try {
-        // Step 2: Airdrop the exact amount of LP tokens to user's Hedera account
-        console.log(`🪂 Airdropping ${lpToken.amount} LP tokens to ${registration.hederaAccountId}...`);
-        const airdropResult = await hederaService.airdropTokens(LP_TOKEN_ID, registration.hederaAccountId, parseInt(lpToken.amount));
-        
-        if (!airdropResult.success) {
-          throw new Error(`Failed to airdrop LP tokens`);
-        }
-        
-        console.log(`✅ Successfully airdropped ${lpToken.amount} LP tokens. Transaction: ${airdropResult.transactionId}`);
-        console.log(`📨 Pending airdrops created: ${airdropResult.pendingAirdrops.length}`);
-        
-        // Use the real transaction ID from Hedera
-        transactionId = airdropResult.transactionId;
-        pendingAirdrops = airdropResult.pendingAirdrops;
-        
-      } catch (airdropError: any) {
-        console.error("❌ Error airdropping LP tokens:", airdropError);
-        throw new Error(`Failed to airdrop LP tokens: ${airdropError.message}`);
-      }
-      
-      // Create claim record
-      const claim = await storage.createLpTokenClaim({
-        lpTokenId: lpToken.id,
-        walletAddress: registration.walletAddress,
-        phoneNumber: registration.phoneNumber,
-        transactionId: transactionId
-      });
-      
-      // Save token operation for tracking
-      try {
-        await storage.createTokenOperation({
-          tokenId: LP_TOKEN_ID,
-          operation: "airdrop",
-          amount: lpToken.amount,
-          transactionId: transactionId,
-          supplyBefore: null,
-          supplyAfter: null
-        });
-      } catch (opError) {
-        console.error("Error saving token operation:", opError);
-        // Don't fail the claim if operation logging fails
-      }
-      
-      // Update LP token status to airdropped (not claimed yet)
-      await storage.updateLpTokenStatus(lpToken.id, "airdropped");
-      
-      console.log(`✅ ${lpToken.amount} LP aMGA tokens airdropped to ${registration.hederaAccountId} for phone ${registration.phoneNumber}. TX: ${transactionId}`);
-      
-      res.json({
-        success: true,
-        message: `Successfully airdropped ${parseInt(lpToken.amount).toLocaleString()} LP aMGA tokens! \n\n📨 ${pendingAirdrops.length} airdrop(s) are pending - you may need to claim them in your Hedera wallet.`,
-        claim,
-        lpToken: { ...lpToken, status: "airdropped" },
-        transactionId,
-        tokenId: LP_TOKEN_ID,
-        tokenSymbol: "LPaMGA",
-        pendingAirdrops: pendingAirdrops.length,
-        explorerUrl: `https://hashscan.io/testnet/transaction/${transactionId}`
-      });
-      
-    } catch (error: any) {
-      console.error("Error claiming LP tokens:", error);
-      res.status(500).json({ error: error.message || "Failed to claim LP tokens" });
-    }
-  });
 
   // Sign scheduled token association endpoint  
   app.post("/api/scheduled-associations/sign", async (req, res) => {
@@ -791,27 +561,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Get LP token claims
-  app.get("/api/lp-token-claims", async (req, res) => {
-    try {
-      const claims = await storage.getLpTokenClaims();
-      res.json({ success: true, claims });
-    } catch (error: any) {
-      console.error("Error fetching LP token claims:", error);
-      res.status(500).json({ error: error.message || "Failed to fetch LP token claims" });
-    }
-  });
-
-  app.get("/api/lp-token-claims/wallet/:walletAddress", async (req, res) => {
-    try {
-      const { walletAddress } = req.params;
-      const claims = await storage.getLpTokenClaimsByWallet(walletAddress);
-      res.json({ success: true, claims });
-    } catch (error: any) {
-      console.error("Error fetching LP token claims by wallet:", error);
-      res.status(500).json({ error: error.message || "Failed to fetch LP token claims" });
-    }
-  });
 
   // MGA Claims endpoints
   app.get("/api/mga-claims/phone/:phoneNumber", async (req, res) => {
@@ -1166,28 +915,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/tokens/mga/stats", async (req, res) => {
     try {
       const MGA_TOKEN_ID = "0.0.6887879"; // Real MGA Stablecoin token
-      const LP_TOKEN_ID = "0.0.6890233"; // Real LP aMGA Stablecoin token
       
       // Get token information from Hedera
-      const [mgaInfo, lpInfo] = await Promise.all([
-        hederaService.getTokenInfo(MGA_TOKEN_ID),
-        hederaService.getTokenInfo(LP_TOKEN_ID)
-      ]);
-      
-      // Calculate total LP tokens distributed to users
-      const allLpTokens = await storage.getLpTokens();
-      const totalUserLpTokens = allLpTokens.reduce((sum, token) => {
-        return sum + parseFloat(token.amount);
-      }, 0);
+      const mgaInfo = await hederaService.getTokenInfo(MGA_TOKEN_ID);
       
       res.json({
         success: true,
         stats: {
           mgaTotalSupply: mgaInfo?.totalSupply || "0",
-          lpTotalSupply: lpInfo?.totalSupply || "0",
-          totalUserLpTokens,
-          mgaTokenId: MGA_TOKEN_ID,
-          lpTokenId: LP_TOKEN_ID
+          mgaTokenId: MGA_TOKEN_ID
         }
       });
     } catch (error: any) {
@@ -1196,16 +932,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
         error: error.message || "Erreur lors de la récupération des statistiques du token",
         stats: {
           mgaTotalSupply: "0",
-          lpTotalSupply: "0", 
-          totalUserLpTokens: 0,
-          mgaTokenId: "0.0.6887879",
-          lpTokenId: "0.0.6890233"
+          mgaTokenId: "0.0.6887879"
         }
       });
     }
   });
 
-  // Treasury info endpoint - provides treasury account and LP token info for redeem functionality
+  // Treasury info endpoint - provides treasury account info
   app.get("/api/treasury/info", async (req, res) => {
     try {
       // Get the treasury account from environment (same as the service account)
@@ -1220,8 +953,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({
         success: true,
         treasury: {
-          accountId: treasuryAccountId,
-          lpTokenId: LP_TOKEN_ID
+          accountId: treasuryAccountId
         }
       });
     } catch (error: any) {
@@ -1232,180 +964,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Meta transaction: Redeem LP tokens without user paying gas fees
-  app.post("/api/tokens/redeem", async (req, res) => {
-    try {
-      const { walletAddress, amount } = req.body;
-      
-      if (!walletAddress || !amount) {
-        return res.status(400).json({
-          success: false,
-          error: "walletAddress and amount are required"
-        });
-      }
 
-      // Verify user has sufficient LP token claims
-      const lpTokenClaims = await storage.getLpTokenClaimsByWallet(walletAddress);
-      const totalClaimedTokens = lpTokenClaims.reduce(
-        (sum, claim) => sum + (claim.lpToken ? parseFloat(claim.lpToken.amount) : 0), 
-        0
-      );
 
-      if (amount > totalClaimedTokens) {
-        return res.status(400).json({
-          success: false,
-          error: `Insufficient LP tokens. You have ${totalClaimedTokens}, trying to redeem ${amount}`
-        });
-      }
-
-      // Get treasury account from environment
-      const treasuryAccountId = process.env.HEDERA_ACCOUNT_ID;
-      
-      if (!treasuryAccountId) {
-        return res.status(500).json({
-          success: false,
-          error: "Treasury account not configured"
-        });
-      }
-
-      // Use meta transaction with allowance to transfer from user to treasury
-      // Backend pays the gas fees, user must have pre-approved the treasury
-      const result = await hederaService.transferTokenFromAllowance(
-        walletAddress, 
-        treasuryAccountId,
-        LP_TOKEN_ID, 
-        Math.floor(amount)
-      );
-
-      if (result.success) {
-        console.log(`Meta transaction successful: ${amount} LP tokens from ${walletAddress} to ${treasuryAccountId}`);
-        
-        res.json({
-          success: true,
-          transactionId: result.transactionId,
-          amount: Math.floor(amount),
-          from: walletAddress,
-          to: treasuryAccountId
-        });
-      } else {
-        throw new Error("Meta transaction failed");
-      }
-
-    } catch (error: any) {
-      console.error("Error in meta transaction redeem:", error);
-      res.status(500).json({
-        success: false,
-        error: error.message
-      });
-    }
-  });
-
-  // Direct transfer: Track LP token redemption after user transfers directly
-  app.post("/api/tokens/redeem-direct", async (req, res) => {
-    try {
-      const { walletAddress, amount, transactionId } = req.body;
-      
-      if (!walletAddress || !amount || !transactionId) {
-        return res.status(400).json({
-          success: false,
-          error: "walletAddress, amount, and transactionId are required"
-        });
-      }
-
-      // Verify user has sufficient LP token claims
-      const lpTokenClaims = await storage.getLpTokenClaimsByWallet(walletAddress);
-      const totalClaimedTokens = lpTokenClaims.reduce(
-        (sum, claim) => sum + (claim.lpToken ? parseFloat(claim.lpToken.amount) : 0), 
-        0
-      );
-
-      if (amount > totalClaimedTokens) {
-        return res.status(400).json({
-          success: false,
-          error: `Insufficient LP tokens. You have ${totalClaimedTokens}, trying to redeem ${amount}`
-        });
-      }
-
-      // Log the direct transfer for tracking purposes
-      console.log(`Direct transfer tracked: ${amount} LP tokens from ${walletAddress}, Transaction: ${transactionId}`);
-      
-      // Return success - the transfer was handled directly by the user's wallet
-      res.json({
-        success: true,
-        message: "Direct transfer completed successfully",
-        transactionId: transactionId,
-        amount: Math.floor(amount),
-        from: walletAddress,
-        method: "direct_transfer"
-      });
-
-    } catch (error: any) {
-      console.error("Error tracking direct transfer:", error);
-      res.status(500).json({
-        success: false,
-        error: error.message
-      });
-    }
-  });
-
-  // Scheduled Transaction: Sign and execute LP token transfer
-  app.post("/api/tokens/schedule-redeem", async (req, res) => {
-    try {
-      const { walletAddress, scheduleId, amount } = req.body;
-      
-      if (!walletAddress || !scheduleId || !amount) {
-        return res.status(400).json({
-          success: false,
-          error: "walletAddress, scheduleId, and amount are required"
-        });
-      }
-
-      // Verify user has sufficient LP token claims
-      const lpTokenClaims = await storage.getLpTokenClaimsByWallet(walletAddress);
-      const totalClaimedTokens = lpTokenClaims.reduce(
-        (sum, claim) => sum + (claim.lpToken ? parseFloat(claim.lpToken.amount) : 0), 
-        0
-      );
-
-      if (amount > totalClaimedTokens) {
-        return res.status(400).json({
-          success: false,
-          error: `Insufficient LP tokens. You have ${totalClaimedTokens}, trying to redeem ${amount}`
-        });
-      }
-
-      // Get schedule info first
-      const scheduleInfo = await hederaService.getScheduleInfo(scheduleId);
-      console.log(`Schedule info for ${scheduleId}:`, scheduleInfo);
-
-      // Sign and execute the scheduled transaction (backend pays fees)
-      const result = await hederaService.signAndExecuteScheduledTransaction(scheduleId);
-      
-      if (result.success) {
-        console.log(`Scheduled transaction executed: ${amount} LP tokens from ${walletAddress}, Schedule: ${scheduleId}`);
-        
-        res.json({
-          success: true,
-          message: "Scheduled transaction executed successfully",
-          transactionId: result.transactionId,
-          scheduleId: scheduleId,
-          amount: Math.floor(amount),
-          from: walletAddress,
-          method: "scheduled_transaction",
-          status: result.status
-        });
-      } else {
-        throw new Error("Scheduled transaction execution failed");
-      }
-
-    } catch (error: any) {
-      console.error("Error executing scheduled transaction:", error);
-      res.status(500).json({
-        success: false,
-        error: error.message
-      });
-    }
-  });
 
   // MARKETPLACE ENDPOINTS
 

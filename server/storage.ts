@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type LpToken, type InsertLpToken, type LpTokenClaim, type InsertLpTokenClaim, type MgaClaim, type InsertMgaClaim, type CreditScore, type InsertCreditScore, type JobCategory, type InsertJobCategory, type UserProfile, type InsertUserProfile, type Job, type InsertJob, type Bid, type InsertBid, type EscrowContract, type InsertEscrowContract, users, paymentLogs, tokenOperations, registrations, admins, lpTokens, lpTokenClaims, mgaClaims, creditScores, jobCategories, userProfiles, jobs, bids, escrowContracts } from "@shared/schema";
+import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type MgaClaim, type InsertMgaClaim, type CreditScore, type InsertCreditScore, type JobCategory, type InsertJobCategory, type UserProfile, type InsertUserProfile, type Job, type InsertJob, type Bid, type InsertBid, type EscrowContract, type InsertEscrowContract, users, paymentLogs, tokenOperations, registrations, admins, mgaClaims, creditScores, jobCategories, userProfiles, jobs, bids, escrowContracts } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -30,18 +30,6 @@ export interface IStorage {
   createAdmin(admin: InsertAdmin): Promise<Admin>;
   getAdminByEmail(email: string): Promise<Admin | undefined>;
   getAdmins(): Promise<Admin[]>;
-  
-  // LP Token methods
-  createLpToken(lpToken: InsertLpToken): Promise<LpToken>;
-  getLpTokensByPhone(phoneNumber: string): Promise<LpToken[]>;
-  getLpTokensWithClaims(phoneNumber: string): Promise<(LpToken & { claim?: LpTokenClaim })[]>;
-  getLpTokens(): Promise<LpToken[]>;
-  updateLpTokenStatus(id: string, status: string): Promise<void>;
-  
-  // LP Token Claims methods
-  createLpTokenClaim(claim: InsertLpTokenClaim): Promise<LpTokenClaim>;
-  getLpTokenClaims(): Promise<LpTokenClaim[]>;
-  getLpTokenClaimsByWallet(walletAddress: string): Promise<(LpTokenClaim & { lpToken?: LpToken })[]>;
   
   // MGA Claims methods
   createMgaClaim(claim: InsertMgaClaim): Promise<MgaClaim>;
@@ -93,8 +81,6 @@ export class MemStorage implements IStorage {
   private tokenOperations: Map<string, TokenOperation>;
   private registrations: Map<string, Registration>;
   private admins: Map<string, Admin>;
-  private lpTokens: Map<string, LpToken>;
-  private lpTokenClaims: Map<string, LpTokenClaim>;
   private mgaClaims: Map<string, MgaClaim>;
   private creditScores: Map<string, CreditScore>;
   private jobCategories: Map<string, JobCategory>;
@@ -109,8 +95,6 @@ export class MemStorage implements IStorage {
     this.tokenOperations = new Map();
     this.registrations = new Map();
     this.admins = new Map();
-    this.lpTokens = new Map();
-    this.lpTokenClaims = new Map();
     this.mgaClaims = new Map();
     this.creditScores = new Map();
     this.jobCategories = new Map();
@@ -230,81 +214,6 @@ export class MemStorage implements IStorage {
     );
   }
 
-  async createLpToken(insertLpToken: InsertLpToken): Promise<LpToken> {
-    const id = randomUUID();
-    const lpToken: LpToken = { 
-      ...insertLpToken,
-      status: insertLpToken.status ?? "pending",
-      baseTokenId: insertLpToken.baseTokenId ?? "0.0.6887879",
-      id, 
-      createdAt: new Date() 
-    };
-    this.lpTokens.set(id, lpToken);
-    return lpToken;
-  }
-
-  async getLpTokensByPhone(phoneNumber: string): Promise<LpToken[]> {
-    return Array.from(this.lpTokens.values()).filter(
-      (lpToken) => lpToken.phoneNumber === phoneNumber
-    ).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-  }
-
-  async getLpTokensWithClaims(phoneNumber: string): Promise<(LpToken & { claim?: LpTokenClaim })[]> {
-    const lpTokensByPhone = Array.from(this.lpTokens.values()).filter(
-      (lpToken) => lpToken.phoneNumber === phoneNumber
-    ).sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
-    
-    // For each LP token, find its associated claim (if any)
-    return lpTokensByPhone.map(lpToken => {
-      const claim = Array.from(this.lpTokenClaims.values()).find(
-        claim => claim.lpTokenId === lpToken.id
-      );
-      return { ...lpToken, claim };
-    });
-  }
-
-  async getLpTokens(): Promise<LpToken[]> {
-    return Array.from(this.lpTokens.values()).sort(
-      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
-    );
-  }
-
-  async updateLpTokenStatus(id: string, status: string): Promise<void> {
-    const lpToken = this.lpTokens.get(id);
-    if (lpToken) {
-      lpToken.status = status;
-      this.lpTokens.set(id, lpToken);
-    }
-  }
-
-  async createLpTokenClaim(insertClaim: InsertLpTokenClaim): Promise<LpTokenClaim> {
-    const id = randomUUID();
-    const claim: LpTokenClaim = { 
-      ...insertClaim, 
-      id, 
-      claimedAt: new Date() 
-    };
-    this.lpTokenClaims.set(id, claim);
-    return claim;
-  }
-
-  async getLpTokenClaims(): Promise<LpTokenClaim[]> {
-    return Array.from(this.lpTokenClaims.values()).sort(
-      (a, b) => b.claimedAt.getTime() - a.claimedAt.getTime()
-    );
-  }
-
-  async getLpTokenClaimsByWallet(walletAddress: string): Promise<(LpTokenClaim & { lpToken?: LpToken })[]> {
-    const claimsByWallet = Array.from(this.lpTokenClaims.values()).filter(
-      (claim) => claim.walletAddress === walletAddress
-    ).sort((a, b) => b.claimedAt.getTime() - a.claimedAt.getTime());
-    
-    // For each claim, find its associated LP token
-    return claimsByWallet.map(claim => {
-      const lpToken = this.lpTokens.get(claim.lpTokenId);
-      return { ...claim, lpToken };
-    });
-  }
 
   // MGA Claims methods
   async createMgaClaim(insertClaim: InsertMgaClaim): Promise<MgaClaim> {
@@ -695,104 +604,6 @@ class DbStorage implements IStorage {
       .orderBy(desc(admins.createdAt));
   }
 
-  async createLpToken(insertLpToken: InsertLpToken): Promise<LpToken> {
-    const result = await this.db.insert(lpTokens).values(insertLpToken).returning();
-    return result[0];
-  }
-
-  async getLpTokensByPhone(phoneNumber: string): Promise<LpToken[]> {
-    return await this.db.select().from(lpTokens)
-      .where(eq(lpTokens.phoneNumber, phoneNumber))
-      .orderBy(desc(lpTokens.createdAt));
-  }
-
-  async getLpTokensWithClaims(phoneNumber: string): Promise<(LpToken & { claim?: LpTokenClaim })[]> {
-    // Get LP tokens with left join on claims to include claim data
-    const result = await this.db.select({
-      // LP Token fields
-      id: lpTokens.id,
-      paymentLogId: lpTokens.paymentLogId,
-      tokenId: lpTokens.tokenId,
-      baseTokenId: lpTokens.baseTokenId,
-      amount: lpTokens.amount,
-      phoneNumber: lpTokens.phoneNumber,
-      status: lpTokens.status,
-      createdAt: lpTokens.createdAt,
-      // Claim fields (nullable)
-      claimId: lpTokenClaims.id,
-      claimWalletAddress: lpTokenClaims.walletAddress,
-      claimPhoneNumber: lpTokenClaims.phoneNumber,
-      claimTransactionId: lpTokenClaims.transactionId,
-      claimedAt: lpTokenClaims.claimedAt
-    })
-    .from(lpTokens)
-    .leftJoin(lpTokenClaims, eq(lpTokens.id, lpTokenClaims.lpTokenId))
-    .where(eq(lpTokens.phoneNumber, phoneNumber))
-    .orderBy(desc(lpTokens.createdAt));
-    
-    // Transform the result to include claim as an optional property
-    return result.map(row => ({
-      id: row.id,
-      paymentLogId: row.paymentLogId,
-      tokenId: row.tokenId,
-      baseTokenId: row.baseTokenId,
-      amount: row.amount,
-      phoneNumber: row.phoneNumber,
-      status: row.status,
-      createdAt: row.createdAt,
-      claim: row.claimId ? {
-        id: row.claimId,
-        lpTokenId: row.id,
-        walletAddress: row.claimWalletAddress!,
-        phoneNumber: row.claimPhoneNumber!,
-        transactionId: row.claimTransactionId!,
-        claimedAt: row.claimedAt!
-      } : undefined
-    }));
-  }
-
-  async getLpTokens(): Promise<LpToken[]> {
-    return await this.db.select().from(lpTokens)
-      .orderBy(desc(lpTokens.createdAt));
-  }
-
-  async updateLpTokenStatus(id: string, status: string): Promise<void> {
-    await this.db.update(lpTokens)
-      .set({ status })
-      .where(eq(lpTokens.id, id));
-  }
-
-  async createLpTokenClaim(insertClaim: InsertLpTokenClaim): Promise<LpTokenClaim> {
-    const result = await this.db.insert(lpTokenClaims).values(insertClaim).returning();
-    return result[0];
-  }
-
-  async getLpTokenClaims(): Promise<LpTokenClaim[]> {
-    return await this.db.select().from(lpTokenClaims)
-      .orderBy(desc(lpTokenClaims.claimedAt));
-  }
-
-  async getLpTokenClaimsByWallet(walletAddress: string): Promise<(LpTokenClaim & { lpToken?: LpToken })[]> {
-    const claims = await this.db.select().from(lpTokenClaims)
-      .where(eq(lpTokenClaims.walletAddress, walletAddress))
-      .orderBy(desc(lpTokenClaims.claimedAt));
-    
-    // For each claim, fetch its associated LP token
-    const claimsWithTokens = await Promise.all(
-      claims.map(async (claim) => {
-        const lpTokenResult = await this.db.select().from(lpTokens)
-          .where(eq(lpTokens.id, claim.lpTokenId))
-          .limit(1);
-        
-        return {
-          ...claim,
-          lpToken: lpTokenResult[0] || undefined
-        };
-      })
-    );
-    
-    return claimsWithTokens;
-  }
 
   // MGA Claims methods
   async createMgaClaim(insertClaim: InsertMgaClaim): Promise<MgaClaim> {
