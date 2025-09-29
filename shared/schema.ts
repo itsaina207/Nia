@@ -137,6 +137,29 @@ export const insertLpTokenClaimSchema = createInsertSchema(lpTokenClaims).pick({
 export type InsertLpTokenClaim = z.infer<typeof insertLpTokenClaimSchema>;
 export type LpTokenClaim = typeof lpTokenClaims.$inferSelect;
 
+// MGA Direct Claims - New simplified system
+export const mgaClaims = pgTable("mga_claims", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  paymentLogId: varchar("payment_log_id").notNull().references(() => paymentLogs.id),
+  phoneNumber: text("phone_number").notNull(), // Phone that can claim
+  amount: text("amount").notNull(), // Amount of MGA tokens available to claim
+  status: text("status").notNull().default("pending"), // pending, claimed
+  walletAddress: text("wallet_address").references(() => registrations.walletAddress), // Set when claimed
+  transactionId: text("transaction_id"), // Hedera transaction ID when claimed
+  claimedAt: timestamp("claimed_at"), // When it was claimed
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertMgaClaimSchema = createInsertSchema(mgaClaims).pick({
+  paymentLogId: true,
+  phoneNumber: true,
+  amount: true,
+  status: true,
+});
+
+export type InsertMgaClaim = z.infer<typeof insertMgaClaimSchema>;
+export type MgaClaim = typeof mgaClaims.$inferSelect;
+
 export const creditScores = pgTable("credit_scores", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   sender: text("sender").notNull(),
