@@ -100,63 +100,89 @@ export default function Home() {
             </h2>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-12 items-center">
-            <div className="space-y-8">
-              <div className="flex gap-4">
-                <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">
-                  1
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                    Connectez votre mobile money
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-400">
-                    Liez facilement votre compte mobile money à la plateforme Nia
-                  </p>
-                </div>
+          <div className="space-y-8 max-w-4xl mx-auto">
+            <div className="flex gap-4">
+              <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">
+                1
               </div>
-
-              <div className="flex gap-4">
-                <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">
-                  2
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                    Représentation on-chain
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-400">
-                    Vos fonds sont représentés de manière sécurisée sur la blockchain Hedera
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex gap-4">
-                <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">
-                  3
-                </div>
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
-                    Utilisez et échangez
-                  </h3>
-                  <p className="text-gray-600 dark:text-gray-400">
-                    Transférez, fournissez de la liquidité, payez ou échangez selon vos besoins
-                  </p>
-                </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+                  Créer un compte
+                </h3>
+                <p className="text-gray-600 dark:text-gray-400">
+                  Connectez-vous à Nia et renseignez votre numéro de téléphone.
+                </p>
               </div>
             </div>
 
-            <div className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 rounded-2xl p-8 text-center">
-              <div className="space-y-6">
-                <div className="w-20 h-20 bg-gradient-to-r from-blue-600 to-blue-800 rounded-full flex items-center justify-center mx-auto">
-                  <Shield className="w-10 h-10 text-white" />
-                </div>
-                <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
-                  Sécurisé par Hedera
+            <div className="flex gap-4">
+              <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">
+                2
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+                  Ajoutez de la mobile money au compte Nia
                 </h3>
                 <p className="text-gray-600 dark:text-gray-400">
-                  Profitez de la sécurité et de la rapidité de la blockchain Hedera pour tous vos transferts
+                  Envoyez de la mobile money au numéro dédié séquestre Nia avec votre numéro.
                 </p>
               </div>
+            </div>
+
+            <div className="flex gap-4">
+              <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">
+                3
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+                  L'équivalent de ce que vous avez envoyé est créé sur la chaîne
+                </h3>
+                <p className="text-gray-600 dark:text-gray-400">
+                  Recevez l'équivalent de ce que vous avez créé sur la chaîne.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-4">
+              <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">
+                4
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+                  Utilisez vos tokens
+                </h3>
+                <p className="text-gray-600 dark:text-gray-400">
+                  Transférez, fournissez de la liquidité, payez ou échangez selon vos besoins.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex gap-4">
+              <div className="w-10 h-10 bg-blue-600 text-white rounded-full flex items-center justify-center font-bold text-lg flex-shrink-0">
+                5
+              </div>
+              <div>
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+                  Retirez vos tokens au besoin
+                </h3>
+                <p className="text-gray-600 dark:text-gray-400">
+                  Faites une demande et recevez en mobile money sur votre compte.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-16 bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 rounded-2xl p-8 text-center max-w-md mx-auto">
+            <div className="space-y-6">
+              <div className="w-20 h-20 bg-gradient-to-r from-blue-600 to-blue-800 rounded-full flex items-center justify-center mx-auto">
+                <Shield className="w-10 h-10 text-white" />
+              </div>
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
+                Sécurisé par Hedera
+              </h3>
+              <p className="text-gray-600 dark:text-gray-400">
+                Profitez de la sécurité et de la rapidité de la blockchain Hedera pour tous vos transferts
+              </p>
             </div>
           </div>
         </div>
