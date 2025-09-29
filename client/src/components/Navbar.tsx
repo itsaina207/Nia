@@ -179,84 +179,80 @@ export default function Navbar() {
             </>
           ) : (
             <>
-              {/* Admin button removed from home page since there's already "I am an Admin" card */}
-
-              {/* Show wallet features on depositor routes */}
-              {isDepositorRoute && (
-                <>
-                  {accountId ? (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          className="h-8 px-3 text-primary-foreground hover:text-primary-foreground/80 hover:bg-primary-foreground/10"
-                          data-testid="button-profile-menu"
-                        >
-                          <User className="h-4 w-4 mr-2" />
-                          <span className="text-sm">
-                            {formatAccountId(accountId)}
-                          </span>
-                          <ChevronDown className="h-3 w-3 ml-1" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-64">
-                        <DropdownMenuLabel>Mon Profil</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        
-                        <div className="px-2 py-2 space-y-3">
-                          {/* Wallet ID */}
-                          <div className="flex items-center gap-2">
-                            <Wallet className="h-4 w-4 text-muted-foreground" />
-                            <div>
-                              <p className="text-xs text-muted-foreground">ID Wallet</p>
-                              <p className="text-sm font-medium">{formatAccountId(accountId)}</p>
-                            </div>
-                          </div>
-                          
-                          {/* MGA Balance */}
-                          <div className="flex items-center gap-2">
-                            <Coins className="h-4 w-4 text-muted-foreground" />
-                            <div>
-                              <p className="text-xs text-muted-foreground">Balance MGA</p>
-                              <p className="text-sm font-medium">
-                                {mgaBalance.toLocaleString()} MGA
-                              </p>
-                            </div>
-                          </div>
-                          
-                          {/* Phone Number */}
-                          {(registrationCheck as any)?.registration?.phoneNumber && (
-                            <div className="flex items-center gap-2">
-                              <Phone className="h-4 w-4 text-muted-foreground" />
-                              <div>
-                                <p className="text-xs text-muted-foreground">Téléphone</p>
-                                <p className="text-sm font-medium">{(registrationCheck as any).registration.phoneNumber}</p>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                        
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onClick={handleDisconnectWallet}
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
-                          data-testid="menu-item-disconnect"
-                        >
-                          <LogOut className="h-4 w-4 mr-2" />
-                          Disconnect
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  ) : (
+              {/* Wallet connection - Always visible */}
+              {accountId ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
                     <Button
-                      variant="secondary"
-                      onClick={handleConnect}
-                      data-testid="button-connect-wallet"
+                      variant="ghost"
+                      className="h-8 px-3 text-primary-foreground hover:text-primary-foreground/80 hover:bg-primary-foreground/10"
+                      data-testid="button-profile-menu"
                     >
-                      Connect Wallet
+                      <User className="h-4 w-4 mr-2" />
+                      <span className="text-sm">
+                        {formatAccountId(accountId)}
+                      </span>
+                      <ChevronDown className="h-3 w-3 ml-1" />
                     </Button>
-                  )}
-                </>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64">
+                    <DropdownMenuLabel>Mon Profil</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    
+                    <div className="px-2 py-2 space-y-3">
+                      {/* Wallet ID */}
+                      <div className="flex items-center gap-2">
+                        <Wallet className="h-4 w-4 text-muted-foreground" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">ID Wallet</p>
+                          <p className="text-sm font-medium">{formatAccountId(accountId)}</p>
+                        </div>
+                      </div>
+                      
+                      {/* MGA Balance - Only show on depositor routes */}
+                      {isDepositorRoute && (
+                        <div className="flex items-center gap-2">
+                          <Coins className="h-4 w-4 text-muted-foreground" />
+                          <div>
+                            <p className="text-xs text-muted-foreground">Balance MGA</p>
+                            <p className="text-sm font-medium">
+                              {mgaBalance.toLocaleString()} MGA
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                      
+                      {/* Phone Number - Only show if registered */}
+                      {(registrationCheck as any)?.registration?.phoneNumber && (
+                        <div className="flex items-center gap-2">
+                          <Phone className="h-4 w-4 text-muted-foreground" />
+                          <div>
+                            <p className="text-xs text-muted-foreground">Téléphone</p>
+                            <p className="text-sm font-medium">{(registrationCheck as any).registration.phoneNumber}</p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                    
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onClick={handleDisconnectWallet}
+                      className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                      data-testid="menu-item-disconnect"
+                    >
+                      <LogOut className="h-4 w-4 mr-2" />
+                      Disconnect
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button
+                  variant="secondary"
+                  onClick={handleConnect}
+                  data-testid="button-connect-wallet"
+                >
+                  Connect Wallet
+                </Button>
               )}
             </>
           )}
