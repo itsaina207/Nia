@@ -209,19 +209,19 @@ export default function ClaimMgaTokens() {
 
     try {
       // Try to associate the token using the wallet interface
-      const result = await walletInterface.associateToken(accountId, associationInstructions.tokenId);
+      const transactionId = await walletInterface.associateToken(associationInstructions.tokenId);
       
-      if (result.success) {
+      if (transactionId) {
         toast({
           title: "Succès !",
-          description: "Token MGA associé avec succès à votre compte",
+          description: `Token MGA associé avec succès ! Transaction: ${transactionId}`,
         });
         setAssociationDialogOpen(false);
         setAssociationInstructions(null);
         // Refresh data to potentially retry the claim
         await refreshData();
       } else {
-        throw new Error(result.error || "Échec de l'association");
+        throw new Error("Aucune transaction retournée");
       }
     } catch (error: any) {
       console.error("Association error:", error);
