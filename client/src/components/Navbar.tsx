@@ -29,18 +29,21 @@ export default function Navbar() {
     enabled: !!accountId,
   });
 
-  // Get real MGA token balance from wallet
-  const { data: walletBalance } = useQuery({
-    queryKey: ["/api/account/balance", accountId],
-    enabled: !!accountId,
+  // Get MGA claims to calculate actual balance
+  const { data: mgaClaimsData } = useQuery({
+    queryKey: ["/api/mga-claims/phone", (registrationCheck as any)?.registration?.phoneNumber],
+    enabled: !!(registrationCheck as any)?.registration?.phoneNumber,
   });
 
 
   const isAlreadyRegistered = registrationCheck && typeof registrationCheck === 'object' && registrationCheck !== null && 'isRegistered' in registrationCheck ? (registrationCheck as any).isRegistered : false;
   
-  // Extract MGA token balance from wallet balance
-  const mgaTokenId = "0.0.6887879";
-  const mgaBalance = (walletBalance as any)?.tokens?.find((token: any) => token.tokenId === mgaTokenId)?.balance || "0";
+  // Calculate MGA balance from claimed tokens
+  const mgaBalance = mgaClaimsData?.claims 
+    ? mgaClaimsData.claims
+        .filter((claim: any) => claim.status === "claimed")
+        .reduce((sum: number, claim: any) => sum + parseInt(claim.mgaAmount), 0)
+    : 0;
 
   // Show wallet and depositor features only on depositor routes
   const isDepositorRoute = location === '/registration' || location === '/claim-mga-tokens';
@@ -252,7 +255,7 @@ export default function Navbar() {
                             <div>
                               <p className="text-xs text-muted-foreground">Balance MGA</p>
                               <p className="text-sm font-medium">
-                                {parseInt(mgaBalance).toLocaleString()} MGA
+                                {mgaBalance.toLocaleString()} MGA
                               </p>
                             </div>
                           </div>
