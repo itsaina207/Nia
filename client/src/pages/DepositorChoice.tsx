@@ -40,7 +40,7 @@ export default function DepositorChoice() {
             </CardHeader>
             <CardContent className="text-center space-y-6">
               <p className="text-gray-600 dark:text-gray-300 text-lg">
-                I already deposited Mobile Money and want to claim my LP tokens
+                I already deposited Mobile Money and want to claim my MGA tokens
               </p>
               
               <div className="space-y-3 text-sm text-gray-500 dark:text-gray-400">
@@ -50,7 +50,7 @@ export default function DepositorChoice() {
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   <CheckCircle className="w-4 h-4" />
-                  <span>View my LP tokens</span>
+                  <span>View my MGA tokens</span>
                 </div>
                 <div className="flex items-center justify-center gap-2">
                   <CheckCircle className="w-4 h-4" />
@@ -59,7 +59,7 @@ export default function DepositorChoice() {
               </div>
 
               <Button 
-                onClick={() => setLocation('/claim-lp-tokens')}
+                onClick={() => setLocation('/claim-mga-tokens')}
                 className="w-full py-3 text-lg font-semibold bg-green-600 hover:bg-green-700"
                 data-testid="button-existing-account"
               >
@@ -80,7 +80,7 @@ export default function DepositorChoice() {
             </CardHeader>
             <CardContent className="text-center space-y-6">
               <p className="text-gray-600 dark:text-gray-300 text-lg">
-                I want to register for the first time and start earning LP tokens
+                I want to register for the first time and start earning MGA tokens
               </p>
               
               <div className="space-y-3 text-sm text-gray-500 dark:text-gray-400">
@@ -152,7 +152,7 @@ export default function DepositorChoice() {
         {/* Footer Info */}
         <div className="text-center mt-16 text-gray-500 dark:text-gray-400">
           <p className="text-sm">
-            💰 Deposit Mobile Money • 🪙 Earn LP tokens • 📊 Track your investments
+            💰 Deposit Mobile Money • 🪙 Earn MGA tokens • 📊 Track your investments
           </p>
         </div>
       </div>
