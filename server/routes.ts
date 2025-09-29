@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { hederaService } from "./hederaService";
 import { insertRegistrationSchema, insertAdminSchema, insertCreditScoreSchema } from "@shared/schema";
+import { smsClassifier } from "./smsClassifier";
 import { resolveToAccountId, isAssociated, validateAccountInput, type HederaNetwork } from "./hederaResolver";
 
 // Token constants
@@ -456,6 +457,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { Sender, Date: date, Time: time, Message } = req.body;
       
+      // Classify the SMS message using our pattern recognition system
+      const classification = smsClassifier.classifyMessage(Message || "");
+      
+      console.log(`📋 Message classified as: ${classification.category}${classification.subcategory ? ` - ${classification.subcategory}` : ""} (Score: ${classification.score}, Financial: ${classification.isFinancial})`);
+      
       // Validate request body using schema
       const validatedData = insertCreditScoreSchema.parse({
         sender: Sender,
@@ -464,7 +470,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: Message
       });
       
-      console.log(`Credit scoring data received - Sender: ${validatedData.sender}, Date: ${validatedData.date}, Time: ${validatedData.time}, Message: ${validatedData.message}`);
+      console.log(`Credit scoring data received - Sender: ${validatedData.sender}, Date: ${validatedData.date}, Time: ${validatedData.time}`);
+      console.log(`📊 Extracted data:`, classification.extractedData);
       
       // Save credit scoring data to database
       const creditScore = await storage.createCreditScore(validatedData);
@@ -479,6 +486,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
           time: creditScore.time,
           message: creditScore.message,
           created_at: typeof creditScore.createdAt === 'string' ? creditScore.createdAt : creditScore.createdAt.toISOString()
+        },
+        classification: {
+          category: classification.category,
+          subcategory: classification.subcategory,
+          isFinancial: classification.isFinancial,
+          creditScore: classification.score,
+          extractedData: classification.extractedData
         }
       });
       
@@ -487,6 +501,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ 
         error: error.message || "Credit scoring processing failed",
         success: false
+      });
+    }
+  });
+
+  // Test endpoint for SMS classification
+  app.post("/api/credit-scoring/test-classification", async (req, res) => {
+    try {
+      const { message } = req.body;
+      
+      if (!message) {
+        return res.status(400).json({
+          success: false,
+          error: "Message field is required"
+        });
+      }
+      
+      console.log("🧪 Testing classification for message:", message);
+      const classification = smsClassifier.classifyMessage(message);
+      console.log("🧪 Classification result:", JSON.stringify(classification, null, 2));
+      
+      res.json({
+        success: true,
+        message: "Message classified successfully",
+        input: message,
+        classification: classification
+      });
+      
+    } catch (error: any) {
+      console.error("🚨 Classification test error:", error);
+      res.status(500).json({
+        success: false,
+        error: error.message || "Classification test failed"
       });
     }
   });
