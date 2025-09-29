@@ -48,6 +48,7 @@ export default function ClaimMgaTokens() {
     instructions: string[];
   } | null>(null);
   const [isAssociating, setIsAssociating] = useState(false);
+  const [pendingClaimId, setPendingClaimId] = useState<string | null>(null);
 
   const checkRegistrationAndFetchClaims = async () => {
     if (!accountId) {
@@ -136,6 +137,8 @@ export default function ClaimMgaTokens() {
         await refreshData();
       } else {
         if (result.associationRequired) {
+          // Store the claim ID for automatic retry after association
+          setPendingClaimId(claimId);
           setAssociationInstructions({
             tokenId: result.tokenId,
             accountId: result.accountId,
@@ -214,13 +217,29 @@ export default function ClaimMgaTokens() {
       
       if (transactionId) {
         toast({
-          title: "Succès !",
-          description: `Token MGA associé avec succès ! Transaction: ${transactionId}`,
+          title: "Association réussie !",
+          description: `Token MGA associé avec succès ! Tentative de claim automatique...`,
         });
+        
+        // Close the dialog and try to claim automatically
         setAssociationDialogOpen(false);
         setAssociationInstructions(null);
-        // Refresh data to potentially retry the claim
-        await refreshData();
+        
+        // Wait a moment for the association to be processed
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+        // Try to claim automatically if we have a pending claim
+        if (pendingClaimId) {
+          await claimMgaTokens(pendingClaimId);
+          setPendingClaimId(null);
+        } else {
+          // Refresh data to potentially retry the claim
+          await refreshData();
+          toast({
+            title: "Association terminée",
+            description: "Vous pouvez maintenant réclamer vos tokens MGA !",
+          });
+        }
       } else {
         throw new Error("Aucune transaction retournée");
       }
@@ -494,7 +513,10 @@ export default function ClaimMgaTokens() {
           <DialogHeader>
             <DialogTitle>Association de token MGA</DialogTitle>
             <DialogDescription>
-              Pour réclamer vos tokens MGA, vous devez d'abord associer le token à votre compte Hedera.
+              {pendingClaimId ? 
+                "Association requise avant de réclamer vos tokens. Une fois l'association terminée, le claim se fera automatiquement." : 
+                "Pour réclamer vos tokens MGA, vous devez d'abord associer le token à votre compte Hedera."
+              }
             </DialogDescription>
           </DialogHeader>
           
@@ -533,12 +555,12 @@ export default function ClaimMgaTokens() {
                         {isAssociating ? (
                           <>
                             <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                            Association...
+                            {pendingClaimId ? "Association & Claim..." : "Association..."}
                           </>
                         ) : (
                           <>
                             <Wallet className="h-4 w-4 mr-2" />
-                            Associer
+                            {pendingClaimId ? "Associer & Réclamer" : "Associer"}
                           </>
                         )}
                       </Button>
