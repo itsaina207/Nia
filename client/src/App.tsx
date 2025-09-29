@@ -27,6 +27,11 @@ function Router() {
       <Route path="/depositor/credit-score" component={DepositorCreditScore} />
       <Route path="/registration" component={Registration} />
       <Route path="/admin/login" component={AdminLogin} />
+      <Route path="/admin">
+        <AdminRoute>
+          <TokenManagement />
+        </AdminRoute>
+      </Route>
       <Route path="/admin/tokens">
         <AdminRoute>
           <TokenManagement />
