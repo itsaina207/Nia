@@ -192,10 +192,10 @@ export default function CreditScore() {
                         <div className="flex items-center gap-2">
                           <div>
                             <ClassificationBadge
-                              category={creditScore.category}
-                              subcategory={creditScore.subcategory}
-                              isFinancial={creditScore.isFinancial}
-                              creditScore={creditScore.creditScore}
+                              category={creditScore.category ?? null}
+                              subcategory={creditScore.subcategory ?? null}
+                              isFinancial={creditScore.isFinancial ?? null}
+                              creditScore={creditScore.creditScore ?? null}
                               size="sm"
                             />
                             <p className="text-xs text-muted-foreground mt-1">Classification</p>

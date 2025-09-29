@@ -42,6 +42,7 @@ function Router() {
           <CreditScore />
         </AdminRoute>
       </Route>
+      <Route path="/credit-score" component={CreditScore} />
       <Route path="/claim-mga-tokens" component={ClaimMgaTokens} />
       <Route component={NotFound} />
     </Switch>
