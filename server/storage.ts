@@ -231,7 +231,13 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const now = new Date();
     const creditScore: CreditScore = { 
-      ...insertCreditScore, 
+      ...insertCreditScore,
+      // Convert undefined to null for optional fields
+      category: insertCreditScore.category ?? null,
+      subcategory: insertCreditScore.subcategory ?? null,
+      isFinancial: insertCreditScore.isFinancial ?? false,
+      creditScore: insertCreditScore.creditScore ?? 0,
+      extractedData: insertCreditScore.extractedData ?? null,
       id, 
       createdAt: now
     };

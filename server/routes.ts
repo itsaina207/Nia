@@ -467,7 +467,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         sender: Sender,
         date: date,
         time: time,
-        message: Message
+        message: Message,
+        category: classification.category,
+        subcategory: classification.subcategory,
+        isFinancial: classification.isFinancial,
+        creditScore: classification.score,
+        extractedData: JSON.stringify(classification.extractedData)
       });
       
       console.log(`Credit scoring data received - Sender: ${validatedData.sender}, Date: ${validatedData.date}, Time: ${validatedData.time}`);
