@@ -451,11 +451,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Credit scoring webhook endpoint
   app.post("/api/credit-scoring", async (req, res) => {
     try {
-      // Debug: Log the complete request body to see what n8n is sending
-      console.log("=== DEBUG: Full req.body ===");
-      console.log(JSON.stringify(req.body, null, 2));
-      console.log("=== Headers ===");
-      console.log(JSON.stringify(req.headers, null, 2));
+      // Log successful credit scoring data reception
+      console.log(`📊 Credit scoring data received from: ${req.body.Sender}`);
       
       const { Sender, Date: date, Time: time, Message } = req.body;
       
