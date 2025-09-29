@@ -369,8 +369,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Try both testnet and mainnet Mirror Node APIs
       const networks = [
-        { name: 'testnet', url: `https://testnet.mirrornode.hedera.com/api/v1/accounts/${accountId}/balances` },
-        { name: 'mainnet', url: `https://mainnet-public.mirrornode.hedera.com/api/v1/accounts/${accountId}/balances` }
+        { name: 'testnet', url: `https://testnet.mirrornode.hedera.com/api/v1/balances?account.id=${accountId}` },
+        { name: 'mainnet', url: `https://mainnet-public.mirrornode.hedera.com/api/v1/balances?account.id=${accountId}` }
       ];
       
       let accountData = null;
@@ -398,18 +398,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
+      // Extract account data from balances response
+      const accountBalance = accountData.balances?.[0];
+      if (!accountBalance) {
+        return res.status(404).json({ 
+          error: "No balance data found",
+          accountId,
+          mgaBalance: "0"
+        });
+      }
+      
       // Extract MGA token balance (0.0.6887879)
       const mgaTokenId = "0.0.6887879";
-      const mgaToken = accountData.tokens?.find((token: any) => token.token_id === mgaTokenId);
-      const mgaBalance = mgaToken ? mgaToken.balance : "0";
+      const mgaToken = accountBalance.tokens?.find((token: any) => token.token_id === mgaTokenId);
+      const mgaBalance = mgaToken ? mgaToken.balance.toString() : "0";
       
       res.json({
         accountId,
         network: usedNetwork,
-        hbar: accountData.balances?.[0]?.balance || "0",
+        hbar: accountBalance.balance.toString(),
         mgaBalance,
         mgaTokenId,
-        allTokens: accountData.tokens || []
+        allTokens: accountBalance.tokens || []
       });
     } catch (error: any) {
       console.error("Account balance check error:", error);
