@@ -25,7 +25,7 @@ export default function Home() {
             <div className="mt-12">
               <Button 
                 onClick={() => setLocation('/depositor')}
-                className="px-12 py-6 text-xl font-semibold bg-gradient-to-r from-blue-600 via-blue-700 to-blue-900 hover:from-blue-700 hover:via-blue-800 hover:to-blue-950 text-white shadow-2xl transform hover:scale-105 transition-all duration-300"
+                className="px-12 py-6 text-xl font-semibold bg-gradient-to-r from-blue-600 via-blue-700 to-blue-900 hover:from-blue-700 hover:via-blue-800 hover:to-blue-950 text-white shadow-2xl transform hover:scale-105 transition-all duration-300 rounded-full"
                 data-testid="button-get-started"
               >
                 Get Started
