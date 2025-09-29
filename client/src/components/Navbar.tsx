@@ -6,7 +6,7 @@ import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { formatAccountId } from "../utils/hedera";
 import { WalletSelectionDialog } from "./WalletSelectionDialog";
 import { useAdmin } from "../contexts/AdminContext";
-import { LogOut } from "lucide-react";
+import { LogOut, User, Phone, Wallet } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 export default function Navbar() {
@@ -15,10 +15,10 @@ export default function Navbar() {
   const { isAdmin, admin, logout: adminLogout } = useAdmin();
   const [location, setLocation] = useLocation();
 
-  // Check if wallet is registered when on depositor pages
+  // Check if wallet is registered for profile display
   const { data: registrationCheck } = useQuery({
     queryKey: ["/api/registrations/wallet", accountId],
-    enabled: !!accountId && (location === '/claim-lp-tokens' || location === '/redeem-lp-tokens'),
+    enabled: !!accountId,
   });
 
   // Check if wallet has claimed LP tokens for redeem functionality
@@ -57,6 +57,37 @@ export default function Navbar() {
       setOpen(false);
     }
   }, [accountId]);
+
+  // Component to display profile information
+  const ProfileSpace = () => {
+    const registration = registrationCheck && typeof registrationCheck === 'object' && 'registration' in registrationCheck 
+      ? (registrationCheck as any).registration 
+      : null;
+
+    if (!accountId || !registration) return null;
+
+    return (
+      <div className="flex items-center gap-3 px-3 py-2 rounded-md bg-primary-foreground/10">
+        <div className="flex items-center gap-2">
+          <User className="h-4 w-4 text-primary-foreground/60" />
+          <div className="flex flex-col text-xs">
+            <div className="flex items-center gap-1">
+              <Wallet className="h-3 w-3 text-primary-foreground/60" />
+              <span className="text-primary-foreground/80">
+                {formatAccountId(accountId)}
+              </span>
+            </div>
+            <div className="flex items-center gap-1">
+              <Phone className="h-3 w-3 text-primary-foreground/60" />
+              <span className="text-primary-foreground/80">
+                {registration.phoneNumber}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <nav className="bg-primary text-primary-foreground">
@@ -182,6 +213,9 @@ export default function Navbar() {
           )}
         </div>
         <div className="flex items-center gap-3">
+          {/* Profile Space - Show when user is connected and registered */}
+          <ProfileSpace />
+          
           {isAdmin ? (
             <>
               <span className="text-sm text-primary-foreground/60">
