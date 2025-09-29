@@ -9,6 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
+import { TokenId } from "@hashgraph/sdk";
 
 interface MgaClaim {
   id: string;
@@ -209,7 +210,7 @@ export default function ClaimMgaTokens() {
 
     try {
       // Try to associate the token using the wallet interface
-      const transactionId = await walletInterface.associateToken(associationInstructions.tokenId);
+      const transactionId = await walletInterface.associateToken(TokenId.fromString(associationInstructions.tokenId));
       
       if (transactionId) {
         toast({
