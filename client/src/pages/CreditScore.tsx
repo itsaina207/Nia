@@ -6,6 +6,152 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { TrendingUp, Clock, User, MessageSquare, RefreshCw, BarChart } from "lucide-react";
 import ClassificationBadge from "@/components/ClassificationBadge";
 
+// Component pour afficher les transferts entrants
+interface IncomingTransferProps {
+  amount: string;
+  sender?: string;
+  balance: string;
+  txid?: string;
+  subcategory?: string;
+}
+
+function IncomingTransferDisplay({ amount, sender, balance, txid, subcategory }: IncomingTransferProps) {
+  return (
+    <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4">
+      <div className="flex items-center gap-2 mb-3">
+        <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+        <span className="font-semibold text-green-700 dark:text-green-300">
+          Transfert reçu {subcategory === "International Transfer" ? "(International)" : ""}
+        </span>
+      </div>
+      
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">Montant reçu</p>
+          <p className="text-xl font-bold text-green-600">{amount} AR</p>
+        </div>
+        
+        <div>
+          <p className="text-sm text-muted-foreground">Nouveau solde</p>
+          <p className="text-lg font-semibold">{balance} AR</p>
+        </div>
+        
+        {sender && (
+          <div>
+            <p className="text-sm text-muted-foreground">Expéditeur</p>
+            <p className="font-medium">{sender}</p>
+          </div>
+        )}
+        
+        {txid && (
+          <div>
+            <p className="text-sm text-muted-foreground">ID Transaction</p>
+            <p className="font-mono text-sm bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded">
+              {txid}
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Component pour afficher les transferts sortants
+interface OutgoingTransferProps {
+  amount: string;
+  beneficiary?: string;
+  beneficiaryPhone?: string;
+  fees: string;
+  balance: string;
+  subcategory?: string;
+}
+
+function OutgoingTransferDisplay({ amount, beneficiary, beneficiaryPhone, fees, balance, subcategory }: OutgoingTransferProps) {
+  return (
+    <div className="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-lg p-4">
+      <div className="flex items-center gap-2 mb-3">
+        <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
+        <span className="font-semibold text-orange-700 dark:text-orange-300">
+          Transfert envoyé {subcategory === "Transfer to Contact" ? "(Contact)" : "(Téléphone)"}
+        </span>
+      </div>
+      
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">Montant envoyé</p>
+          <p className="text-xl font-bold text-orange-600">{amount} AR</p>
+        </div>
+        
+        <div>
+          <p className="text-sm text-muted-foreground">Frais</p>
+          <p className="text-lg font-semibold text-red-600">{fees} AR</p>
+        </div>
+        
+        <div>
+          <p className="text-sm text-muted-foreground">Nouveau solde</p>
+          <p className="text-lg font-semibold">{balance} AR</p>
+        </div>
+        
+        {beneficiary && (
+          <div>
+            <p className="text-sm text-muted-foreground">Bénéficiaire</p>
+            <p className="font-medium">{beneficiary}</p>
+            {beneficiaryPhone && (
+              <p className="text-sm text-muted-foreground">({beneficiaryPhone})</p>
+            )}
+          </div>
+        )}
+        
+        {!beneficiary && beneficiaryPhone && (
+          <div>
+            <p className="text-sm text-muted-foreground">Numéro bénéficiaire</p>
+            <p className="font-medium">{beneficiaryPhone}</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Component pour afficher les autres transactions
+interface OtherTransactionProps {
+  category: string;
+  subcategory?: string;
+  extractedData: Record<string, string>;
+}
+
+function OtherTransactionDisplay({ category, subcategory, extractedData }: OtherTransactionProps) {
+  return (
+    <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4">
+      <div className="flex items-center gap-2 mb-3">
+        <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+        <span className="font-semibold text-blue-700 dark:text-blue-300">
+          {category} {subcategory && ` - ${subcategory}`}
+        </span>
+      </div>
+      
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {Object.entries(extractedData).map(([key, value]) => (
+          <div key={key}>
+            <p className="text-sm text-muted-foreground capitalize">
+              {key === "amount" ? "Montant" :
+               key === "balance" ? "Solde" :
+               key === "fees" ? "Frais" :
+               key === "txid" ? "ID Transaction" :
+               key === "merchant" ? "Marchand" :
+               key === "offer" ? "Offre" :
+               key}
+            </p>
+            <p className="font-medium">
+              {(key === "amount" || key === "balance" || key === "fees") && value ? `${value} AR` : value}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 interface CreditScore {
   id: string;
   sender: string;
@@ -244,15 +390,66 @@ export default function CreditScore() {
                           </div>
                         </div>
 
-                        {/* Bottom row: Message */}
-                        <div className="flex gap-2">
-                          <MessageSquare className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-1" />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm break-words" data-testid={`text-message-${creditScore.id}`}>
-                              {creditScore.message}
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-1">Message</p>
-                          </div>
+                        {/* Transaction Display */}
+                        <div className="mt-4">
+                          {(() => {
+                            // Parse extracted data if available
+                            let parsedData: Record<string, string> = {};
+                            if (creditScore.extractedData) {
+                              try {
+                                parsedData = JSON.parse(creditScore.extractedData);
+                              } catch (e) {
+                                console.error("Error parsing extracted data:", e);
+                              }
+                            }
+
+                            // Display based on category
+                            if (creditScore.category === "P2P Incoming") {
+                              return (
+                                <IncomingTransferDisplay
+                                  amount={parsedData.amount || "N/A"}
+                                  sender={parsedData.sender || parsedData.sender_msisdn}
+                                  balance={parsedData.balance || "N/A"}
+                                  txid={parsedData.txid}
+                                  subcategory={creditScore.subcategory || undefined}
+                                />
+                              );
+                            } else if (creditScore.category === "P2P Outgoing") {
+                              return (
+                                <OutgoingTransferDisplay
+                                  amount={parsedData.amount || "N/A"}
+                                  beneficiary={parsedData.benef_name}
+                                  beneficiaryPhone={parsedData.benef_msisdn}
+                                  fees={parsedData.fees || "N/A"}
+                                  balance={parsedData.balance || "N/A"}
+                                  subcategory={creditScore.subcategory || undefined}
+                                />
+                              );
+                            } else if (creditScore.category && creditScore.category !== "Unknown") {
+                              return (
+                                <OtherTransactionDisplay
+                                  category={creditScore.category}
+                                  subcategory={creditScore.subcategory || undefined}
+                                  extractedData={parsedData}
+                                />
+                              );
+                            } else {
+                              // Fallback: show original message for unclassified SMS
+                              return (
+                                <div className="bg-gray-50 dark:bg-gray-900/20 border border-gray-200 dark:border-gray-800 rounded-lg p-4">
+                                  <div className="flex gap-2">
+                                    <MessageSquare className="w-4 h-4 text-muted-foreground flex-shrink-0 mt-1" />
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-sm break-words" data-testid={`text-message-${creditScore.id}`}>
+                                        {creditScore.message}
+                                      </p>
+                                      <p className="text-xs text-muted-foreground mt-1">Message non classifié</p>
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            }
+                          })()}
                         </div>
                       </div>
                     </div>
