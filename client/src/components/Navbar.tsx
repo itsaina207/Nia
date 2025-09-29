@@ -67,36 +67,6 @@ export default function Navbar() {
     }
   }, [accountId]);
 
-  // Component to display profile information
-  const ProfileSpace = () => {
-    const registration = registrationCheck && typeof registrationCheck === 'object' && 'registration' in registrationCheck 
-      ? (registrationCheck as any).registration 
-      : null;
-
-    if (!accountId || !registration) return null;
-
-    return (
-      <div className="flex items-center gap-3 px-3 py-2 rounded-md bg-primary-foreground/10">
-        <div className="flex items-center gap-2">
-          <User className="h-4 w-4 text-primary-foreground/60" />
-          <div className="flex flex-col text-xs">
-            <div className="flex items-center gap-1">
-              <Wallet className="h-3 w-3 text-primary-foreground/60" />
-              <span className="text-primary-foreground/80">
-                {formatAccountId(accountId)}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              <Phone className="h-3 w-3 text-primary-foreground/60" />
-              <span className="text-primary-foreground/80">
-                {registration.phoneNumber}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
 
   return (
     <nav className="bg-primary text-primary-foreground">
@@ -193,8 +163,6 @@ export default function Navbar() {
           )}
         </div>
         <div className="flex items-center gap-3">
-          {/* Profile Space - Show when user is connected and registered */}
-          <ProfileSpace />
           
           {isAdmin ? (
             <>
