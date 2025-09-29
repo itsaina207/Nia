@@ -172,19 +172,6 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="mt-16 bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 rounded-2xl p-8 text-center max-w-md mx-auto">
-            <div className="space-y-6">
-              <div className="w-20 h-20 bg-gradient-to-r from-blue-600 to-blue-800 rounded-full flex items-center justify-center mx-auto">
-                <Shield className="w-10 h-10 text-white" />
-              </div>
-              <h3 className="text-2xl font-bold text-gray-900 dark:text-white">
-                Sécurisé par Hedera
-              </h3>
-              <p className="text-gray-600 dark:text-gray-400">
-                Profitez de la sécurité et de la rapidité de la blockchain Hedera pour tous vos transferts
-              </p>
-            </div>
-          </div>
         </div>
       </section>
 
