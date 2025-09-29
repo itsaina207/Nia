@@ -124,6 +124,12 @@ export const creditScores = pgTable("credit_scores", {
   date: text("date").notNull(),
   time: text("time").notNull(),
   message: text("message").notNull(),
+  // Classification fields
+  category: text("category"), // P2P Incoming, P2P Outgoing, Bank to Wallet, etc.
+  subcategory: text("subcategory"), // Transfer to Contact, International Transfer, etc.
+  isFinancial: boolean("is_financial").default(false),
+  creditScore: integer("credit_score").default(0),
+  extractedData: text("extracted_data"), // JSON string of extracted data (amounts, contacts, etc.)
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -132,6 +138,11 @@ export const insertCreditScoreSchema = createInsertSchema(creditScores).pick({
   date: true,
   time: true,
   message: true,
+  category: true,
+  subcategory: true,
+  isFinancial: true,
+  creditScore: true,
+  extractedData: true,
 });
 
 export type InsertCreditScore = z.infer<typeof insertCreditScoreSchema>;
