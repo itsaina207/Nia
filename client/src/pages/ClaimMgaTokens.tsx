@@ -46,6 +46,7 @@ export default function ClaimMgaTokens() {
     accountId: string;
     instructions: string[];
   } | null>(null);
+  const [isAssociating, setIsAssociating] = useState(false);
 
   const checkRegistrationAndFetchClaims = async () => {
     if (!accountId) {
@@ -198,6 +199,39 @@ export default function ClaimMgaTokens() {
       });
     } finally {
       setIsUpdatingAccount(false);
+    }
+  };
+
+  const associateToken = async () => {
+    if (!walletInterface || !associationInstructions) return;
+
+    setIsAssociating(true);
+
+    try {
+      // Try to associate the token using the wallet interface
+      const result = await walletInterface.associateToken(accountId, associationInstructions.tokenId);
+      
+      if (result.success) {
+        toast({
+          title: "Succès !",
+          description: "Token MGA associé avec succès à votre compte",
+        });
+        setAssociationDialogOpen(false);
+        setAssociationInstructions(null);
+        // Refresh data to potentially retry the claim
+        await refreshData();
+      } else {
+        throw new Error(result.error || "Échec de l'association");
+      }
+    } catch (error: any) {
+      console.error("Association error:", error);
+      toast({
+        title: "Erreur d'association",
+        description: error.message || "Impossible d'associer le token. Veuillez réessayer manuellement.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAssociating(false);
     }
   };
 
@@ -455,39 +489,97 @@ export default function ClaimMgaTokens() {
 
       {/* Association Dialog */}
       <Dialog open={associationDialogOpen} onOpenChange={setAssociationDialogOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Association de token requise</DialogTitle>
+            <DialogTitle>Association de token MGA</DialogTitle>
             <DialogDescription>
-              Vous devez associer le token MGA à votre compte Hedera avant de pouvoir le réclamer.
+              Pour réclamer vos tokens MGA, vous devez d'abord associer le token à votre compte Hedera.
             </DialogDescription>
           </DialogHeader>
           
           {associationInstructions && (
             <div className="space-y-4">
               <Alert>
-                <AlertCircle className="h-4 w-4" />
+                <Coins className="h-4 w-4" />
                 <AlertDescription>
-                  Token ID: <code className="font-mono">{associationInstructions.tokenId}</code>
-                  <br />
-                  Account ID: <code className="font-mono">{associationInstructions.accountId}</code>
+                  <div className="grid grid-cols-1 gap-2">
+                    <div>
+                      <span className="font-medium">Token MGA:</span> <code className="font-mono">{associationInstructions.tokenId}</code>
+                    </div>
+                    <div>
+                      <span className="font-medium">Votre compte:</span> <code className="font-mono">{associationInstructions.accountId}</code>
+                    </div>
+                  </div>
                 </AlertDescription>
               </Alert>
-              
-              <div>
-                <h4 className="font-medium mb-2">Instructions:</h4>
-                <ol className="list-decimal list-inside space-y-1 text-sm">
-                  {associationInstructions.instructions.map((instruction, index) => (
-                    <li key={index}>{instruction}</li>
-                  ))}
-                </ol>
+
+              <div className="space-y-3">
+                <h4 className="font-medium text-center">Choisissez votre méthode :</h4>
+                
+                <div className="grid grid-cols-1 gap-3">
+                  {/* Association automatique */}
+                  <Card className="p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h5 className="font-medium text-green-700">Association automatique</h5>
+                        <p className="text-sm text-gray-600">Utilise votre wallet connecté</p>
+                      </div>
+                      <Button 
+                        onClick={associateToken}
+                        disabled={isAssociating || !walletInterface}
+                        data-testid="button-auto-associate"
+                      >
+                        {isAssociating ? (
+                          <>
+                            <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                            Association...
+                          </>
+                        ) : (
+                          <>
+                            <Wallet className="h-4 w-4 mr-2" />
+                            Associer
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </Card>
+
+                  {/* Association manuelle */}
+                  <Card className="p-4">
+                    <div>
+                      <h5 className="font-medium text-blue-700 mb-2">Association manuelle</h5>
+                      <p className="text-sm text-gray-600 mb-3">Si l'association automatique ne fonctionne pas :</p>
+                      <ol className="list-decimal list-inside space-y-1 text-sm text-gray-700">
+                        {associationInstructions.instructions.map((instruction, index) => (
+                          <li key={index}>{instruction}</li>
+                        ))}
+                      </ol>
+                    </div>
+                  </Card>
+                </div>
               </div>
             </div>
           )}
           
           <DialogFooter>
-            <Button onClick={() => setAssociationDialogOpen(false)} data-testid="button-close-association-dialog">
-              Fermer
+            <Button 
+              variant="outline" 
+              onClick={() => setAssociationDialogOpen(false)} 
+              data-testid="button-close-association-dialog"
+            >
+              Annuler
+            </Button>
+            <Button 
+              onClick={() => {
+                setAssociationDialogOpen(false);
+                toast({
+                  title: "Association en attente",
+                  description: "Une fois l'association terminée, réessayez de réclamer vos tokens MGA.",
+                });
+              }}
+              data-testid="button-done-association"
+            >
+              Terminé
             </Button>
           </DialogFooter>
         </DialogContent>
