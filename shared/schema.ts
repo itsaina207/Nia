@@ -142,10 +142,11 @@ export const mgaClaims = pgTable("mga_claims", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   paymentLogId: varchar("payment_log_id").notNull().references(() => paymentLogs.id),
   phoneNumber: text("phone_number").notNull(), // Phone that can claim
-  amount: text("amount").notNull(), // Amount of MGA tokens available to claim
+  mgaAmount: text("mga_amount").notNull(), // Amount of MGA tokens available to claim
+  mgaTokenId: varchar("mga_token_id").notNull(), // MGA token ID
   status: text("status").notNull().default("pending"), // pending, claimed
   walletAddress: text("wallet_address").references(() => registrations.walletAddress), // Set when claimed
-  transactionId: text("transaction_id"), // Hedera transaction ID when claimed
+  transactionId: text("minted_transaction_id"), // Hedera transaction ID when claimed
   claimedAt: timestamp("claimed_at"), // When it was claimed
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -153,7 +154,8 @@ export const mgaClaims = pgTable("mga_claims", {
 export const insertMgaClaimSchema = createInsertSchema(mgaClaims).pick({
   paymentLogId: true,
   phoneNumber: true,
-  amount: true,
+  mgaAmount: true,
+  mgaTokenId: true,
   status: true,
 });
 

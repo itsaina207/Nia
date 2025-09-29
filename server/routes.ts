@@ -417,7 +417,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const mgaClaim = await storage.createMgaClaim({
             paymentLogId: paymentLog.id,
             phoneNumber: normalizedPhone.international, // Store in international format
-            amount: tokensToMint.toString(),
+            mgaAmount: tokensToMint.toString(),
+            mgaTokenId: MGA_TOKEN_ID,
             status: "pending"
           });
           
@@ -861,7 +862,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const MGA_TOKEN_ID = "0.0.6887879"; // MGA Stablecoin token
       const network: HederaNetwork = "testnet";
       
-      console.log(`🪂 Preparing transfer of ${mgaClaim.amount} MGA tokens (${MGA_TOKEN_ID}) to Hedera account ${registration.hederaAccountId}...`);
+      console.log(`🪂 Preparing transfer of ${mgaClaim.mgaAmount} MGA tokens (${MGA_TOKEN_ID}) to Hedera account ${registration.hederaAccountId}...`);
       
       // Check token association for MGA tokens
       try {
@@ -896,14 +897,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const airdropResult = await hederaService.airdropTokens(
           MGA_TOKEN_ID,
           registration.hederaAccountId,
-          parseInt(mgaClaim.amount)
+          parseInt(mgaClaim.mgaAmount)
         );
         
         if (!airdropResult.success) {
           throw new Error("Airdrop failed");
         }
         
-        console.log(`✅ Successfully airdropped ${mgaClaim.amount} MGA tokens to ${registration.hederaAccountId}. TX: ${airdropResult.transactionId}`);
+        console.log(`✅ Successfully airdropped ${mgaClaim.mgaAmount} MGA tokens to ${registration.hederaAccountId}. TX: ${airdropResult.transactionId}`);
         
         // Update MGA claim status
         const updatedClaim = await storage.updateMgaClaimStatus(mgaClaim.id, walletAddress, airdropResult.transactionId);
@@ -913,7 +914,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           await storage.createTokenOperation({
             tokenId: MGA_TOKEN_ID,
             operation: "airdrop",
-            amount: mgaClaim.amount,
+            amount: mgaClaim.mgaAmount,
             transactionId: airdropResult.transactionId,
             supplyBefore: null,
             supplyAfter: null
@@ -925,7 +926,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         
         res.json({
           success: true,
-          message: `Successfully claimed ${parseInt(mgaClaim.amount).toLocaleString()} MGA tokens!`,
+          message: `Successfully claimed ${parseInt(mgaClaim.mgaAmount).toLocaleString()} MGA tokens!`,
           claim: updatedClaim,
           transactionId: airdropResult.transactionId,
           tokenId: MGA_TOKEN_ID,
@@ -965,6 +966,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error: any) {
       console.error("Error fetching MGA claims by wallet:", error);
       res.status(500).json({ error: error.message || "Failed to fetch MGA claims" });
+    }
+  });
+
+  // Test endpoints for creating data directly (for simulation)
+  app.post("/api/test/payment-log", async (req, res) => {
+    try {
+      const { phone, amount, tokensMinted, transactionId } = req.body;
+      
+      if (!phone || !amount || !tokensMinted || !transactionId) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+      
+      const paymentLog = await storage.createPaymentLog({
+        phone,
+        amount: parseInt(amount),
+        tokensMinted: parseInt(tokensMinted),
+        transactionId
+      });
+      
+      res.json({ success: true, paymentLog });
+    } catch (error: any) {
+      console.error("Error creating test payment log:", error);
+      res.status(500).json({ error: error.message || "Failed to create payment log" });
+    }
+  });
+
+  app.post("/api/test/mga-claim", async (req, res) => {
+    try {
+      const { paymentLogId, phoneNumber, amount, status } = req.body;
+      
+      if (!paymentLogId || !phoneNumber || !amount) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+      
+      const mgaClaim = await storage.createMgaClaim({
+        paymentLogId,
+        phoneNumber,
+        mgaAmount: amount,
+        mgaTokenId: "0.0.6887879",
+        status: status || "pending"
+      });
+      
+      res.json({ success: true, mgaClaim });
+    } catch (error: any) {
+      console.error("Error creating test MGA claim:", error);
+      res.status(500).json({ error: error.message || "Failed to create MGA claim" });
     }
   });
 

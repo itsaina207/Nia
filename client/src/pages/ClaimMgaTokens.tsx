@@ -14,7 +14,8 @@ interface MgaClaim {
   id: string;
   paymentLogId: string;
   phoneNumber: string;
-  amount: string;
+  mgaAmount: string;
+  mgaTokenId: string;
   status: string;
   walletAddress?: string | null;
   transactionId?: string | null;
@@ -224,11 +225,11 @@ export default function ClaimMgaTokens() {
 
   const totalClaimableAmount = mgaClaims
     .filter(claim => claim.status === "pending")
-    .reduce((sum, claim) => sum + parseInt(claim.amount), 0);
+    .reduce((sum, claim) => sum + parseInt(claim.mgaAmount), 0);
 
   const totalClaimedAmount = mgaClaims
     .filter(claim => claim.status === "claimed")
-    .reduce((sum, claim) => sum + parseInt(claim.amount), 0);
+    .reduce((sum, claim) => sum + parseInt(claim.mgaAmount), 0);
 
   if (isLoading) {
     return (
@@ -388,7 +389,7 @@ export default function ClaimMgaTokens() {
                 <div className="flex items-center justify-between">
                   <CardTitle className="flex items-center gap-2">
                     <Coins className="h-5 w-5" />
-                    {parseInt(claim.amount).toLocaleString()} MGA
+                    {parseInt(claim.mgaAmount).toLocaleString()} MGA
                   </CardTitle>
                   {getStatusBadge(claim.status)}
                 </div>
@@ -438,7 +439,7 @@ export default function ClaimMgaTokens() {
                       ) : (
                         <>
                           <Coins className="h-4 w-4 mr-2" />
-                          Réclamer {parseInt(claim.amount).toLocaleString()} MGA
+                          Réclamer {parseInt(claim.mgaAmount).toLocaleString()} MGA
                         </>
                       )}
                     </Button>
