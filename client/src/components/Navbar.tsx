@@ -26,8 +26,7 @@ export default function Navbar() {
 
   // Show wallet and depositor features only on depositor routes
   const isDepositorRoute = location === '/registration' || location === '/claim-mga-tokens';
-  const isMarketplaceRoute = location === '/marketplace';
-  const showWalletFeatures = isDepositorRoute || isMarketplaceRoute || isAdmin;
+  const showWalletFeatures = isDepositorRoute || isAdmin;
 
   // Determine which depositor links to show based on registration status and wallet connection
   const showRegistrationLink = location === '/registration' || (location === '/claim-mga-tokens' && accountId && !isAlreadyRegistered);
@@ -101,15 +100,6 @@ export default function Navbar() {
 
           {/* Main Navigation - Always visible */}
           <nav className="hidden md:flex items-center gap-6">
-            <Link
-              href="/marketplace"
-              className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                location === "/marketplace" ? "text-primary-foreground" : "text-primary-foreground/60"
-              }`}
-              data-testid="link-marketplace"
-            >
-              Marketplace
-            </Link>
             <Link
               href="/depositor"
               className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
@@ -206,8 +196,8 @@ export default function Navbar() {
             <>
               {/* Admin button removed from home page since there's already "I am an Admin" card */}
 
-              {/* Show wallet features on depositor routes and marketplace */}
-              {(isDepositorRoute || isMarketplaceRoute) && (
+              {/* Show wallet features on depositor routes */}
+              {isDepositorRoute && (
                 <>
                   {accountId ? (
                     <div className="flex items-center gap-2">

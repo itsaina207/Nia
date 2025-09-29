@@ -13,7 +13,6 @@ import DepositorChoice from "@/pages/DepositorChoice";
 import AdminLogin from "@/pages/AdminLogin";
 import CreditScore from "@/pages/CreditScore";
 import DepositorCreditScore from "@/pages/DepositorCreditScore";
-import Marketplace from "@/pages/Marketplace";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdminRoute from "@/components/AdminRoute";
@@ -44,7 +43,6 @@ function Router() {
         </AdminRoute>
       </Route>
       <Route path="/claim-mga-tokens" component={ClaimMgaTokens} />
-      <Route path="/marketplace" component={Marketplace} />
       <Route component={NotFound} />
     </Switch>
   );
