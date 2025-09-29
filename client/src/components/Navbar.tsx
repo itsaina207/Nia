@@ -41,13 +41,6 @@ export default function Navbar() {
   // Extract MGA balance from blockchain response
   const mgaBalance = (accountBalance as any)?.mgaBalance ? parseInt((accountBalance as any).mgaBalance) : 0;
 
-  // Show wallet and depositor features only on depositor routes
-  const isDepositorRoute = location === '/registration' || location === '/claim-mga-tokens';
-  const showWalletFeatures = isDepositorRoute || isAdmin;
-
-  // Determine which depositor links to show based on registration status and wallet connection
-  const showRegistrationLink = location === '/registration' || (location === '/claim-mga-tokens' && accountId && !isAlreadyRegistered);
-  const showMgaTokensLink = (location === '/claim-mga-tokens' && accountId) || (location === '/registration' && accountId && isAlreadyRegistered);
 
   const handleConnect = async () => {
     setOpen(true);
@@ -85,80 +78,60 @@ export default function Navbar() {
             </Link>
           </div>
 
-          {/* Main Navigation - Always visible */}
-          <nav className="hidden md:flex items-center gap-6">
-            <Link
-              href="/depositor"
-              className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                location.startsWith("/depositor") ? "text-primary-foreground" : "text-primary-foreground/60"
-              }`}
-              data-testid="link-depositor"
-            >
-              Dépôts MGA
-            </Link>
-          </nav>
-
-          {/* Navigation Links - Only show when on relevant routes */}
-          {showWalletFeatures && (
+          {/* User Navigation - Show when wallet is connected */}
+          {accountId && !isAdmin && (
             <nav className="hidden md:flex items-center gap-6">
-              {!isAdmin && isDepositorRoute && (
-                <>
-                  {showRegistrationLink && (
-                    <Link
-                      href="/registration"
-                      className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                        location === "/registration" ? "text-primary-foreground" : "text-primary-foreground/60"
-                      }`}
-                      data-testid="link-registration"
-                    >
-                      Registration
-                    </Link>
-                  )}
-                  {showMgaTokensLink && (
-                    <Link
-                      href="/claim-mga-tokens"
-                      className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                        location === "/claim-mga-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
-                      }`}
-                      data-testid="link-claim-mga-tokens"
-                    >
-                      Mes MGA Tokens
-                    </Link>
-                  )}
-                </>
-              )}
+              <Link
+                href="/claim-mga-tokens"
+                className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                  location === "/claim-mga-tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
+                }`}
+                data-testid="link-mga-tokens"
+              >
+                Mes MGA Tokens
+              </Link>
+              <Link
+                href="/credit-score"
+                className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                  location === "/credit-score" ? "text-primary-foreground" : "text-primary-foreground/60"
+                }`}
+                data-testid="link-credit-score"
+              >
+                Mon Credit Score
+              </Link>
+            </nav>
+          )}
 
-              {isAdmin && (
-                <>
-                  <Link
-                    href="/admin/tokens"
-                    className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                      location === "/admin/tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
-                    }`}
-                    data-testid="link-admin-tokens"
-                  >
-                    MGA Token
-                  </Link>
-                  <Link
-                    href="/admin/mobile-money-logs"
-                    className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                      location === "/admin/mobile-money-logs" ? "text-primary-foreground" : "text-primary-foreground/60"
-                    }`}
-                    data-testid="link-admin-mobile-money-logs"
-                  >
-                    Mobile Money Logs
-                  </Link>
-                  <Link
-                    href="/admin/credit-score"
-                    className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                      location === "/admin/credit-score" ? "text-primary-foreground" : "text-primary-foreground/60"
-                    }`}
-                    data-testid="link-admin-credit-score"
-                  >
-                    Credit Score
-                  </Link>
-                </>
-              )}
+          {/* Admin Navigation */}
+          {isAdmin && (
+            <nav className="hidden md:flex items-center gap-6">
+              <Link
+                href="/admin/tokens"
+                className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                  location === "/admin/tokens" ? "text-primary-foreground" : "text-primary-foreground/60"
+                }`}
+                data-testid="link-admin-tokens"
+              >
+                MGA Token
+              </Link>
+              <Link
+                href="/admin/mobile-money-logs"
+                className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                  location === "/admin/mobile-money-logs" ? "text-primary-foreground" : "text-primary-foreground/60"
+                }`}
+                data-testid="link-admin-mobile-money-logs"
+              >
+                Mobile Money Logs
+              </Link>
+              <Link
+                href="/admin/credit-score"
+                className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                  location === "/admin/credit-score" ? "text-primary-foreground" : "text-primary-foreground/60"
+                }`}
+                data-testid="link-admin-credit-score"
+              >
+                Credit Score
+              </Link>
             </nav>
           )}
         </div>
@@ -209,18 +182,16 @@ export default function Navbar() {
                         </div>
                       </div>
                       
-                      {/* MGA Balance - Only show on depositor routes */}
-                      {isDepositorRoute && (
-                        <div className="flex items-center gap-2">
-                          <Coins className="h-4 w-4 text-muted-foreground" />
-                          <div>
-                            <p className="text-xs text-muted-foreground">Balance MGA</p>
-                            <p className="text-sm font-medium">
-                              {mgaBalance.toLocaleString()} MGA
-                            </p>
-                          </div>
+                      {/* MGA Balance */}
+                      <div className="flex items-center gap-2">
+                        <Coins className="h-4 w-4 text-muted-foreground" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Balance MGA</p>
+                          <p className="text-sm font-medium">
+                            {mgaBalance.toLocaleString()} MGA
+                          </p>
                         </div>
-                      )}
+                      </div>
                       
                       {/* Phone Number - Only show if registered */}
                       {(registrationCheck as any)?.registration?.phoneNumber && (
