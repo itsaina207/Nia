@@ -50,14 +50,14 @@ export class SMSClassifier {
       fieldMapping: ["amount", "benef_msisdn", "fees", "balance"]
     },
 
-    // 3A) P2P entrant - international
+    // 3A) P2P entrant - international (regex amélioré)
     {
       category: "P2P Incoming",
       subcategory: "International Transfer", 
-      regex: /Vous\s+avez\s+r[eçc]u\s+un\s+transfert\s+(international\s+)?de\s+([\d\s.,]+)\s*A?R?.*?de\s+la\s+part\s+de\s+([\+\d\s]+)\.\s*(?:Votre\s+nouveau\s+solde\s+est\s*:|Nouveau\s+Solde:\s*)([\d\s.,]+)\s*A?R?/i,
+      regex: /\s*Vous\s+avez\s+r[eçc]u\s+un\s+transfert\s+(international\s+)?de\s+([\d\s.,]+)\s*A?R?.*?(?:de\s+la\s+part\s+de\s+([\+\d\s]+))\.\s*(?:Votre\s+nouveau\s+solde\s+est\s*:|Nouveau\s+Solde:\s*)([\d\s.,]+)\s*A?R?.*?(?:Trans(?:\s*Id)?\s*:?\s*([A-Za-z0-9.\-]+))?/i,
       isFinancial: true,
       scoreImpact: 1,
-      fieldMapping: ["intl", "amount", "sender", "balance"]
+      fieldMapping: ["intl", "amount", "sender", "balance", "txid"]
     },
 
     // 3B) P2P entrant - venant du 03…
