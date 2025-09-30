@@ -443,6 +443,87 @@ export default function ClaimMgaTokens() {
               </div>
             </CardContent>
           </Card>
+
+          {/* How it Works Section */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                How it Works
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Follow these steps to tokenize and use your mobile money
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-6">
+                {/* Step 1 */}
+                <div className="flex gap-4">
+                  <div className="flex-shrink-0">
+                    <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                      <span className="text-lg font-bold text-blue-600 dark:text-blue-400">1</span>
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold mb-1">Create an account</h3>
+                    <p className="text-sm text-muted-foreground">Connect to Nia and enter your phone number.</p>
+                  </div>
+                </div>
+
+                {/* Step 2 */}
+                <div className="flex gap-4">
+                  <div className="flex-shrink-0">
+                    <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                      <span className="text-lg font-bold text-blue-600 dark:text-blue-400">2</span>
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold mb-1">Add mobile money to Nia account</h3>
+                    <p className="text-sm text-muted-foreground">Send mobile money to Nia's dedicated escrow number with your number.</p>
+                  </div>
+                </div>
+
+                {/* Step 3 */}
+                <div className="flex gap-4">
+                  <div className="flex-shrink-0">
+                    <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                      <span className="text-lg font-bold text-blue-600 dark:text-blue-400">3</span>
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold mb-1">The equivalent of what you sent is created on-chain</h3>
+                    <p className="text-sm text-muted-foreground">Receive the equivalent of what you created on-chain by going to Claim tokens.</p>
+                  </div>
+                </div>
+
+                {/* Step 4 */}
+                <div className="flex gap-4">
+                  <div className="flex-shrink-0">
+                    <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                      <span className="text-lg font-bold text-blue-600 dark:text-blue-400">4</span>
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold mb-1">Use your tokens</h3>
+                    <p className="text-sm text-muted-foreground">Transfer, provide liquidity, pay or exchange according to your needs.</p>
+                  </div>
+                </div>
+
+                {/* Step 5 */}
+                <div className="flex gap-4">
+                  <div className="flex-shrink-0">
+                    <div className="h-10 w-10 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                      <span className="text-lg font-bold text-blue-600 dark:text-blue-400">5</span>
+                    </div>
+                  </div>
+                  <div>
+                    <h3 className="font-semibold mb-1">Withdraw your tokens as needed</h3>
+                    <p className="text-sm text-muted-foreground">Make a request and receive mobile money in your account.</p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* Onglet Réclamer les tokens */}
