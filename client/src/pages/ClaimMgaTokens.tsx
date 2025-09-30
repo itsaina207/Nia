@@ -532,42 +532,57 @@ export default function ClaimMgaTokens() {
 
           {/* MGA Claims */}
           {mgaClaims.length > 0 ? (
-            <div className="space-y-4">
-              <h2 className="text-xl font-semibold">Your MGA Claims</h2>
+            <div className="space-y-3">
+              <h2 className="text-xl font-semibold mb-4">Your MGA Claims</h2>
+              
+              {/* Header */}
+              <div className="flex items-center gap-4 px-4 py-2 bg-muted/50 rounded-lg">
+                <div className="w-48">
+                  <p className="text-sm font-medium text-muted-foreground">Amount</p>
+                </div>
+                <div className="w-32">
+                  <p className="text-sm font-medium text-muted-foreground">Status</p>
+                </div>
+                <div className="w-32">
+                  <p className="text-sm font-medium text-muted-foreground">Date</p>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-muted-foreground">Transaction</p>
+                </div>
+                <div className="w-24">
+                  <p className="text-sm font-medium text-muted-foreground">Action</p>
+                </div>
+              </div>
+
+              {/* Claims */}
               {mgaClaims.map((claim) => (
-                <Card key={claim.id} className="relative hover-elevate">
+                <Card key={claim.id} className="hover-elevate">
                   <CardContent className="p-4">
-                    <div className="flex flex-col md:flex-row md:items-center gap-4">
+                    <div className="flex items-center gap-4">
                       {/* Amount */}
-                      <div className="flex items-center gap-2 md:w-48">
+                      <div className="flex items-center gap-2 w-48">
                         <Coins className="h-4 w-4 text-blue-600 flex-shrink-0" />
-                        <div>
-                          <p className="text-xs text-muted-foreground">Amount</p>
-                          <p className="font-bold">{parseInt(claim.mgaAmount).toLocaleString()} MGA</p>
-                        </div>
+                        <p className="font-bold">{parseInt(claim.mgaAmount).toLocaleString()} MGA</p>
                       </div>
 
                       {/* Status */}
-                      <div className="md:w-32">
-                        <p className="text-xs text-muted-foreground mb-1">Status</p>
+                      <div className="w-32">
                         {getStatusBadge(claim.status)}
                       </div>
 
                       {/* Date */}
-                      <div className="md:w-32">
-                        <p className="text-xs text-muted-foreground">Date</p>
-                        <p className="text-sm font-medium">{new Date(claim.createdAt).toLocaleDateString()}</p>
+                      <div className="w-32">
+                        <p className="text-sm">{new Date(claim.createdAt).toLocaleDateString()}</p>
                       </div>
 
                       {/* Transaction */}
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs text-muted-foreground">Transaction</p>
                         {claim.transactionId ? (
                           <a 
                             href={`https://hashscan.io/testnet/transaction/${claim.transactionId}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-xs font-mono truncate"
+                            className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-xs font-mono"
                             data-testid={`link-transaction-${claim.id}`}
                           >
                             <span className="truncate">{claim.transactionId}</span>
@@ -579,7 +594,7 @@ export default function ClaimMgaTokens() {
                       </div>
 
                       {/* Action */}
-                      <div className="md:ml-auto">
+                      <div className="w-24">
                         {claim.status === "pending" && registration.hederaAccountId && (
                           <Button
                             size="sm"
