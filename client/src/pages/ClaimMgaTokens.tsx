@@ -55,6 +55,7 @@ export default function ClaimMgaTokens() {
   const [treasuryAccountId, setTreasuryAccountId] = useState<string>("");
   const [withdrawAmount, setWithdrawAmount] = useState<string>("");
   const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [mgaBalance, setMgaBalance] = useState<number>(0);
 
   const fetchTreasuryInfo = async () => {
     try {
@@ -66,6 +67,24 @@ export default function ClaimMgaTokens() {
       }
     } catch (error: any) {
       console.error("Error fetching treasury info:", error);
+    }
+  };
+
+  const fetchMgaBalance = async () => {
+    if (!accountId) return;
+    
+    try {
+      const response = await fetch(`/api/account/${accountId}/balance`);
+      const result = await response.json();
+      
+      if (result.success && result.balance && result.balance.tokens) {
+        const mgaToken = result.balance.tokens.find((token: any) => token.tokenId === "0.0.6887879");
+        if (mgaToken) {
+          setMgaBalance(parseInt(mgaToken.balance));
+        }
+      }
+    } catch (error: any) {
+      console.error("Error fetching MGA balance:", error);
     }
   };
 
@@ -119,6 +138,7 @@ export default function ClaimMgaTokens() {
   useEffect(() => {
     checkRegistrationAndFetchClaims();
     fetchTreasuryInfo();
+    fetchMgaBalance();
   }, [accountId]);
 
   const claimMgaTokens = async (claimId: string) => {
@@ -315,6 +335,7 @@ export default function ClaimMgaTokens() {
           description: `Successfully sent ${amount} MGA tokens to treasury`,
         });
         setWithdrawAmount("");
+        await fetchMgaBalance();
         await refreshData();
       } else {
         throw new Error("Transaction was not completed");
@@ -829,16 +850,34 @@ export default function ClaimMgaTokens() {
               {/* Withdrawal Form */}
               <div className="space-y-4">
                 <div>
-                  <Label htmlFor="withdraw-amount">Amount (MGA)</Label>
-                  <Input
-                    id="withdraw-amount"
-                    type="number"
-                    placeholder="Enter amount in MGA"
-                    value={withdrawAmount}
-                    onChange={(e) => setWithdrawAmount(e.target.value)}
-                    disabled={isWithdrawing}
-                    data-testid="input-withdraw-amount"
-                  />
+                  <div className="flex items-center justify-between mb-2">
+                    <Label htmlFor="withdraw-amount">Amount (MGA)</Label>
+                    <p className="text-xs text-muted-foreground">
+                      Available: <span className="font-bold">{mgaBalance.toLocaleString()} MGA</span>
+                    </p>
+                  </div>
+                  <div className="relative">
+                    <Input
+                      id="withdraw-amount"
+                      type="number"
+                      placeholder="Enter amount in MGA"
+                      value={withdrawAmount}
+                      onChange={(e) => setWithdrawAmount(e.target.value)}
+                      disabled={isWithdrawing}
+                      data-testid="input-withdraw-amount"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="absolute right-1 top-1/2 -translate-y-1/2 h-7 text-xs"
+                      onClick={() => setWithdrawAmount(mgaBalance.toString())}
+                      disabled={isWithdrawing || mgaBalance === 0}
+                      data-testid="button-max-amount"
+                    >
+                      MAX
+                    </Button>
+                  </div>
                   <p className="text-xs text-muted-foreground mt-1">
                     This will send your tokens to the treasury for conversion
                   </p>
