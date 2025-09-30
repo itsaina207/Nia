@@ -77,11 +77,8 @@ export default function ClaimMgaTokens() {
       const response = await fetch(`/api/account/${accountId}/balance`);
       const result = await response.json();
       
-      if (result.success && result.balance && result.balance.tokens) {
-        const mgaToken = result.balance.tokens.find((token: any) => token.tokenId === "0.0.6887879");
-        if (mgaToken) {
-          setMgaBalance(parseInt(mgaToken.balance));
-        }
+      if (result && result.mgaBalance) {
+        setMgaBalance(parseInt(result.mgaBalance));
       }
     } catch (error: any) {
       console.error("Error fetching MGA balance:", error);
