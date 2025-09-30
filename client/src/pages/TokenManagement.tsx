@@ -36,6 +36,11 @@ export default function TokenManagement() {
   const [isCreated] = useState(true); // Token already exists
   const [isLoadingSupply, setIsLoadingSupply] = useState(true);
   
+  // Treasury state
+  const [treasuryAccount, setTreasuryAccount] = useState("");
+  const [treasuryBalance, setTreasuryBalance] = useState("0");
+  const [isLoadingTreasury, setIsLoadingTreasury] = useState(true);
+  
   // Form states
   const [mintAmount, setMintAmount] = useState(1000);
   const [burnAmount, setBurnAmount] = useState(1000);
@@ -74,6 +79,31 @@ export default function TokenManagement() {
     }
   };
 
+  // Function to get treasury account info
+  const fetchTreasuryInfo = async () => {
+    setIsLoadingTreasury(true);
+    try {
+      const response = await fetch("/api/treasury/info");
+      if (!response.ok) {
+        throw new Error("Failed to fetch treasury info");
+      }
+      const result = await response.json();
+      
+      if (result.success) {
+        setTreasuryAccount(result.treasuryAccount);
+        setTreasuryBalance(result.hbarBalance);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Erreur",
+        description: "Impossible de récupérer les infos du treasury",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingTreasury(false);
+    }
+  };
+
   // Function to fetch token operations history
   const fetchTokenOperations = async () => {
     setIsLoadingOperations(true);
@@ -98,9 +128,10 @@ export default function TokenManagement() {
     }
   };
 
-  // Load supply and operations on component mount
+  // Load supply, treasury info and operations on component mount
   useEffect(() => {
     fetchTokenSupply();
+    fetchTreasuryInfo();
     fetchTokenOperations();
   }, []);
 
@@ -283,6 +314,24 @@ export default function TokenManagement() {
                 <div className="flex items-center justify-between">
                   <span className="font-medium">SDK Account:</span>
                   <Badge variant="outline" data-testid="text-owner">Hedera SDK</Badge>
+                </div>
+                <div className="flex items-center justify-between border-t pt-4 mt-4">
+                  <span className="font-medium">Treasury Account:</span>
+                  {isLoadingTreasury ? (
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                  ) : (
+                    <Badge variant="outline" data-testid="text-treasury-account">{treasuryAccount}</Badge>
+                  )}
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Treasury Balance:</span>
+                  {isLoadingTreasury ? (
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                  ) : (
+                    <Badge variant="secondary" data-testid="text-treasury-balance">
+                      {treasuryBalance}
+                    </Badge>
+                  )}
                 </div>
               </div>
             ) : (

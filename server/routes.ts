@@ -445,6 +445,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Endpoint to get treasury account information
+  app.get("/api/treasury/info", async (req, res) => {
+    try {
+      const accountBalance = await hederaService.getAccountBalance();
+      const accountIdString = process.env.HEDERA_ACCOUNT_ID;
+      
+      res.json({ 
+        success: true, 
+        treasuryAccount: accountIdString,
+        hbarBalance: accountBalance.hbar,
+        tokens: accountBalance.tokens
+      });
+    } catch (error: any) {
+      console.error("Treasury info error:", error);
+      res.status(500).json({ error: error.message || "Failed to get treasury info" });
+    }
+  });
+
   // N8N webhook endpoint for payment processing
   app.post("/api/n8n/payment", async (req, res) => {
     try {
