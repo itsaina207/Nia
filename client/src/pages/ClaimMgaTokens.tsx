@@ -536,64 +536,65 @@ export default function ClaimMgaTokens() {
               <h2 className="text-xl font-semibold">Your MGA Claims</h2>
               {mgaClaims.map((claim) => (
                 <Card key={claim.id} className="relative hover-elevate">
-                  <CardContent className="p-6">
-                    <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
-                      {/* Amount Column */}
-                      <div>
-                        <p className="text-sm text-muted-foreground mb-1">Amount</p>
-                        <div className="flex items-center gap-2">
-                          <Coins className="h-5 w-5 text-blue-600" />
-                          <p className="text-xl font-bold">{parseInt(claim.mgaAmount).toLocaleString()} MGA</p>
+                  <CardContent className="p-4">
+                    <div className="flex flex-col md:flex-row md:items-center gap-4">
+                      {/* Amount */}
+                      <div className="flex items-center gap-2 md:w-48">
+                        <Coins className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                        <div>
+                          <p className="text-xs text-muted-foreground">Amount</p>
+                          <p className="font-bold">{parseInt(claim.mgaAmount).toLocaleString()} MGA</p>
                         </div>
                       </div>
 
-                      {/* Status Column */}
-                      <div>
-                        <p className="text-sm text-muted-foreground mb-1">Status</p>
+                      {/* Status */}
+                      <div className="md:w-32">
+                        <p className="text-xs text-muted-foreground mb-1">Status</p>
                         {getStatusBadge(claim.status)}
                       </div>
 
-                      {/* Date Column */}
-                      <div>
-                        <p className="text-sm text-muted-foreground mb-1">Created on</p>
-                        <p className="font-medium">{new Date(claim.createdAt).toLocaleDateString()}</p>
+                      {/* Date */}
+                      <div className="md:w-32">
+                        <p className="text-xs text-muted-foreground">Date</p>
+                        <p className="text-sm font-medium">{new Date(claim.createdAt).toLocaleDateString()}</p>
                       </div>
 
-                      {/* Transaction Column */}
-                      <div>
-                        <p className="text-sm text-muted-foreground mb-1">Transaction</p>
+                      {/* Transaction */}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs text-muted-foreground">Transaction</p>
                         {claim.transactionId ? (
                           <a 
                             href={`https://hashscan.io/testnet/transaction/${claim.transactionId}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm font-mono"
+                            className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-xs font-mono truncate"
                             data-testid={`link-transaction-${claim.id}`}
                           >
-                            {claim.transactionId.substring(0, 20)}...
-                            <ExternalLink className="h-3 w-3" />
+                            <span className="truncate">{claim.transactionId}</span>
+                            <ExternalLink className="h-3 w-3 flex-shrink-0" />
                           </a>
                         ) : (
                           <p className="text-sm text-muted-foreground">-</p>
                         )}
                       </div>
 
-                      {/* Action Column */}
-                      <div className="flex justify-end items-start">
+                      {/* Action */}
+                      <div className="md:ml-auto">
                         {claim.status === "pending" && registration.hederaAccountId && (
                           <Button
+                            size="sm"
                             onClick={() => claimMgaTokens(claim.id)}
                             disabled={claimingTokenIds.has(claim.id)}
                             data-testid={`button-claim-${claim.id}`}
                           >
                             {claimingTokenIds.has(claim.id) ? (
                               <>
-                                <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                                <RefreshCw className="h-3 w-3 mr-2 animate-spin" />
                                 Claiming...
                               </>
                             ) : (
                               <>
-                                <Coins className="h-4 w-4 mr-2" />
+                                <Coins className="h-3 w-3 mr-2" />
                                 Claim
                               </>
                             )}
