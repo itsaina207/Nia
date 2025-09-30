@@ -853,7 +853,7 @@ export default function ClaimMgaTokens() {
                       Available: <span className="font-bold">{mgaBalance.toLocaleString()} MGA</span>
                     </p>
                   </div>
-                  <div className="relative">
+                  <div className="flex gap-2">
                     <Input
                       id="withdraw-amount"
                       type="number"
@@ -862,12 +862,12 @@ export default function ClaimMgaTokens() {
                       onChange={(e) => setWithdrawAmount(e.target.value)}
                       disabled={isWithdrawing}
                       data-testid="input-withdraw-amount"
+                      className="flex-1"
                     />
                     <Button
                       type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="absolute right-1 top-1/2 -translate-y-1/2 h-7 text-xs"
+                      variant="outline"
+                      size="default"
                       onClick={() => setWithdrawAmount(mgaBalance.toString())}
                       disabled={isWithdrawing || mgaBalance === 0}
                       data-testid="button-max-amount"
