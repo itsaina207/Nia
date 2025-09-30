@@ -88,7 +88,7 @@ export default function Navbar() {
                 }`}
                 data-testid="link-mga-tokens"
               >
-                Mes MGA Tokens
+                Manage tokenized mobile money
               </Link>
               <Link
                 href="/credit-score"
