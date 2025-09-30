@@ -11,21 +11,13 @@ import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { WalletSelectionDialog } from "../components/WalletSelectionDialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { CheckCircle, Wallet, Phone, ArrowLeft } from "lucide-react";
+import { CheckCircle, Wallet, Phone, ArrowLeft, AlertCircle } from "lucide-react";
 import { useLocation } from "wouter";
 
 const registrationSchema = z.object({
   phoneNumber: z.string()
     .min(1, "Le numéro de téléphone est obligatoire")
     .regex(/^[\+]?[1-9][\d]{0,15}$/, "Format de téléphone invalide"),
-  hederaAccountId: z.string()
-    .min(1, "L'Account ID Hedera ou adresse EVM est obligatoire")
-    .refine((value) => {
-      // Accept both Hedera Account ID (0.0.x) and EVM address (0x...)
-      const accountIdPattern = /^0\.0\.[0-9]+$/;
-      const evmAddressPattern = /^0x[a-fA-F0-9]{40}$/;
-      return accountIdPattern.test(value) || evmAddressPattern.test(value);
-    }, "Format invalide. Utilisez un Account ID Hedera (0.0.123456) ou une adresse EVM (0x...)")
 });
 
 type RegistrationForm = z.infer<typeof registrationSchema>;
@@ -40,8 +32,7 @@ export default function Registration() {
   const form = useForm<RegistrationForm>({
     resolver: zodResolver(registrationSchema),
     defaultValues: {
-      phoneNumber: "",
-      hederaAccountId: ""
+      phoneNumber: ""
     }
   });
 
@@ -52,8 +43,11 @@ export default function Registration() {
   });
 
   const registrationMutation = useMutation({
-    mutationFn: async (data: { walletAddress: string; phoneNumber: string; hederaAccountId: string }) => {
-      const response = await apiRequest("POST", "/api/registrations", data);
+    mutationFn: async (data: { walletAddress: string; phoneNumber: string }) => {
+      const response = await apiRequest("POST", "/api/registrations", {
+        ...data,
+        hederaAccountId: data.walletAddress // Use wallet address as Hedera account ID
+      });
       return response.json();
     },
     onSuccess: () => {
@@ -86,7 +80,6 @@ export default function Registration() {
     registrationMutation.mutate({
       walletAddress: accountId,
       phoneNumber: data.phoneNumber,
-      hederaAccountId: data.hederaAccountId,
     });
   };
 
@@ -96,9 +89,24 @@ export default function Registration() {
     <div className="container mx-auto px-4 py-8 max-w-2xl">
       <div className="space-y-6">
         <div className="text-center">
-          <h1 className="text-3xl font-bold">Registration</h1>
+          <div className="flex items-center justify-center gap-3 mb-2">
+            <h1 className="text-3xl font-bold">My Profile</h1>
+            {accountId && (
+              isAlreadyRegistered ? (
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-green-100 dark:bg-green-900/20 text-green-800 dark:text-green-200 text-sm font-medium">
+                  <CheckCircle className="w-4 h-4" />
+                  Profile Complete
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-orange-100 dark:bg-orange-900/20 text-orange-800 dark:text-orange-200 text-sm font-medium">
+                  <AlertCircle className="w-4 h-4" />
+                  Profile Incomplete
+                </span>
+              )
+            )}
+          </div>
           <p className="text-muted-foreground mt-2">
-            Connect your wallet and enter your phone number to register
+            Connect your wallet and enter your phone number to complete your profile
           </p>
         </div>
 
@@ -180,33 +188,12 @@ export default function Registration() {
                           <FormLabel>Phone Number</FormLabel>
                           <FormControl>
                             <Input
-                              placeholder="+33123456789"
+                              placeholder="+261325318523"
                               {...field}
                               data-testid="input-phone"
                             />
                           </FormControl>
                           <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-
-                    <FormField
-                      control={form.control}
-                      name="hederaAccountId"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Hedera Account ID or EVM Address</FormLabel>
-                          <FormControl>
-                            <Input
-                              placeholder="0.0.123456 ou 0x1234..."
-                              {...field}
-                              data-testid="input-hedera-account"
-                            />
-                          </FormControl>
-                          <FormMessage />
-                          <p className="text-xs text-muted-foreground">
-                            📝 Your Hedera Account ID (0.0.x) or EVM address (0x...). The address will be automatically resolved.
-                          </p>
                         </FormItem>
                       )}
                     />
