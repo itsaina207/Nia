@@ -39,6 +39,7 @@ export default function TokenManagement() {
   // Treasury state
   const [treasuryAccount, setTreasuryAccount] = useState("");
   const [treasuryBalance, setTreasuryBalance] = useState("0");
+  const [treasuryMgaBalance, setTreasuryMgaBalance] = useState("0");
   const [isLoadingTreasury, setIsLoadingTreasury] = useState(true);
   
   // Form states
@@ -92,6 +93,7 @@ export default function TokenManagement() {
       if (result.success) {
         setTreasuryAccount(result.treasuryAccount);
         setTreasuryBalance(result.hbarBalance);
+        setTreasuryMgaBalance(result.mgaBalance || "0");
       }
     } catch (error: any) {
       toast({
@@ -324,12 +326,22 @@ export default function TokenManagement() {
                   )}
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">Treasury Balance:</span>
+                  <span className="font-medium">Treasury HBAR:</span>
                   {isLoadingTreasury ? (
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
                   ) : (
                     <Badge variant="secondary" data-testid="text-treasury-balance">
                       {treasuryBalance}
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">Treasury MGA:</span>
+                  {isLoadingTreasury ? (
+                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                  ) : (
+                    <Badge variant="secondary" data-testid="text-treasury-mga-balance">
+                      {parseInt(treasuryMgaBalance).toLocaleString()} MGA
                     </Badge>
                   )}
                 </div>

@@ -451,11 +451,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const accountBalance = await hederaService.getAccountBalance();
       const accountIdString = process.env.HEDERA_ACCOUNT_ID;
       
+      // Extract MGA token balance
+      const mgaTokenId = "0.0.6887879";
+      let mgaBalance = "0";
+      
+      // The tokens object is a Map-like structure from Hedera SDK
+      if (accountBalance.tokens && (accountBalance.tokens as any)._map) {
+        const tokenMap = (accountBalance.tokens as any)._map;
+        if (tokenMap.has(mgaTokenId)) {
+          mgaBalance = tokenMap.get(mgaTokenId).toString();
+        }
+      }
+      
       res.json({ 
         success: true, 
         treasuryAccount: accountIdString,
         hbarBalance: accountBalance.hbar,
-        tokens: accountBalance.tokens
+        mgaBalance: mgaBalance
       });
     } catch (error: any) {
       console.error("Treasury info error:", error);
