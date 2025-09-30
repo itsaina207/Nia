@@ -8,9 +8,9 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, Copy } from "lucide-react";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, Copy, ArrowDownToLine } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
-import { TokenId } from "@hashgraph/sdk";
+import { TokenId, TransferTransaction, AccountId } from "@hashgraph/sdk";
 import { useLocation } from "wouter";
 
 interface MgaClaim {
@@ -52,6 +52,22 @@ export default function ClaimMgaTokens() {
   } | null>(null);
   const [isAssociating, setIsAssociating] = useState(false);
   const [pendingClaimId, setPendingClaimId] = useState<string | null>(null);
+  const [treasuryAccountId, setTreasuryAccountId] = useState<string>("");
+  const [withdrawAmount, setWithdrawAmount] = useState<string>("");
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+
+  const fetchTreasuryInfo = async () => {
+    try {
+      const response = await fetch("/api/treasury/info");
+      const result = await response.json();
+      
+      if (result.success && result.treasury) {
+        setTreasuryAccountId(result.treasury.accountId);
+      }
+    } catch (error: any) {
+      console.error("Error fetching treasury info:", error);
+    }
+  };
 
   const checkRegistrationAndFetchClaims = async () => {
     if (!accountId) {
@@ -102,6 +118,7 @@ export default function ClaimMgaTokens() {
 
   useEffect(() => {
     checkRegistrationAndFetchClaims();
+    fetchTreasuryInfo();
   }, [accountId]);
 
   const claimMgaTokens = async (claimId: string) => {
@@ -258,6 +275,62 @@ export default function ClaimMgaTokens() {
     }
   };
 
+  const handleWithdrawTokens = async () => {
+    if (!accountId || !walletInterface || !treasuryAccountId || !withdrawAmount) {
+      toast({
+        title: "Error",
+        description: "Please connect wallet and enter amount",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const amount = parseInt(withdrawAmount);
+    if (isNaN(amount) || amount <= 0) {
+      toast({
+        title: "Error",
+        description: "Please enter a valid amount",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsWithdrawing(true);
+
+    try {
+      // MGA Token ID
+      const mgaTokenId = TokenId.fromString("0.0.6887879");
+      const treasuryAccount = AccountId.fromString(treasuryAccountId);
+
+      // Execute transfer through wallet
+      const transactionId = await walletInterface.transferFungibleToken(
+        treasuryAccount,
+        mgaTokenId,
+        amount
+      );
+
+      if (transactionId) {
+        toast({
+          title: "Success!",
+          description: `Successfully sent ${amount} MGA tokens to treasury`,
+        });
+        setWithdrawAmount("");
+        await refreshData();
+      } else {
+        throw new Error("Transaction was not completed");
+      }
+    } catch (error: any) {
+      console.error("Withdrawal error:", error);
+      toast({
+        title: "Withdrawal failed",
+        description: error.message || "Unable to complete withdrawal",
+        variant: "destructive",
+      });
+    } finally {
+      setIsWithdrawing(false);
+    }
+  };
+
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "pending":
@@ -352,9 +425,10 @@ export default function ClaimMgaTokens() {
       </div>
 
       <Tabs defaultValue="tokenizer" className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="tokenizer" data-testid="tab-tokenizer">Tokenize</TabsTrigger>
           <TabsTrigger value="claim" data-testid="tab-claim">Claim Tokens</TabsTrigger>
+          <TabsTrigger value="withdraw" data-testid="tab-withdraw">Withdraw Tokens</TabsTrigger>
         </TabsList>
 
         {/* Onglet Tokenizer */}
@@ -713,6 +787,98 @@ export default function ClaimMgaTokens() {
               </CardContent>
             </Card>
           )}
+        </TabsContent>
+
+        {/* Onglet Withdraw Tokens */}
+        <TabsContent value="withdraw" className="space-y-6 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <ArrowDownToLine className="h-5 w-5" />
+                Withdraw Tokens
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Send your MGA tokens to the treasury account to convert them back to mobile money
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Treasury Account Info */}
+              <div className="rounded-lg border p-4 bg-muted/50 space-y-2">
+                <p className="text-sm font-medium text-muted-foreground">Treasury Account</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono text-sm font-bold">{treasuryAccountId || "Loading..."}</p>
+                  {treasuryAccountId && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        navigator.clipboard.writeText(treasuryAccountId);
+                        toast({
+                          title: "Copied!",
+                          description: "Treasury account ID copied to clipboard",
+                        });
+                      }}
+                      data-testid="button-copy-treasury"
+                    >
+                      <Copy className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              {/* Withdrawal Form */}
+              <div className="space-y-4">
+                <div>
+                  <Label htmlFor="withdraw-amount">Amount (MGA)</Label>
+                  <Input
+                    id="withdraw-amount"
+                    type="number"
+                    placeholder="Enter amount in MGA"
+                    value={withdrawAmount}
+                    onChange={(e) => setWithdrawAmount(e.target.value)}
+                    disabled={isWithdrawing}
+                    data-testid="input-withdraw-amount"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    This will send your tokens to the treasury for conversion
+                  </p>
+                </div>
+
+                <Button
+                  onClick={handleWithdrawTokens}
+                  disabled={isWithdrawing || !withdrawAmount || !walletInterface}
+                  className="w-full"
+                  data-testid="button-withdraw-submit"
+                >
+                  {isWithdrawing ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <ArrowDownToLine className="h-4 w-4 mr-2" />
+                      Withdraw {withdrawAmount ? parseInt(withdrawAmount).toLocaleString() : ""} MGA
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {/* Information Alert */}
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>
+                  <p className="font-medium mb-2">How withdrawals work:</p>
+                  <ul className="list-disc list-inside space-y-1 text-sm">
+                    <li>Your wallet will open to validate the transaction</li>
+                    <li>Tokens will be sent to the treasury account</li>
+                    <li>Mobile money will be sent to your registered phone number</li>
+                    <li>Processing may take a few minutes</li>
+                  </ul>
+                </AlertDescription>
+              </Alert>
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
 
