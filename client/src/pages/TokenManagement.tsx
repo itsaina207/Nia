@@ -145,8 +145,8 @@ export default function TokenManagement() {
     setIsMinting(true);
     try {
       toast({
-        title: "Minting Tokens",
-        description: `Minting ${mintAmount} MGA tokens via Hedera SDK...`,
+        title: "Création de Tokens",
+        description: `Création de ${mintAmount} tokens MGA via Hedera SDK...`,
       });
       
       const response = await fetch("/api/tokens/mint", {
@@ -173,16 +173,16 @@ export default function TokenManagement() {
         await fetchTokenOperations();
         
         toast({
-          title: "Tokens Minted Successfully!",
-          description: `Added ${mintAmount} MGA to supply. Transaction ID: ${result.transactionId}`,
+          title: "Tokens Créés avec Succès!",
+          description: `Ajout de ${mintAmount} MGA au supply. Transaction ID: ${result.transactionId}`,
         });
       } else {
         throw new Error("Token minting failed");
       }
     } catch (error: any) {
       toast({
-        title: "Minting Failed",
-        description: error.message || "Failed to mint tokens",
+        title: "Échec de la Création",
+        description: error.message || "Échec de la création des tokens",
         variant: "destructive",
       });
     } finally {
@@ -195,8 +195,8 @@ export default function TokenManagement() {
     
     if (burnAmount > parseInt(tokenSupply)) {
       toast({
-        title: "Invalid Amount",
-        description: "Cannot burn more tokens than current supply",
+        title: "Montant Invalide",
+        description: "Impossible de détruire plus de tokens que le supply actuel",
         variant: "destructive",
       });
       return;
@@ -205,8 +205,8 @@ export default function TokenManagement() {
     setIsBurning(true);
     try {
       toast({
-        title: "Burning Tokens",
-        description: `Burning ${burnAmount} MGA tokens via Hedera SDK...`,
+        title: "Destruction de Tokens",
+        description: `Destruction de ${burnAmount} tokens MGA via Hedera SDK...`,
       });
       
       const response = await fetch("/api/tokens/burn", {
@@ -233,16 +233,16 @@ export default function TokenManagement() {
         await fetchTokenOperations();
         
         toast({
-          title: "Tokens Burned Successfully!",
-          description: `Removed ${burnAmount} MGA from supply. Transaction ID: ${result.transactionId}`,
+          title: "Tokens Détruits avec Succès!",
+          description: `Retrait de ${burnAmount} MGA du supply. Transaction ID: ${result.transactionId}`,
         });
       } else {
         throw new Error("Token burning failed");
       }
     } catch (error: any) {
       toast({
-        title: "Burning Failed",
-        description: error.message || "Failed to burn tokens",
+        title: "Échec de la Destruction",
+        description: error.message || "Échec de la destruction des tokens",
         variant: "destructive",
       });
     } finally {
@@ -263,7 +263,7 @@ export default function TokenManagement() {
         <div className="text-center space-y-4">
           <div className="flex items-center justify-center gap-2">
             <Coins className="w-8 h-8 text-primary" />
-            <h1 className="text-3xl font-bold">Nia - Token Management</h1>
+            <h1 className="text-3xl font-bold">Nia - Gestion du Token</h1>
           </div>
         </div>
 
@@ -274,7 +274,7 @@ export default function TokenManagement() {
             <CardTitle className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Coins className="w-5 h-5" />
-                MGA Token Status
+                Statut du Token MGA
               </div>
               <Button
                 size="icon"
@@ -291,7 +291,7 @@ export default function TokenManagement() {
             {isCreated ? (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">Token ID:</span>
+                  <span className="font-medium">ID du Token:</span>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" data-testid="text-token-id">{tokenId}</Badge>
                     <Button
@@ -305,7 +305,7 @@ export default function TokenManagement() {
                   </div>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">Current Supply:</span>
+                  <span className="font-medium">Supply Actuel:</span>
                   {isLoadingSupply ? (
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
                   ) : (
@@ -315,11 +315,11 @@ export default function TokenManagement() {
                   )}
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">SDK Account:</span>
+                  <span className="font-medium">Compte SDK:</span>
                   <Badge variant="outline" data-testid="text-owner">Hedera SDK</Badge>
                 </div>
                 <div className="flex items-center justify-between border-t pt-4 mt-4">
-                  <span className="font-medium">Treasury Account:</span>
+                  <span className="font-medium">Compte Trésorerie:</span>
                   {isLoadingTreasury ? (
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
                   ) : (
@@ -327,7 +327,7 @@ export default function TokenManagement() {
                   )}
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">Treasury HBAR:</span>
+                  <span className="font-medium">HBAR Trésorerie:</span>
                   {isLoadingTreasury ? (
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
                   ) : (
@@ -337,7 +337,7 @@ export default function TokenManagement() {
                   )}
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">Treasury MGA:</span>
+                  <span className="font-medium">MGA Trésorerie:</span>
                   {isLoadingTreasury ? (
                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
                   ) : (
@@ -349,7 +349,7 @@ export default function TokenManagement() {
               </div>
             ) : (
               <div className="text-center py-4">
-                <p className="text-muted-foreground">No MGA token created yet</p>
+                <p className="text-muted-foreground">Aucun token MGA créé</p>
               </div>
             )}
           </CardContent>
@@ -363,12 +363,12 @@ export default function TokenManagement() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Plus className="w-5 h-5 text-green-600" />
-                  Mint Tokens
+                  Créer des Tokens
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="mint-amount">Amount to Mint</Label>
+                  <Label htmlFor="mint-amount">Montant à Créer</Label>
                   <Input
                     id="mint-amount"
                     type="number"
@@ -384,7 +384,7 @@ export default function TokenManagement() {
                   className="w-full"
                   data-testid="button-mint"
                 >
-                  {isMinting ? "Minting..." : "Mint Tokens"}
+                  {isMinting ? "Création..." : "Créer des Tokens"}
                 </Button>
               </CardContent>
             </Card>
@@ -394,12 +394,12 @@ export default function TokenManagement() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Minus className="w-5 h-5 text-red-600" />
-                  Burn Tokens
+                  Détruire des Tokens
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="burn-amount">Amount to Burn</Label>
+                  <Label htmlFor="burn-amount">Montant à Détruire</Label>
                   <Input
                     id="burn-amount"
                     type="number"
@@ -417,7 +417,7 @@ export default function TokenManagement() {
                   className="w-full"
                   data-testid="button-burn"
                 >
-                  {isBurning ? "Burning..." : "Burn Tokens"}
+                  {isBurning ? "Destruction..." : "Détruire des Tokens"}
                 </Button>
               </CardContent>
             </Card>
