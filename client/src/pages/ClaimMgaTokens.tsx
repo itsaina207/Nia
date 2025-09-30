@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle } from "lucide-react";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, Copy } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { TokenId } from "@hashgraph/sdk";
 import { useLocation } from "wouter";
@@ -349,6 +349,92 @@ export default function ClaimMgaTokens() {
           Actualiser
         </Button>
       </div>
+
+      {/* Tokenization Numbers */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Smartphone className="h-5 w-5" />
+            Tokenization Numbers
+          </CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Send money to these numbers to tokenize it as MGA stablecoins
+          </p>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* OrangeMoney Number */}
+            <div className="rounded-lg border p-4 space-y-3 hover-elevate">
+              <div className="flex items-start justify-between">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-full bg-orange-100 dark:bg-orange-950 flex items-center justify-center">
+                      <Smartphone className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                    </div>
+                    <span className="font-semibold text-orange-600 dark:text-orange-400">OrangeMoney</span>
+                  </div>
+                  <p className="text-2xl font-mono font-bold tracking-tight">+261 32 53 185 23</p>
+                </div>
+                <Badge variant="default" className="bg-green-500 hover:bg-green-600">
+                  <CheckCircle className="h-3 w-3 mr-1" />
+                  Available
+                </Badge>
+              </div>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="w-full"
+                onClick={() => {
+                  navigator.clipboard.writeText('+261325318523');
+                  toast({
+                    title: "Number copied!",
+                    description: "OrangeMoney number copied to clipboard",
+                  });
+                }}
+                data-testid="button-copy-orange"
+              >
+                <Copy className="h-3 w-3 mr-2" />
+                Copy Number
+              </Button>
+            </div>
+
+            {/* Mvola Number */}
+            <div className="rounded-lg border p-4 space-y-3 hover-elevate">
+              <div className="flex items-start justify-between">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                      <Smartphone className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                    </div>
+                    <span className="font-semibold text-blue-600 dark:text-blue-400">Mvola</span>
+                  </div>
+                  <p className="text-2xl font-mono font-bold tracking-tight">+261 34 14 862 00</p>
+                </div>
+                <Badge variant="default" className="bg-green-500 hover:bg-green-600">
+                  <CheckCircle className="h-3 w-3 mr-1" />
+                  Available
+                </Badge>
+              </div>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="w-full"
+                onClick={() => {
+                  navigator.clipboard.writeText('+261341486200');
+                  toast({
+                    title: "Number copied!",
+                    description: "Mvola number copied to clipboard",
+                  });
+                }}
+                data-testid="button-copy-mvola"
+              >
+                <Copy className="h-3 w-3 mr-2" />
+                Copy Number
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
