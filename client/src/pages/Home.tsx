@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { useLocation } from "wouter";
-import { ArrowRight, Coins, TrendingUp, Shield, Users, Globe } from "lucide-react";
+import { ArrowRight, Coins, TrendingUp, Shield, Users, Briefcase } from "lucide-react";
 import { useState } from "react";
 import { WalletSelectionDialog } from "@/components/WalletSelectionDialog";
 
@@ -39,20 +39,17 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Features Section */}
+      {/* Use-cases Section */}
       <section className="py-24 bg-gray-50 dark:bg-gray-800">
         <div className="container mx-auto max-w-6xl px-4">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6">
-              Why choose Nia?
+              Use-cases
             </h2>
-            <p className="text-xl text-gray-600 dark:text-gray-400 max-w-3xl mx-auto">
-              A revolutionary platform that connects traditional mobile money to the blockchain ecosystem
-            </p>
           </div>
 
           <div className="grid md:grid-cols-3 gap-8">
-            {/* Feature 1 */}
+            {/* Use-case 1 */}
             <div className="text-center p-8 bg-white dark:bg-gray-900 rounded-xl shadow-lg hover:shadow-xl transition-shadow duration-300">
               <div className="w-16 h-16 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mx-auto mb-6">
                 <Coins className="w-8 h-8 text-blue-600 dark:text-blue-400" />
@@ -61,11 +58,11 @@ export default function Home() {
                 Cost-effective transfers
               </h3>
               <p className="text-gray-600 dark:text-gray-400">
-                Significantly reduce your transfer costs thanks to blockchain technology
+                Tokenize your mobile money and use it directly on-chain at lower costs, enabling faster and cheaper transfers worldwide.
               </p>
             </div>
 
-            {/* Feature 2 */}
+            {/* Use-case 2 */}
             <div className="text-center p-8 bg-white dark:bg-gray-900 rounded-xl shadow-lg hover:shadow-xl transition-shadow duration-300">
               <div className="w-16 h-16 bg-green-100 dark:bg-green-900 rounded-full flex items-center justify-center mx-auto mb-6">
                 <TrendingUp className="w-8 h-8 text-green-600 dark:text-green-400" />
@@ -74,20 +71,20 @@ export default function Home() {
                 Provide liquidity
               </h3>
               <p className="text-gray-600 dark:text-gray-400">
-                Participate in liquidity pools and generate passive income with your assets
+                Contribute to more efficient international transfers by providing liquidity, while earning passive income.
               </p>
             </div>
 
-            {/* Feature 3 */}
+            {/* Use-case 3 */}
             <div className="text-center p-8 bg-white dark:bg-gray-900 rounded-xl shadow-lg hover:shadow-xl transition-shadow duration-300">
               <div className="w-16 h-16 bg-purple-100 dark:bg-purple-900 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Globe className="w-8 h-8 text-purple-600 dark:text-purple-400" />
+                <Briefcase className="w-8 h-8 text-purple-600 dark:text-purple-400" />
               </div>
               <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">
-                Simplified exchanges
+                Online work
               </h3>
               <p className="text-gray-600 dark:text-gray-400">
-                Easily exchange with other stablecoins and withdraw with complete simplicity
+                Complete remote tasks, get paid in stablecoins, and easily cash out through local cashpoints.
               </p>
             </div>
           </div>
