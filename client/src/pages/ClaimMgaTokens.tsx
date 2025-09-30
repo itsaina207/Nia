@@ -536,20 +536,20 @@ export default function ClaimMgaTokens() {
               <h2 className="text-xl font-semibold mb-4">Your MGA Claims</h2>
               
               {/* Header */}
-              <div className="flex items-center gap-4 px-4 py-2 bg-muted/50 rounded-lg">
-                <div className="w-48">
+              <div className="grid grid-cols-12 gap-3 px-4 py-3 bg-muted/50 rounded-lg">
+                <div className="col-span-3">
                   <p className="text-sm font-medium text-muted-foreground">Amount</p>
                 </div>
-                <div className="w-32">
+                <div className="col-span-2">
                   <p className="text-sm font-medium text-muted-foreground">Status</p>
                 </div>
-                <div className="w-32">
+                <div className="col-span-2">
                   <p className="text-sm font-medium text-muted-foreground">Date</p>
                 </div>
-                <div className="flex-1 min-w-0">
+                <div className="col-span-3">
                   <p className="text-sm font-medium text-muted-foreground">Transaction</p>
                 </div>
-                <div className="w-24">
+                <div className="col-span-2">
                   <p className="text-sm font-medium text-muted-foreground">Action</p>
                 </div>
               </div>
@@ -558,25 +558,25 @@ export default function ClaimMgaTokens() {
               {mgaClaims.map((claim) => (
                 <Card key={claim.id} className="hover-elevate">
                   <CardContent className="p-4">
-                    <div className="flex items-center gap-4">
+                    <div className="grid grid-cols-12 gap-3 items-center">
                       {/* Amount */}
-                      <div className="flex items-center gap-2 w-48">
-                        <Coins className="h-4 w-4 text-blue-600 flex-shrink-0" />
-                        <p className="font-bold">{parseInt(claim.mgaAmount).toLocaleString()} MGA</p>
+                      <div className="col-span-3 flex items-center gap-2">
+                        <Coins className="h-5 w-5 text-blue-600 flex-shrink-0" />
+                        <p className="font-bold text-base">{parseInt(claim.mgaAmount).toLocaleString()} MGA</p>
                       </div>
 
                       {/* Status */}
-                      <div className="w-32">
+                      <div className="col-span-2">
                         {getStatusBadge(claim.status)}
                       </div>
 
                       {/* Date */}
-                      <div className="w-32">
-                        <p className="text-sm">{new Date(claim.createdAt).toLocaleDateString()}</p>
+                      <div className="col-span-2">
+                        <p className="text-sm font-medium">{new Date(claim.createdAt).toLocaleDateString()}</p>
                       </div>
 
                       {/* Transaction */}
-                      <div className="flex-1 min-w-0">
+                      <div className="col-span-3 min-w-0">
                         {claim.transactionId ? (
                           <a 
                             href={`https://hashscan.io/testnet/transaction/${claim.transactionId}`}
@@ -594,7 +594,7 @@ export default function ClaimMgaTokens() {
                       </div>
 
                       {/* Action */}
-                      <div className="w-24">
+                      <div className="col-span-2 flex justify-end">
                         {claim.status === "pending" && registration.hederaAccountId && (
                           <Button
                             size="sm"
