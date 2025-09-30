@@ -1,0 +1,33 @@
+Failed to load resource: the server responded with a status of 401 (Unauthorized)Understand this error
+eruda.js:sourcemap:2 Warning: Cannot update a component (`ForwardRef`) while rendering a different component (`AdminRoute`). To locate the bad setState() call inside `AdminRoute`, follow the stack trace as described in https://reactjs.org/link/setstate-in-render
+    at AdminRoute (https://94eb5a14-cecd-4480-bdbf-868ad8a52183-00-1bydnybyygs2e.riker.replit.dev/src/components/AdminRoute.tsx:20:38)
+    at Route (https://94eb5a14-cecd-4480-bdbf-868ad8a52183-00-1bydnybyygs2e.riker.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=31ec7e34:323:16)
+    at Switch (https://94eb5a14-cecd-4480-bdbf-868ad8a52183-00-1bydnybyygs2e.riker.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/wouter.js?v=31ec7e34:379:17)
+    at Router
+    at main
+    at div
+    at WalletConnectContextProvider (https://94eb5a14-cecd-4480-bdbf-868ad8a52183-00-1bydnybyygs2e.riker.replit.dev/src/contexts/WalletConnectContext.tsx:30:37)
+    at MetamaskContextProvider (https://94eb5a14-cecd-4480-bdbf-868ad8a52183-00-1bydnybyygs2e.riker.replit.dev/src/contexts/MetamaskContext.tsx:27:63)
+    at AllWalletsProvider (https://94eb5a14-cecd-4480-bdbf-868ad8a52183-00-1bydnybyygs2e.riker.replit.dev/src/services/wallets/AllWalletsProvider.tsx:33:11)
+    at AdminProvider (https://94eb5a14-cecd-4480-bdbf-868ad8a52183-00-1bydnybyygs2e.riker.replit.dev/src/contexts/AdminContext.tsx:31:33)
+    at Provider (https://94eb5a14-cecd-4480-bdbf-868ad8a52183-00-1bydnybyygs2e.riker.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/chunk-3BH5Y5G4.js?v=31ec7e34:48:15)
+    at TooltipProvider (https://94eb5a14-cecd-4480-bdbf-868ad8a52183-00-1bydnybyygs2e.riker.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@radix-ui_react-tooltip.js?v=31ec7e34:58:5)
+    at QueryClientProvider (https://94eb5a14-cecd-4480-bdbf-868ad8a52183-00-1bydnybyygs2e.riker.replit.dev/@fs/home/runner/workspace/node_modules/.vite/deps/@tanstack_react-query.js?v=31ec7e34:2805:3)
+    at App
+Mt.forEach.n.<computed> @ eruda.js:sourcemap:2Understand this error
+_app-93b02b81e36f513e.js:34 [Coframe] Error initializing SDK Error: Timeout waiting for command after 3600000ms for:
+e=>!("pageHydrated"!==e.emit)
+    at cf.js?config=%257B%2522projectId%2522%253A%252268c9ad4d4cddb58cf3a1f93d%2522%252C%2522startTime%2522%253A1759214964082%252C%2522timeoutMs%2522%253A1000%252C%2522currentUrl%2522%253A%2522https%253A%252F%252Freplit.com%252F%2540ainaraheri%252Fsddddddd%2522%252C%2522waitForHydration%2522%253Atrue%252C%2522trackingOnly%2522%253Atrue%257D:10:2345
+    at n (_app-93b02b81e36f513e.js:34:2959)
+(anonymous) @ _app-93b02b81e36f513e.js:34Understand this error
+lockdown-install.js:1 SES_UNCAUGHT_EXCEPTION: null
+(anonymous) @ lockdown-install.js:1Understand this error
+2eruda.js:sourcemap:2 Warning: Missing `Description` or `aria-describedby={undefined}` for {DialogContent}.
+Mt.forEach.n.<computed> @ eruda.js:sourcemap:2Understand this warning
+eruda.js:sourcemap:2 Object
+Mt.forEach.n.<computed> @ eruda.js:sourcemap:2Understand this error
+@hashgraph_hedera-wallet-connect.js?v=31ec7e34:31118 Uncaught (in promise) Error: Missing or invalid. Record was recently deleted - pairing: 8fb88aefb3e7dbab1dc6f32da3c89c97a40c47924ee412c0288a1ede0ac1936e
+    at ni.getData (@hashgraph_hedera-wallet-connect.js?v=31ec7e34:31118:38)
+    at ni.update (@hashgraph_hedera-wallet-connect.js?v=31ec7e34:31083:34)
+    at oi.updateMetadata (@hashgraph_hedera-wallet-connect.js?v=31ec7e34:31198:49)
+    at EventEmitter.<anonymous> (@hashgraph_hedera-wallet-connect.js?v=31ec7e34:39564:140)Understand this error

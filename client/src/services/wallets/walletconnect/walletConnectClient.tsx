@@ -39,7 +39,21 @@ const dappConnector = new DAppConnector(
 let walletConnectInitPromise: Promise<void> | undefined = undefined;
 const initializeWalletConnect = async () => {
   if (walletConnectInitPromise === undefined) {
-    walletConnectInitPromise = dappConnector.init();
+    walletConnectInitPromise = dappConnector.init().catch((error) => {
+      // Handle pairing errors by clearing invalid data
+      if (error.message?.includes("pairing") || error.message?.includes("Record was recently deleted")) {
+        console.warn("Clearing invalid WalletConnect pairing data:", error.message);
+        // Clear WalletConnect data from localStorage
+        Object.keys(localStorage).forEach(key => {
+          if (key.startsWith('wc@2') || key.startsWith('walletconnect')) {
+            localStorage.removeItem(key);
+          }
+        });
+        // Reset the promise so it can be retried
+        walletConnectInitPromise = undefined;
+      }
+      throw error;
+    });
   }
   await walletConnectInitPromise;
 };
@@ -341,10 +355,30 @@ export const WalletConnectClient = () => {
 
     initializeWalletConnect().then(() => {
       syncWithWalletConnectContext();
+    }).catch((error) => {
+      // Silently handle initialization errors (already logged in initializeWalletConnect)
+      console.warn("WalletConnect initialization failed:", error.message);
     });
+
+    // Handle unhandled WalletConnect errors globally
+    const handleWalletConnectError = (event: PromiseRejectionEvent) => {
+      if (event.reason?.message?.includes("pairing") || 
+          event.reason?.message?.includes("Record was recently deleted")) {
+        console.warn("Detected WalletConnect pairing error, clearing data...");
+        Object.keys(localStorage).forEach(key => {
+          if (key.startsWith('wc@2') || key.startsWith('walletconnect')) {
+            localStorage.removeItem(key);
+          }
+        });
+        event.preventDefault();
+      }
+    };
+    
+    window.addEventListener('unhandledrejection', handleWalletConnectError);
 
     return () => {
       refreshEvent.removeListener("sync", syncWithWalletConnectContext);
+      window.removeEventListener('unhandledrejection', handleWalletConnectError);
     }
   }, [syncWithWalletConnectContext]);
   return null;

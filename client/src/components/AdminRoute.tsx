@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, useEffect } from "react";
 import { useAdmin } from "../contexts/AdminContext";
 import { useLocation } from "wouter";
 
@@ -9,6 +9,12 @@ interface AdminRouteProps {
 export default function AdminRoute({ children }: AdminRouteProps) {
   const { isAdmin, isLoading } = useAdmin();
   const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    if (!isLoading && !isAdmin) {
+      setLocation("/admin/login");
+    }
+  }, [isAdmin, isLoading, setLocation]);
 
   if (isLoading) {
     return (
@@ -22,7 +28,6 @@ export default function AdminRoute({ children }: AdminRouteProps) {
   }
 
   if (!isAdmin) {
-    setLocation("/admin/login");
     return null;
   }
 
