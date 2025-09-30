@@ -10,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { TokenId } from "@hashgraph/sdk";
+import { useLocation } from "wouter";
 
 interface MgaClaim {
   id: string;
@@ -33,6 +34,7 @@ interface Registration {
 export default function ClaimMgaTokens() {
   const { toast } = useToast();
   const { accountId, walletInterface } = useWalletInterface();
+  const [, setLocation] = useLocation();
   const [mgaClaims, setMgaClaims] = useState<MgaClaim[]>([]);
   const [registration, setRegistration] = useState<Registration | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -319,7 +321,7 @@ export default function ClaimMgaTokens() {
             <p className="text-gray-600 mb-4">
               To start tokenizing mobile money, please complete your profile.
             </p>
-            <Button onClick={() => window.location.href = '/registration'} data-testid="button-go-to-registration">
+            <Button onClick={() => setLocation('/registration')} data-testid="button-go-to-registration">
               My Profile
             </Button>
           </CardContent>
