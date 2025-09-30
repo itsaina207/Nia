@@ -85,8 +85,8 @@ export default function ClaimMgaTokens() {
     } catch (error: any) {
       console.error("Error fetching data:", error);
       toast({
-        title: "Erreur",
-        description: "Impossible de charger les données",
+        title: "Error",
+        description: "Unable to load data",
         variant: "destructive",
       });
     } finally {
@@ -107,8 +107,8 @@ export default function ClaimMgaTokens() {
   const claimMgaTokens = async (claimId: string) => {
     if (!accountId || !registration) {
       toast({
-        title: "Erreur",
-        description: "Wallet non connecté ou non enregistré",
+        title: "Error",
+        description: "Wallet not connected or not registered",
         variant: "destructive",
       });
       return;
@@ -132,7 +132,7 @@ export default function ClaimMgaTokens() {
 
       if (response.ok && result.success) {
         toast({
-          title: "Succès !",
+          title: "Success!",
           description: result.message,
         });
         
@@ -149,14 +149,14 @@ export default function ClaimMgaTokens() {
           });
           setAssociationDialogOpen(true);
         } else {
-          throw new Error(result.error || "Échec du claim");
+          throw new Error(result.error || "Claim failed");
         }
       }
     } catch (error: any) {
       console.error("Claim error:", error);
       toast({
-        title: "Erreur de claim",
-        description: error.message || "Impossible de claim les tokens MGA",
+        title: "Claim error",
+        description: error.message || "Unable to claim MGA tokens",
         variant: "destructive",
       });
     } finally {
@@ -188,20 +188,20 @@ export default function ClaimMgaTokens() {
 
       if (response.ok && result.success) {
         toast({
-          title: "Succès !",
-          description: "Account ID Hedera mis à jour avec succès",
+          title: "Success!",
+          description: "Hedera Account ID updated successfully",
         });
         setUpdateDialogOpen(false);
         setHederaAccountInput("");
         await refreshData(); // Refresh to get updated registration
       } else {
-        throw new Error(result.error || "Échec de la mise à jour");
+        throw new Error(result.error || "Update failed");
       }
     } catch (error: any) {
       console.error("Update error:", error);
       toast({
-        title: "Erreur de mise à jour",
-        description: error.message || "Impossible de mettre à jour l'Account ID Hedera",
+        title: "Update error",
+        description: error.message || "Unable to update Hedera Account ID",
         variant: "destructive",
       });
     } finally {
@@ -220,8 +220,8 @@ export default function ClaimMgaTokens() {
       
       if (transactionId) {
         toast({
-          title: "Association réussie !",
-          description: `Token MGA associé avec succès ! Tentative de claim automatique...`,
+          title: "Association successful!",
+          description: `MGA token successfully associated! Attempting automatic claim...`,
         });
         
         // Close the dialog and try to claim automatically
@@ -239,18 +239,18 @@ export default function ClaimMgaTokens() {
           // Refresh data to potentially retry the claim
           await refreshData();
           toast({
-            title: "Association terminée",
-            description: "Vous pouvez maintenant réclamer vos tokens MGA !",
+            title: "Association complete",
+            description: "You can now claim your MGA tokens!",
           });
         }
       } else {
-        throw new Error("Aucune transaction retournée");
+        throw new Error("No transaction returned");
       }
     } catch (error: any) {
       console.error("Association error:", error);
       toast({
-        title: "Erreur d'association",
-        description: error.message || "Impossible d'associer le token. Veuillez réessayer manuellement.",
+        title: "Association error",
+        description: error.message || "Unable to associate token. Please try manually.",
         variant: "destructive",
       });
     } finally {
@@ -263,12 +263,12 @@ export default function ClaimMgaTokens() {
       case "pending":
         return <Badge variant="secondary" className="flex items-center gap-1">
           <Clock className="h-3 w-3" />
-          En attente
+          Pending
         </Badge>;
       case "claimed":
         return <Badge variant="default" className="flex items-center gap-1 bg-green-600">
           <CheckCircle className="h-3 w-3" />
-          Réclamé
+          Claimed
         </Badge>;
       default:
         return <Badge variant="destructive" className="flex items-center gap-1">
@@ -302,9 +302,9 @@ export default function ClaimMgaTokens() {
         <Card>
           <CardContent className="p-6 text-center">
             <Wallet className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-            <h3 className="text-lg font-semibold mb-2">Wallet Non Connecté</h3>
+            <h3 className="text-lg font-semibold mb-2">Wallet Not Connected</h3>
             <p className="text-gray-600 mb-4">
-              Veuillez connecter votre wallet pour voir vos claims MGA.
+              Please connect your wallet to view your MGA claims.
             </p>
           </CardContent>
         </Card>
@@ -318,12 +318,12 @@ export default function ClaimMgaTokens() {
         <Card>
           <CardContent className="p-6 text-center">
             <Smartphone className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-            <h3 className="text-lg font-semibold mb-2">Profil incomplet</h3>
+            <h3 className="text-lg font-semibold mb-2">Incomplete Profile</h3>
             <p className="text-gray-600 mb-4">
-              Pour commencer à tokeniser votre mobile money, veuillez compléter votre profil.
+              To start tokenizing mobile money, please complete your profile.
             </p>
             <Button onClick={() => setLocation('/registration')} data-testid="button-go-to-registration">
-              Mon Profil
+              My Profile
             </Button>
           </CardContent>
         </Card>
@@ -335,9 +335,9 @@ export default function ClaimMgaTokens() {
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Gérer le mobile money tokenisé</h1>
+          <h1 className="text-2xl font-bold">Manage Tokenized Mobile Money</h1>
           <p className="text-gray-600">
-            Gérez vos tokens MGA associés à votre numéro : {registration.phoneNumber}
+            Manage your MGA tokens linked to your number: {registration.phoneNumber}
           </p>
         </div>
         <Button 
@@ -347,14 +347,14 @@ export default function ClaimMgaTokens() {
           data-testid="button-refresh-data"
         >
           <RefreshCw className={`h-4 w-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
-          Actualiser
+          Refresh
         </Button>
       </div>
 
       <Tabs defaultValue="tokenizer" className="w-full">
         <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="tokenizer" data-testid="tab-tokenizer">Tokenizer</TabsTrigger>
-          <TabsTrigger value="claim" data-testid="tab-claim">Réclamer les tokens</TabsTrigger>
+          <TabsTrigger value="tokenizer" data-testid="tab-tokenizer">Tokenize</TabsTrigger>
+          <TabsTrigger value="claim" data-testid="tab-claim">Claim Tokens</TabsTrigger>
         </TabsList>
 
         {/* Onglet Tokenizer */}
@@ -363,10 +363,10 @@ export default function ClaimMgaTokens() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Smartphone className="h-5 w-5" />
-                Numéros de tokenisation
+                Tokenization Numbers
               </CardTitle>
               <p className="text-sm text-muted-foreground">
-                Envoyez de l'argent à ces numéros pour le tokeniser en stablecoins MGA
+                Send money to these numbers to tokenize it as MGA stablecoins
               </p>
             </CardHeader>
             <CardContent>
@@ -385,7 +385,7 @@ export default function ClaimMgaTokens() {
                     </div>
                     <Badge variant="default" className="bg-green-500 hover:bg-green-600">
                       <CheckCircle className="h-3 w-3 mr-1" />
-                      Disponible
+                      Available
                     </Badge>
                   </div>
                   <Button 
@@ -395,14 +395,14 @@ export default function ClaimMgaTokens() {
                     onClick={() => {
                       navigator.clipboard.writeText('+261325318523');
                       toast({
-                        title: "Numéro copié !",
-                        description: "Le numéro OrangeMoney a été copié dans le presse-papier",
+                        title: "Number copied!",
+                        description: "OrangeMoney number copied to clipboard",
                       });
                     }}
                     data-testid="button-copy-orange"
                   >
                     <Copy className="h-3 w-3 mr-2" />
-                    Copier le numéro
+                    Copy Number
                   </Button>
                 </div>
 
@@ -420,7 +420,7 @@ export default function ClaimMgaTokens() {
                     </div>
                     <Badge variant="default" className="bg-green-500 hover:bg-green-600">
                       <CheckCircle className="h-3 w-3 mr-1" />
-                      Disponible
+                      Available
                     </Badge>
                   </div>
                   <Button 
@@ -430,14 +430,14 @@ export default function ClaimMgaTokens() {
                     onClick={() => {
                       navigator.clipboard.writeText('+261341486200');
                       toast({
-                        title: "Numéro copié !",
-                        description: "Le numéro Mvola a été copié dans le presse-papier",
+                        title: "Number copied!",
+                        description: "Mvola number copied to clipboard",
                       });
                     }}
                     data-testid="button-copy-mvola"
                   >
                     <Copy className="h-3 w-3 mr-2" />
-                    Copier le numéro
+                    Copy Number
                   </Button>
                 </div>
               </div>
@@ -453,7 +453,7 @@ export default function ClaimMgaTokens() {
               <CardContent className="p-6 text-center">
                 <Coins className="h-8 w-8 mx-auto mb-2 text-blue-600" />
                 <h3 className="text-2xl font-bold">{totalClaimableAmount.toLocaleString()}</h3>
-                <p className="text-sm text-gray-600">MGA disponibles</p>
+                <p className="text-sm text-gray-600">MGA available</p>
               </CardContent>
             </Card>
             
@@ -461,7 +461,7 @@ export default function ClaimMgaTokens() {
               <CardContent className="p-6 text-center">
                 <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-600" />
                 <h3 className="text-2xl font-bold">{totalClaimedAmount.toLocaleString()}</h3>
-                <p className="text-sm text-gray-600">MGA réclamés</p>
+                <p className="text-sm text-gray-600">MGA claimed</p>
               </CardContent>
             </Card>
             
@@ -480,20 +480,20 @@ export default function ClaimMgaTokens() {
               <AlertCircle className="h-4 w-4" />
               <AlertDescription className="flex items-center justify-between">
                 <span>
-                  Votre Account ID Hedera est manquant. Vous devez l'ajouter pour pouvoir réclamer vos tokens MGA.
+                  Your Hedera Account ID is missing. You must add it to claim your MGA tokens.
                 </span>
                 <Dialog open={updateDialogOpen} onOpenChange={setUpdateDialogOpen}>
                   <DialogTrigger asChild>
                     <Button size="sm" data-testid="button-update-hedera-account">
                       <Settings className="h-3 w-3 mr-1" />
-                      Mettre à jour
+                      Update
                     </Button>
                   </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>Mettre à jour Account ID Hedera</DialogTitle>
+                      <DialogTitle>Update Hedera Account ID</DialogTitle>
                       <DialogDescription>
-                        Entrez votre Account ID Hedera (format: 0.0.123456) pour pouvoir recevoir des tokens MGA.
+                        Enter your Hedera Account ID (format: 0.0.123456) to receive MGA tokens.
                       </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">
@@ -517,10 +517,10 @@ export default function ClaimMgaTokens() {
                         {isUpdatingAccount ? (
                           <>
                             <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                            Mise à jour...
+                            Updating...
                           </>
                         ) : (
-                          "Sauvegarder"
+                          "Save"
                         )}
                       </Button>
                     </DialogFooter>
@@ -533,7 +533,7 @@ export default function ClaimMgaTokens() {
           {/* MGA Claims */}
           {mgaClaims.length > 0 ? (
             <div className="space-y-4">
-              <h2 className="text-xl font-semibold">Vos Claims MGA</h2>
+              <h2 className="text-xl font-semibold">Your MGA Claims</h2>
               {mgaClaims.map((claim) => (
                 <Card key={claim.id} className="relative">
                   <CardHeader className="pb-3">
@@ -548,7 +548,7 @@ export default function ClaimMgaTokens() {
                   <CardContent>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                       <div>
-                        <p className="text-sm text-gray-600">Créé le</p>
+                        <p className="text-sm text-gray-600">Created on</p>
                         <p className="font-medium">{new Date(claim.createdAt).toLocaleDateString()}</p>
                       </div>
                     </div>
@@ -579,12 +579,12 @@ export default function ClaimMgaTokens() {
                           {claimingTokenIds.has(claim.id) ? (
                             <>
                               <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                              Claim en cours...
+                              Claiming...
                             </>
                           ) : (
                             <>
                               <Coins className="h-4 w-4 mr-2" />
-                              Réclamer {parseInt(claim.mgaAmount).toLocaleString()} MGA
+                              Claim {parseInt(claim.mgaAmount).toLocaleString()} MGA
                             </>
                           )}
                         </Button>
@@ -598,9 +598,9 @@ export default function ClaimMgaTokens() {
             <Card>
               <CardContent className="p-6 text-center">
                 <Coins className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-                <h3 className="text-lg font-semibold mb-2">Aucun claim MGA</h3>
+                <h3 className="text-lg font-semibold mb-2">No MGA claims</h3>
                 <p className="text-gray-600">
-                  Vous n'avez pas encore de claims MGA associés à votre numéro de téléphone.
+                  You don't have any MGA claims associated with your phone number yet.
                 </p>
               </CardContent>
             </Card>
@@ -612,11 +612,11 @@ export default function ClaimMgaTokens() {
       <Dialog open={associationDialogOpen} onOpenChange={setAssociationDialogOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>Association de token MGA</DialogTitle>
+            <DialogTitle>MGA Token Association</DialogTitle>
             <DialogDescription>
               {pendingClaimId ? 
-                "Association requise avant de réclamer vos tokens. Une fois l'association terminée, le claim se fera automatiquement." : 
-                "Pour réclamer vos tokens MGA, vous devez d'abord associer le token à votre compte Hedera."
+                "Association required before claiming your tokens. Once association is complete, the claim will happen automatically." : 
+                "To claim your MGA tokens, you must first associate the token with your Hedera account."
               }
             </DialogDescription>
           </DialogHeader>
@@ -631,22 +631,22 @@ export default function ClaimMgaTokens() {
                       <span className="font-medium">Token MGA:</span> <code className="font-mono">{associationInstructions.tokenId}</code>
                     </div>
                     <div>
-                      <span className="font-medium">Votre compte:</span> <code className="font-mono">{associationInstructions.accountId}</code>
+                      <span className="font-medium">Your account:</span> <code className="font-mono">{associationInstructions.accountId}</code>
                     </div>
                   </div>
                 </AlertDescription>
               </Alert>
 
               <div className="space-y-3">
-                <h4 className="font-medium text-center">Choisissez votre méthode :</h4>
+                <h4 className="font-medium text-center">Choose your method:</h4>
                 
                 <div className="grid grid-cols-1 gap-3">
                   {/* Association automatique */}
                   <Card className="p-4">
                     <div className="flex items-center justify-between">
                       <div>
-                        <h5 className="font-medium text-green-700">Association automatique</h5>
-                        <p className="text-sm text-gray-600">Utilise votre wallet connecté</p>
+                        <h5 className="font-medium text-green-700">Automatic Association</h5>
+                        <p className="text-sm text-gray-600">Uses your connected wallet</p>
                       </div>
                       <Button 
                         onClick={associateToken}
@@ -661,7 +661,7 @@ export default function ClaimMgaTokens() {
                         ) : (
                           <>
                             <Wallet className="h-4 w-4 mr-2" />
-                            {pendingClaimId ? "Associer & Réclamer" : "Associer"}
+                            {pendingClaimId ? "Associate & Claim" : "Associate"}
                           </>
                         )}
                       </Button>
@@ -671,8 +671,8 @@ export default function ClaimMgaTokens() {
                   {/* Association manuelle */}
                   <Card className="p-4">
                     <div>
-                      <h5 className="font-medium text-blue-700 mb-2">Association manuelle</h5>
-                      <p className="text-sm text-gray-600 mb-3">Si l'association automatique ne fonctionne pas :</p>
+                      <h5 className="font-medium text-blue-700 mb-2">Manual Association</h5>
+                      <p className="text-sm text-gray-600 mb-3">If automatic association doesn't work:</p>
                       <ol className="list-decimal list-inside space-y-1 text-sm text-gray-700">
                         {associationInstructions.instructions.map((instruction, index) => (
                           <li key={index}>{instruction}</li>
@@ -691,19 +691,19 @@ export default function ClaimMgaTokens() {
               onClick={() => setAssociationDialogOpen(false)} 
               data-testid="button-close-association-dialog"
             >
-              Annuler
+              Cancel
             </Button>
             <Button 
               onClick={() => {
                 setAssociationDialogOpen(false);
                 toast({
-                  title: "Association en attente",
-                  description: "Une fois l'association terminée, réessayez de réclamer vos tokens MGA.",
+                  title: "Association pending",
+                  description: "Once association is complete, try claiming your MGA tokens again.",
                 });
               }}
               data-testid="button-done-association"
             >
-              Terminé
+              Done
             </Button>
           </DialogFooter>
         </DialogContent>
