@@ -21,8 +21,8 @@ const hederaClient = Client.forName(hederaNetwork);
 // Adapted from walletconnect dapp example:
 // https://github.com/hashgraph/hedera-wallet-connect/blob/main/src/examples/typescript/dapp/main.ts#L87C1-L101C4
 const metadata: SignClientTypes.Metadata = {
-  name: "MGA Stablecoin DApp",
-  description: "MGA Stablecoin Management Application",
+  name: "Nia - Mobile money onchain",
+  description: "Mobile money tokenization platform",
   url: window.location.origin,
   icons: [window.location.origin + "/nia-logo.svg"],
 }

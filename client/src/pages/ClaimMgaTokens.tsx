@@ -1004,7 +1004,8 @@ export default function ClaimMgaTokens() {
                         <TableHead>Date</TableHead>
                         <TableHead>Amount</TableHead>
                         <TableHead>Transaction ID</TableHead>
-                        <TableHead>Status</TableHead>
+                        <TableHead>Blockchain</TableHead>
+                        <TableHead>Mobile Money</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1037,11 +1038,27 @@ export default function ClaimMgaTokens() {
                               </Button>
                             </div>
                           </TableCell>
+                          <TableCell data-testid={`text-blockchain-status-${withdrawal.id}`}>
+                            <Badge variant="default">
+                              <CheckCircle className="w-3 h-3 mr-1" />
+                              Success
+                            </Badge>
+                          </TableCell>
                           <TableCell data-testid={`text-status-${withdrawal.id}`}>
                             <Badge 
                               variant={withdrawal.status === 'completed' ? 'default' : 'secondary'}
                             >
-                              {withdrawal.status === 'completed' ? 'Completed' : 'Pending'}
+                              {withdrawal.status === 'completed' ? (
+                                <>
+                                  <CheckCircle className="w-3 h-3 mr-1" />
+                                  Sent
+                                </>
+                              ) : (
+                                <>
+                                  <Clock className="w-3 h-3 mr-1" />
+                                  Pending
+                                </>
+                              )}
                             </Badge>
                           </TableCell>
                         </TableRow>

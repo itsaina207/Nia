@@ -330,7 +330,7 @@ export default function TokenManagement() {
         <div className="text-center space-y-4">
           <div className="flex items-center justify-center gap-2">
             <Coins className="w-8 h-8 text-primary" />
-            <h1 className="text-3xl font-bold">MGA Stablecoin Management</h1>
+            <h1 className="text-3xl font-bold">Nia - Token Management</h1>
           </div>
         </div>
 
