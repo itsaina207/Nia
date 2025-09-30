@@ -132,6 +132,15 @@ export default function Navbar() {
               >
                 Credit Score
               </Link>
+              <Link
+                href="/admin/withdrawal-requests"
+                className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
+                  location === "/admin/withdrawal-requests" ? "text-primary-foreground" : "text-primary-foreground/60"
+                }`}
+                data-testid="link-admin-withdrawals"
+              >
+                Withdrawal Requests
+              </Link>
             </nav>
           )}
         </div>

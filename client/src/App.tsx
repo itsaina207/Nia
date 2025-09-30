@@ -11,6 +11,7 @@ import ClaimMgaTokens from "@/pages/ClaimMgaTokens";
 import Registration from "@/pages/Registration";
 import AdminLogin from "@/pages/AdminLogin";
 import CreditScore from "@/pages/CreditScore";
+import WithdrawalRequests from "@/pages/WithdrawalRequests";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import AdminRoute from "@/components/AdminRoute";
@@ -41,6 +42,11 @@ function Router() {
       <Route path="/admin/credit-score">
         <AdminRoute>
           <CreditScore />
+        </AdminRoute>
+      </Route>
+      <Route path="/admin/withdrawal-requests">
+        <AdminRoute>
+          <WithdrawalRequests />
         </AdminRoute>
       </Route>
       <Route path="/credit-score" component={CreditScore} />
