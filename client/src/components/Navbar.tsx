@@ -169,7 +169,21 @@ export default function Navbar() {
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-64">
-                    <DropdownMenuLabel>Mon Profil</DropdownMenuLabel>
+                    <DropdownMenuItem
+                      onClick={() => {
+                        if (!isAlreadyRegistered) {
+                          setLocation("/registration");
+                        }
+                      }}
+                      className={!isAlreadyRegistered ? "cursor-pointer" : "cursor-default"}
+                      data-testid="menu-item-profile"
+                    >
+                      <User className="h-4 w-4 mr-2" />
+                      <span>Mon Profil</span>
+                      {!isAlreadyRegistered && (
+                        <span className="ml-auto text-xs text-muted-foreground">Compléter</span>
+                      )}
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     
                     <div className="px-2 py-2 space-y-3">
