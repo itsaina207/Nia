@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/hooks/use-toast";
 import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, Copy } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
@@ -317,12 +318,12 @@ export default function ClaimMgaTokens() {
         <Card>
           <CardContent className="p-6 text-center">
             <Smartphone className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-            <h3 className="text-lg font-semibold mb-2">Profile Incomplete</h3>
+            <h3 className="text-lg font-semibold mb-2">Profil incomplet</h3>
             <p className="text-gray-600 mb-4">
-              To start tokenizing mobile money, please complete your profile.
+              Pour commencer à tokeniser votre mobile money, veuillez compléter votre profil.
             </p>
             <Button onClick={() => setLocation('/registration')} data-testid="button-go-to-registration">
-              My Profile
+              Mon Profil
             </Button>
           </CardContent>
         </Card>
@@ -334,9 +335,9 @@ export default function ClaimMgaTokens() {
     <div className="container mx-auto p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Réclamer mes tokens MGA</h1>
+          <h1 className="text-2xl font-bold">Gérer le mobile money tokenisé</h1>
           <p className="text-gray-600">
-            Gérez vos claims de tokens MGA associés à votre numéro : {registration.phoneNumber}
+            Gérez vos tokens MGA associés à votre numéro : {registration.phoneNumber}
           </p>
         </div>
         <Button 
@@ -350,250 +351,262 @@ export default function ClaimMgaTokens() {
         </Button>
       </div>
 
-      {/* Tokenization Numbers */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Smartphone className="h-5 w-5" />
-            Tokenization Numbers
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Send money to these numbers to tokenize it as MGA stablecoins
-          </p>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* OrangeMoney Number */}
-            <div className="rounded-lg border p-4 space-y-3 hover-elevate">
-              <div className="flex items-start justify-between">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <div className="h-8 w-8 rounded-full bg-orange-100 dark:bg-orange-950 flex items-center justify-center">
-                      <Smartphone className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+      <Tabs defaultValue="tokenizer" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="tokenizer" data-testid="tab-tokenizer">Tokenizer</TabsTrigger>
+          <TabsTrigger value="claim" data-testid="tab-claim">Réclamer les tokens</TabsTrigger>
+        </TabsList>
+
+        {/* Onglet Tokenizer */}
+        <TabsContent value="tokenizer" className="space-y-6 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Smartphone className="h-5 w-5" />
+                Numéros de tokenisation
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Envoyez de l'argent à ces numéros pour le tokeniser en stablecoins MGA
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* OrangeMoney Number */}
+                <div className="rounded-lg border p-4 space-y-3 hover-elevate">
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-full bg-orange-100 dark:bg-orange-950 flex items-center justify-center">
+                          <Smartphone className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                        </div>
+                        <span className="font-semibold text-orange-600 dark:text-orange-400">OrangeMoney</span>
+                      </div>
+                      <p className="text-2xl font-mono font-bold tracking-tight">+261 32 53 185 23</p>
                     </div>
-                    <span className="font-semibold text-orange-600 dark:text-orange-400">OrangeMoney</span>
+                    <Badge variant="default" className="bg-green-500 hover:bg-green-600">
+                      <CheckCircle className="h-3 w-3 mr-1" />
+                      Disponible
+                    </Badge>
                   </div>
-                  <p className="text-2xl font-mono font-bold tracking-tight">+261 32 53 185 23</p>
-                </div>
-                <Badge variant="default" className="bg-green-500 hover:bg-green-600">
-                  <CheckCircle className="h-3 w-3 mr-1" />
-                  Available
-                </Badge>
-              </div>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="w-full"
-                onClick={() => {
-                  navigator.clipboard.writeText('+261325318523');
-                  toast({
-                    title: "Number copied!",
-                    description: "OrangeMoney number copied to clipboard",
-                  });
-                }}
-                data-testid="button-copy-orange"
-              >
-                <Copy className="h-3 w-3 mr-2" />
-                Copy Number
-              </Button>
-            </div>
-
-            {/* Mvola Number */}
-            <div className="rounded-lg border p-4 space-y-3 hover-elevate">
-              <div className="flex items-start justify-between">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
-                      <Smartphone className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                    </div>
-                    <span className="font-semibold text-blue-600 dark:text-blue-400">Mvola</span>
-                  </div>
-                  <p className="text-2xl font-mono font-bold tracking-tight">+261 34 14 862 00</p>
-                </div>
-                <Badge variant="default" className="bg-green-500 hover:bg-green-600">
-                  <CheckCircle className="h-3 w-3 mr-1" />
-                  Available
-                </Badge>
-              </div>
-              <Button 
-                variant="outline" 
-                size="sm" 
-                className="w-full"
-                onClick={() => {
-                  navigator.clipboard.writeText('+261341486200');
-                  toast({
-                    title: "Number copied!",
-                    description: "Mvola number copied to clipboard",
-                  });
-                }}
-                data-testid="button-copy-mvola"
-              >
-                <Copy className="h-3 w-3 mr-2" />
-                Copy Number
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card>
-          <CardContent className="p-6 text-center">
-            <Coins className="h-8 w-8 mx-auto mb-2 text-blue-600" />
-            <h3 className="text-2xl font-bold">{totalClaimableAmount.toLocaleString()}</h3>
-            <p className="text-sm text-gray-600">MGA disponibles</p>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6 text-center">
-            <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-600" />
-            <h3 className="text-2xl font-bold">{totalClaimedAmount.toLocaleString()}</h3>
-            <p className="text-sm text-gray-600">MGA réclamés</p>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6 text-center">
-            <Wallet className="h-8 w-8 mx-auto mb-2 text-purple-600" />
-            <h3 className="text-2xl font-bold">{mgaClaims.length}</h3>
-            <p className="text-sm text-gray-600">Total claims</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Account Status */}
-      {!registration.hederaAccountId && (
-        <Alert>
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription className="flex items-center justify-between">
-            <span>
-              Votre Account ID Hedera est manquant. Vous devez l'ajouter pour pouvoir réclamer vos tokens MGA.
-            </span>
-            <Dialog open={updateDialogOpen} onOpenChange={setUpdateDialogOpen}>
-              <DialogTrigger asChild>
-                <Button size="sm" data-testid="button-update-hedera-account">
-                  <Settings className="h-3 w-3 mr-1" />
-                  Mettre à jour
-                </Button>
-              </DialogTrigger>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Mettre à jour Account ID Hedera</DialogTitle>
-                  <DialogDescription>
-                    Entrez votre Account ID Hedera (format: 0.0.123456) pour pouvoir recevoir des tokens MGA.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="space-y-4">
-                  <div>
-                    <Label htmlFor="hederaAccount">Account ID Hedera</Label>
-                    <Input
-                      id="hederaAccount"
-                      placeholder="0.0.123456"
-                      value={hederaAccountInput}
-                      onChange={(e) => setHederaAccountInput(e.target.value)}
-                      data-testid="input-hedera-account"
-                    />
-                  </div>
-                </div>
-                <DialogFooter>
                   <Button 
-                    onClick={updateHederaAccount} 
-                    disabled={isUpdatingAccount || !hederaAccountInput.trim()}
-                    data-testid="button-save-hedera-account"
+                    variant="outline" 
+                    size="sm" 
+                    className="w-full"
+                    onClick={() => {
+                      navigator.clipboard.writeText('+261325318523');
+                      toast({
+                        title: "Numéro copié !",
+                        description: "Le numéro OrangeMoney a été copié dans le presse-papier",
+                      });
+                    }}
+                    data-testid="button-copy-orange"
                   >
-                    {isUpdatingAccount ? (
-                      <>
-                        <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                        Mise à jour...
-                      </>
-                    ) : (
-                      "Sauvegarder"
-                    )}
+                    <Copy className="h-3 w-3 mr-2" />
+                    Copier le numéro
                   </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* MGA Claims */}
-      {mgaClaims.length > 0 ? (
-        <div className="space-y-4">
-          <h2 className="text-xl font-semibold">Vos Claims MGA</h2>
-          {mgaClaims.map((claim) => (
-            <Card key={claim.id} className="relative">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2">
-                    <Coins className="h-5 w-5" />
-                    {parseInt(claim.mgaAmount).toLocaleString()} MGA
-                  </CardTitle>
-                  {getStatusBadge(claim.status)}
                 </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                  <div>
-                    <p className="text-sm text-gray-600">Créé le</p>
-                    <p className="font-medium">{new Date(claim.createdAt).toLocaleDateString()}</p>
+
+                {/* Mvola Number */}
+                <div className="rounded-lg border p-4 space-y-3 hover-elevate">
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-full bg-blue-100 dark:bg-blue-950 flex items-center justify-center">
+                          <Smartphone className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                        </div>
+                        <span className="font-semibold text-blue-600 dark:text-blue-400">Mvola</span>
+                      </div>
+                      <p className="text-2xl font-mono font-bold tracking-tight">+261 34 14 862 00</p>
+                    </div>
+                    <Badge variant="default" className="bg-green-500 hover:bg-green-600">
+                      <CheckCircle className="h-3 w-3 mr-1" />
+                      Disponible
+                    </Badge>
                   </div>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="w-full"
+                    onClick={() => {
+                      navigator.clipboard.writeText('+261341486200');
+                      toast({
+                        title: "Numéro copié !",
+                        description: "Le numéro Mvola a été copié dans le presse-papier",
+                      });
+                    }}
+                    data-testid="button-copy-mvola"
+                  >
+                    <Copy className="h-3 w-3 mr-2" />
+                    Copier le numéro
+                  </Button>
                 </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-                {claim.transactionId && (
-                  <div className="mb-4">
-                    <p className="text-sm text-gray-600 mb-1">Transaction Hedera</p>
-                    <a 
-                      href={`https://hashscan.io/testnet/transaction/${claim.transactionId}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm"
-                      data-testid={`link-transaction-${claim.id}`}
-                    >
-                      {claim.transactionId}
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </div>
-                )}
-
-                <div className="flex gap-2">
-                  {claim.status === "pending" && registration.hederaAccountId && (
-                    <Button
-                      onClick={() => claimMgaTokens(claim.id)}
-                      disabled={claimingTokenIds.has(claim.id)}
-                      data-testid={`button-claim-${claim.id}`}
-                    >
-                      {claimingTokenIds.has(claim.id) ? (
-                        <>
-                          <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
-                          Claim en cours...
-                        </>
-                      ) : (
-                        <>
-                          <Coins className="h-4 w-4 mr-2" />
-                          Réclamer {parseInt(claim.mgaAmount).toLocaleString()} MGA
-                        </>
-                      )}
-                    </Button>
-                  )}
-                </div>
+        {/* Onglet Réclamer les tokens */}
+        <TabsContent value="claim" className="space-y-6 mt-6">
+          {/* Summary Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Card>
+              <CardContent className="p-6 text-center">
+                <Coins className="h-8 w-8 mx-auto mb-2 text-blue-600" />
+                <h3 className="text-2xl font-bold">{totalClaimableAmount.toLocaleString()}</h3>
+                <p className="text-sm text-gray-600">MGA disponibles</p>
               </CardContent>
             </Card>
-          ))}
-        </div>
-      ) : (
-        <Card>
-          <CardContent className="p-6 text-center">
-            <Coins className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-            <h3 className="text-lg font-semibold mb-2">Aucun claim MGA</h3>
-            <p className="text-gray-600">
-              Vous n'avez pas encore de claims MGA associés à votre numéro de téléphone.
-            </p>
-          </CardContent>
-        </Card>
-      )}
+            
+            <Card>
+              <CardContent className="p-6 text-center">
+                <CheckCircle className="h-8 w-8 mx-auto mb-2 text-green-600" />
+                <h3 className="text-2xl font-bold">{totalClaimedAmount.toLocaleString()}</h3>
+                <p className="text-sm text-gray-600">MGA réclamés</p>
+              </CardContent>
+            </Card>
+            
+            <Card>
+              <CardContent className="p-6 text-center">
+                <Wallet className="h-8 w-8 mx-auto mb-2 text-purple-600" />
+                <h3 className="text-2xl font-bold">{mgaClaims.length}</h3>
+                <p className="text-sm text-gray-600">Total claims</p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Account Status */}
+          {!registration.hederaAccountId && (
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="flex items-center justify-between">
+                <span>
+                  Votre Account ID Hedera est manquant. Vous devez l'ajouter pour pouvoir réclamer vos tokens MGA.
+                </span>
+                <Dialog open={updateDialogOpen} onOpenChange={setUpdateDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button size="sm" data-testid="button-update-hedera-account">
+                      <Settings className="h-3 w-3 mr-1" />
+                      Mettre à jour
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Mettre à jour Account ID Hedera</DialogTitle>
+                      <DialogDescription>
+                        Entrez votre Account ID Hedera (format: 0.0.123456) pour pouvoir recevoir des tokens MGA.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="hederaAccount">Account ID Hedera</Label>
+                        <Input
+                          id="hederaAccount"
+                          placeholder="0.0.123456"
+                          value={hederaAccountInput}
+                          onChange={(e) => setHederaAccountInput(e.target.value)}
+                          data-testid="input-hedera-account"
+                        />
+                      </div>
+                    </div>
+                    <DialogFooter>
+                      <Button 
+                        onClick={updateHederaAccount} 
+                        disabled={isUpdatingAccount || !hederaAccountInput.trim()}
+                        data-testid="button-save-hedera-account"
+                      >
+                        {isUpdatingAccount ? (
+                          <>
+                            <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                            Mise à jour...
+                          </>
+                        ) : (
+                          "Sauvegarder"
+                        )}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* MGA Claims */}
+          {mgaClaims.length > 0 ? (
+            <div className="space-y-4">
+              <h2 className="text-xl font-semibold">Vos Claims MGA</h2>
+              {mgaClaims.map((claim) => (
+                <Card key={claim.id} className="relative">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="flex items-center gap-2">
+                        <Coins className="h-5 w-5" />
+                        {parseInt(claim.mgaAmount).toLocaleString()} MGA
+                      </CardTitle>
+                      {getStatusBadge(claim.status)}
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                      <div>
+                        <p className="text-sm text-gray-600">Créé le</p>
+                        <p className="font-medium">{new Date(claim.createdAt).toLocaleDateString()}</p>
+                      </div>
+                    </div>
+
+                    {claim.transactionId && (
+                      <div className="mb-4">
+                        <p className="text-sm text-gray-600 mb-1">Transaction Hedera</p>
+                        <a 
+                          href={`https://hashscan.io/testnet/transaction/${claim.transactionId}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm"
+                          data-testid={`link-transaction-${claim.id}`}
+                        >
+                          {claim.transactionId}
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    )}
+
+                    <div className="flex gap-2">
+                      {claim.status === "pending" && registration.hederaAccountId && (
+                        <Button
+                          onClick={() => claimMgaTokens(claim.id)}
+                          disabled={claimingTokenIds.has(claim.id)}
+                          data-testid={`button-claim-${claim.id}`}
+                        >
+                          {claimingTokenIds.has(claim.id) ? (
+                            <>
+                              <RefreshCw className="h-4 w-4 mr-2 animate-spin" />
+                              Claim en cours...
+                            </>
+                          ) : (
+                            <>
+                              <Coins className="h-4 w-4 mr-2" />
+                              Réclamer {parseInt(claim.mgaAmount).toLocaleString()} MGA
+                            </>
+                          )}
+                        </Button>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : (
+            <Card>
+              <CardContent className="p-6 text-center">
+                <Coins className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+                <h3 className="text-lg font-semibold mb-2">Aucun claim MGA</h3>
+                <p className="text-gray-600">
+                  Vous n'avez pas encore de claims MGA associés à votre numéro de téléphone.
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
 
       {/* Association Dialog */}
       <Dialog open={associationDialogOpen} onOpenChange={setAssociationDialogOpen}>
