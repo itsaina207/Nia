@@ -97,7 +97,7 @@ export default function Navbar() {
                 }`}
                 data-testid="link-credit-score"
               >
-                Mon Credit Score
+                My credit score
               </Link>
             </nav>
           )}
