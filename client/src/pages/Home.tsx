@@ -39,6 +39,35 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Why Nia Section */}
+      <section className="py-24 bg-white dark:bg-gray-900">
+        <div className="container mx-auto max-w-4xl px-4">
+          <div className="text-center mb-12">
+            <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-8">
+              Why Nia
+            </h2>
+          </div>
+          
+          <div className="space-y-6 text-lg text-gray-600 dark:text-gray-400 leading-relaxed">
+            <p>
+              In Africa, cash is still king. Even though digital transactions are growing, it remains essential to easily convert digital value back into cash.
+            </p>
+            
+            <p>
+              That's why we created Nia. Our platform allows you to tokenize mobile money through simple local transfers across Africa.
+            </p>
+            
+            <p>
+              Once tokenized, the providers of mobile money receive blockchain tokens that can be used for various on-chain use-cases.
+            </p>
+            
+            <p>
+              At any time, these tokens can also be exchanged back into mobile money, making cash withdrawals seamless and accessible.
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Use-cases Section */}
       <section className="py-24 bg-gray-50 dark:bg-gray-800">
         <div className="container mx-auto max-w-6xl px-4">
