@@ -40,7 +40,7 @@ export default function Home() {
       </section>
 
       {/* Why Nia Section */}
-      <section className="py-24 bg-white dark:bg-gray-900">
+      <section className="py-32 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
         <div className="container mx-auto max-w-4xl px-4">
           <div className="text-center mb-12">
             <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-8">
@@ -69,7 +69,7 @@ export default function Home() {
       </section>
 
       {/* Use-cases Section */}
-      <section className="py-24 bg-gray-50 dark:bg-gray-800">
+      <section className="py-32 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700">
         <div className="container mx-auto max-w-6xl px-4">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6">
@@ -121,7 +121,7 @@ export default function Home() {
       </section>
 
       {/* How it Works Section */}
-      <section className="py-24 bg-white dark:bg-gray-900">
+      <section className="py-32 bg-gray-50 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700">
         <div className="container mx-auto max-w-6xl px-4">
           <div className="text-center mb-16">
             <h2 className="text-4xl md:text-5xl font-bold text-gray-900 dark:text-white mb-6">
