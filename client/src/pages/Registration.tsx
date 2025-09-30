@@ -96,15 +96,6 @@ export default function Registration() {
     <div className="container mx-auto px-4 py-8 max-w-2xl">
       <div className="space-y-6">
         <div className="text-center">
-          <Button
-            variant="ghost"
-            onClick={() => setLocation('/depositor')}
-            className="mb-4 text-gray-600 hover:text-gray-800"
-            data-testid="button-back-depositor"
-          >
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Back to Depositor Choice
-          </Button>
           <h1 className="text-3xl font-bold">Registration</h1>
           <p className="text-muted-foreground mt-2">
             Connect your wallet and enter your phone number to register
@@ -226,7 +217,7 @@ export default function Registration() {
                       disabled={registrationMutation.isPending}
                       data-testid="button-submit-registration"
                     >
-                      {registrationMutation.isPending ? "Registering..." : "Register"}
+                      {registrationMutation.isPending ? "Completing..." : "Complete"}
                     </Button>
                   </form>
                 </Form>
