@@ -7,8 +7,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
-import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, Copy, ArrowDownToLine } from "lucide-react";
+import { Coins, Clock, Smartphone, RefreshCw, CheckCircle, XCircle, Wallet, ExternalLink, Settings, AlertCircle, Copy, ArrowDownToLine, History } from "lucide-react";
 import { useWalletInterface } from "../services/wallets/useWalletInterface";
 import { TokenId, TransferTransaction, AccountId } from "@hashgraph/sdk";
 import { useLocation } from "wouter";
@@ -30,6 +38,17 @@ interface Registration {
   hederaAccountId?: string | null;
   phoneNumber: string;
   createdAt: string;
+}
+
+interface WithdrawalRequest {
+  id: string;
+  walletAddress: string;
+  phoneNumber: string;
+  mgaAmount: string;
+  transactionId: string;
+  status: "pending" | "completed";
+  createdAt: string;
+  completedAt: string | null;
 }
 
 export default function ClaimMgaTokens() {
@@ -55,6 +74,8 @@ export default function ClaimMgaTokens() {
   const [withdrawAmount, setWithdrawAmount] = useState<string>("");
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [mgaBalance, setMgaBalance] = useState<number>(0);
+  const [withdrawalHistory, setWithdrawalHistory] = useState<WithdrawalRequest[]>([]);
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
   
   // Treasury account ID - fixed value
   const treasuryAccountId = "0.0.5876043";
@@ -71,6 +92,24 @@ export default function ClaimMgaTokens() {
       }
     } catch (error: any) {
       console.error("Error fetching MGA balance:", error);
+    }
+  };
+
+  const fetchWithdrawalHistory = async () => {
+    if (!accountId) return;
+    
+    setIsLoadingHistory(true);
+    try {
+      const response = await fetch(`/api/withdrawal-requests?walletAddress=${accountId}`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch withdrawal history");
+      }
+      const requests = await response.json();
+      setWithdrawalHistory(requests);
+    } catch (error: any) {
+      console.error("Error fetching withdrawal history:", error);
+    } finally {
+      setIsLoadingHistory(false);
     }
   };
 
@@ -118,12 +157,15 @@ export default function ClaimMgaTokens() {
   const refreshData = async () => {
     setIsRefreshing(true);
     await checkRegistrationAndFetchClaims();
+    await fetchMgaBalance();
+    await fetchWithdrawalHistory();
     setIsRefreshing(false);
   };
 
   useEffect(() => {
     checkRegistrationAndFetchClaims();
     fetchMgaBalance();
+    fetchWithdrawalHistory();
   }, [accountId]);
 
   const claimMgaTokens = async (claimId: string) => {
@@ -923,6 +965,91 @@ export default function ClaimMgaTokens() {
                   </ul>
                 </AlertDescription>
               </Alert>
+            </CardContent>
+          </Card>
+
+          {/* Withdrawal History */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <History className="h-5 w-5" />
+                  Withdrawal History
+                </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={fetchWithdrawalHistory}
+                  disabled={isLoadingHistory}
+                  data-testid="button-refresh-withdrawal-history"
+                >
+                  <RefreshCw className={`w-4 h-4 ${isLoadingHistory ? 'animate-spin' : ''}`} />
+                </Button>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {isLoadingHistory ? (
+                <div className="flex justify-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
+                </div>
+              ) : withdrawalHistory.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  No withdrawal history yet
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <Table data-testid="table-withdrawal-history">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Amount</TableHead>
+                        <TableHead>Transaction ID</TableHead>
+                        <TableHead>Status</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {withdrawalHistory.map((withdrawal) => (
+                        <TableRow key={withdrawal.id} data-testid={`row-withdrawal-history-${withdrawal.id}`}>
+                          <TableCell data-testid={`text-date-${withdrawal.id}`}>
+                            {new Date(withdrawal.createdAt).toLocaleString('en-US', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit'
+                            })}
+                          </TableCell>
+                          <TableCell data-testid={`text-amount-${withdrawal.id}`}>
+                            <span className="font-medium">{parseFloat(withdrawal.mgaAmount).toLocaleString()} MGA</span>
+                          </TableCell>
+                          <TableCell data-testid={`text-transaction-${withdrawal.id}`}>
+                            <div className="flex items-center gap-2">
+                              <code className="text-xs bg-muted px-2 py-1 rounded">
+                                {withdrawal.transactionId.substring(0, 15)}...
+                              </code>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => window.open(`https://hashscan.io/testnet/transaction/${withdrawal.transactionId}`, '_blank')}
+                                data-testid={`button-explorer-${withdrawal.id}`}
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                          <TableCell data-testid={`text-status-${withdrawal.id}`}>
+                            <Badge 
+                              variant={withdrawal.status === 'completed' ? 'default' : 'secondary'}
+                            >
+                              {withdrawal.status === 'completed' ? 'Completed' : 'Pending'}
+                            </Badge>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
             </CardContent>
           </Card>
         </TabsContent>

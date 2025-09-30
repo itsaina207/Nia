@@ -1193,7 +1193,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/withdrawal-requests", async (req, res) => {
     try {
+      const { walletAddress } = req.query;
       const requests = await storage.getWithdrawalRequests();
+      
+      // Filter by wallet address if provided
+      if (walletAddress && typeof walletAddress === 'string') {
+        const filteredRequests = requests.filter(r => r.walletAddress === walletAddress);
+        return res.json(filteredRequests);
+      }
+      
       res.json(requests);
     } catch (error: any) {
       console.error("Error fetching withdrawal requests:", error);
