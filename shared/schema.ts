@@ -148,5 +148,28 @@ export const insertCreditScoreSchema = createInsertSchema(creditScores).pick({
 export type InsertCreditScore = z.infer<typeof insertCreditScoreSchema>;
 export type CreditScore = typeof creditScores.$inferSelect;
 
+// Withdrawal Requests - Track user token withdrawal requests
+export const withdrawalRequests = pgTable("withdrawal_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  walletAddress: text("wallet_address").notNull(), // User's wallet address
+  phoneNumber: text("phone_number").notNull(), // User's phone number for mobile money
+  mgaAmount: text("mga_amount").notNull(), // Amount of MGA tokens to withdraw
+  transactionId: text("transaction_id"), // Hedera transaction ID of token transfer to treasury
+  status: text("status").notNull().default("pending"), // pending, completed
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertWithdrawalRequestSchema = createInsertSchema(withdrawalRequests).pick({
+  walletAddress: true,
+  phoneNumber: true,
+  mgaAmount: true,
+  transactionId: true,
+  status: true,
+});
+
+export type InsertWithdrawalRequest = z.infer<typeof insertWithdrawalRequestSchema>;
+export type WithdrawalRequest = typeof withdrawalRequests.$inferSelect;
+
 
 

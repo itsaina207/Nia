@@ -1167,6 +1167,56 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Withdrawal request routes
+  app.post("/api/withdrawal-requests", async (req, res) => {
+    try {
+      const { walletAddress, phoneNumber, mgaAmount, transactionId } = req.body;
+      
+      if (!walletAddress || !phoneNumber || !mgaAmount || !transactionId) {
+        return res.status(400).json({ error: "Missing required fields" });
+      }
+
+      const withdrawalRequest = await storage.createWithdrawalRequest({
+        walletAddress,
+        phoneNumber,
+        mgaAmount,
+        transactionId,
+        status: "pending"
+      });
+
+      res.json(withdrawalRequest);
+    } catch (error: any) {
+      console.error("Error creating withdrawal request:", error);
+      res.status(500).json({ error: error.message || "Failed to create withdrawal request" });
+    }
+  });
+
+  app.get("/api/withdrawal-requests", async (req, res) => {
+    try {
+      const requests = await storage.getWithdrawalRequests();
+      res.json(requests);
+    } catch (error: any) {
+      console.error("Error fetching withdrawal requests:", error);
+      res.status(500).json({ error: error.message || "Failed to fetch withdrawal requests" });
+    }
+  });
+
+  app.patch("/api/withdrawal-requests/:id/complete", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const updatedRequest = await storage.updateWithdrawalRequestStatus(id);
+      
+      if (!updatedRequest) {
+        return res.status(404).json({ error: "Withdrawal request not found" });
+      }
+
+      res.json(updatedRequest);
+    } catch (error: any) {
+      console.error("Error updating withdrawal request:", error);
+      res.status(500).json({ error: error.message || "Failed to update withdrawal request" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;

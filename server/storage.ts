@@ -1,4 +1,4 @@
-import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type MgaClaim, type InsertMgaClaim, type CreditScore, type InsertCreditScore, users, paymentLogs, tokenOperations, registrations, admins, mgaClaims, creditScores } from "@shared/schema";
+import { type User, type InsertUser, type PaymentLog, type InsertPaymentLog, type TokenOperation, type InsertTokenOperation, type Registration, type InsertRegistration, type Admin, type InsertAdmin, type MgaClaim, type InsertMgaClaim, type CreditScore, type InsertCreditScore, type WithdrawalRequest, type InsertWithdrawalRequest, users, paymentLogs, tokenOperations, registrations, admins, mgaClaims, creditScores, withdrawalRequests } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
@@ -42,6 +42,11 @@ export interface IStorage {
   createCreditScore(creditScore: InsertCreditScore): Promise<CreditScore>;
   getCreditScores(): Promise<CreditScore[]>;
   getCreditScoresBySender(sender: string): Promise<CreditScore[]>;
+  
+  // Withdrawal Request methods
+  createWithdrawalRequest(request: InsertWithdrawalRequest): Promise<WithdrawalRequest>;
+  getWithdrawalRequests(): Promise<WithdrawalRequest[]>;
+  updateWithdrawalRequestStatus(id: string): Promise<WithdrawalRequest | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -446,6 +451,27 @@ class DbStorage implements IStorage {
     return await this.db.select().from(creditScores)
       .where(eq(creditScores.sender, sender))
       .orderBy(desc(creditScores.createdAt));
+  }
+
+  async createWithdrawalRequest(insertRequest: InsertWithdrawalRequest): Promise<WithdrawalRequest> {
+    const result = await this.db.insert(withdrawalRequests).values(insertRequest).returning();
+    return result[0];
+  }
+
+  async getWithdrawalRequests(): Promise<WithdrawalRequest[]> {
+    return await this.db.select().from(withdrawalRequests)
+      .orderBy(desc(withdrawalRequests.createdAt));
+  }
+
+  async updateWithdrawalRequestStatus(id: string): Promise<WithdrawalRequest | undefined> {
+    const result = await this.db.update(withdrawalRequests)
+      .set({ 
+        status: "completed",
+        completedAt: new Date()
+      })
+      .where(eq(withdrawalRequests.id, id))
+      .returning();
+    return result[0];
   }
 
 

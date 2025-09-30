@@ -315,9 +315,31 @@ export default function ClaimMgaTokens() {
       );
 
       if (transactionId) {
+        // Create withdrawal request
+        try {
+          const withdrawalResponse = await fetch("/api/withdrawal-requests", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              walletAddress: accountId,
+              phoneNumber: registration.phoneNumber,
+              mgaAmount: amount.toString(),
+              transactionId: transactionId,
+            }),
+          });
+
+          if (!withdrawalResponse.ok) {
+            console.error("Failed to create withdrawal request");
+          }
+        } catch (error) {
+          console.error("Error creating withdrawal request:", error);
+        }
+
         toast({
           title: "Success!",
-          description: `Successfully sent ${amount} MGA tokens to treasury`,
+          description: `Successfully sent ${amount} MGA tokens to treasury. Your withdrawal request has been submitted.`,
         });
         setWithdrawAmount("");
         await fetchMgaBalance();
