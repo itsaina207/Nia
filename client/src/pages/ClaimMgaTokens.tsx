@@ -537,7 +537,7 @@ export default function ClaimMgaTokens() {
               {mgaClaims.map((claim) => (
                 <Card key={claim.id} className="relative hover-elevate">
                   <CardContent className="p-6">
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-center">
+                    <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
                       {/* Amount Column */}
                       <div>
                         <p className="text-sm text-muted-foreground mb-1">Amount</p>
@@ -559,8 +559,27 @@ export default function ClaimMgaTokens() {
                         <p className="font-medium">{new Date(claim.createdAt).toLocaleDateString()}</p>
                       </div>
 
+                      {/* Transaction Column */}
+                      <div>
+                        <p className="text-sm text-muted-foreground mb-1">Transaction</p>
+                        {claim.transactionId ? (
+                          <a 
+                            href={`https://hashscan.io/testnet/transaction/${claim.transactionId}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm font-mono"
+                            data-testid={`link-transaction-${claim.id}`}
+                          >
+                            {claim.transactionId.substring(0, 20)}...
+                            <ExternalLink className="h-3 w-3" />
+                          </a>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">-</p>
+                        )}
+                      </div>
+
                       {/* Action Column */}
-                      <div className="flex justify-end">
+                      <div className="flex justify-end items-start">
                         {claim.status === "pending" && registration.hederaAccountId && (
                           <Button
                             onClick={() => claimMgaTokens(claim.id)}
@@ -582,23 +601,6 @@ export default function ClaimMgaTokens() {
                         )}
                       </div>
                     </div>
-
-                    {/* Transaction ID - Full width below */}
-                    {claim.transactionId && (
-                      <div className="mt-4 pt-4 border-t">
-                        <p className="text-sm text-muted-foreground mb-1">Transaction Hedera</p>
-                        <a 
-                          href={`https://hashscan.io/testnet/transaction/${claim.transactionId}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-blue-600 hover:text-blue-800 flex items-center gap-1 text-sm font-mono"
-                          data-testid={`link-transaction-${claim.id}`}
-                        >
-                          {claim.transactionId}
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      </div>
-                    )}
                   </CardContent>
                 </Card>
               ))}
