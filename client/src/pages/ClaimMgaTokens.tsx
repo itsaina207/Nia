@@ -315,12 +315,12 @@ export default function ClaimMgaTokens() {
         <Card>
           <CardContent className="p-6 text-center">
             <Smartphone className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-            <h3 className="text-lg font-semibold mb-2">Wallet Non Enregistré</h3>
+            <h3 className="text-lg font-semibold mb-2">Profile Incomplete</h3>
             <p className="text-gray-600 mb-4">
-              Votre wallet n'est pas encore enregistré. Veuillez vous enregistrer d'abord pour accéder à vos claims MGA.
+              To start tokenizing mobile money, please complete your profile.
             </p>
             <Button onClick={() => window.location.href = '/registration'} data-testid="button-go-to-registration">
-              Aller à l'enregistrement
+              My Profile
             </Button>
           </CardContent>
         </Card>
