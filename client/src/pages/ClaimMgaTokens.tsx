@@ -52,23 +52,12 @@ export default function ClaimMgaTokens() {
   } | null>(null);
   const [isAssociating, setIsAssociating] = useState(false);
   const [pendingClaimId, setPendingClaimId] = useState<string | null>(null);
-  const [treasuryAccountId, setTreasuryAccountId] = useState<string>("");
   const [withdrawAmount, setWithdrawAmount] = useState<string>("");
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [mgaBalance, setMgaBalance] = useState<number>(0);
-
-  const fetchTreasuryInfo = async () => {
-    try {
-      const response = await fetch("/api/treasury/info");
-      const result = await response.json();
-      
-      if (result.success && result.treasury) {
-        setTreasuryAccountId(result.treasury.accountId);
-      }
-    } catch (error: any) {
-      console.error("Error fetching treasury info:", error);
-    }
-  };
+  
+  // Treasury account ID - fixed value
+  const treasuryAccountId = "0.0.5876043";
 
   const fetchMgaBalance = async () => {
     if (!accountId) return;
@@ -134,7 +123,6 @@ export default function ClaimMgaTokens() {
 
   useEffect(() => {
     checkRegistrationAndFetchClaims();
-    fetchTreasuryInfo();
     fetchMgaBalance();
   }, [accountId]);
 
