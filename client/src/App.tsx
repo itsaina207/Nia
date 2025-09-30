@@ -39,11 +39,6 @@ function Router() {
           <MobileMoneyLogs />
         </AdminRoute>
       </Route>
-      <Route path="/admin/credit-score">
-        <AdminRoute>
-          <CreditScore />
-        </AdminRoute>
-      </Route>
       <Route path="/admin/withdrawal-requests">
         <AdminRoute>
           <WithdrawalRequests />

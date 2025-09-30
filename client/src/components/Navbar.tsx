@@ -124,15 +124,6 @@ export default function Navbar() {
                 Mobile Money Logs
               </Link>
               <Link
-                href="/admin/credit-score"
-                className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
-                  location === "/admin/credit-score" ? "text-primary-foreground" : "text-primary-foreground/60"
-                }`}
-                data-testid="link-admin-credit-score"
-              >
-                Credit Score
-              </Link>
-              <Link
                 href="/admin/withdrawal-requests"
                 className={`text-sm font-medium transition-colors hover:text-primary-foreground/80 ${
                   location === "/admin/withdrawal-requests" ? "text-primary-foreground" : "text-primary-foreground/60"
