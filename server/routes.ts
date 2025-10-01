@@ -564,25 +564,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`📋 Message classified as: ${classification.category}${classification.subcategory ? ` - ${classification.subcategory}` : ""} (Score: ${classification.score}, Financial: ${classification.isFinancial})`);
       console.log(`📄 Extracted data:`, JSON.stringify(classification.extractedData));
       
-      // Validate request body using schema
-      const validatedData = insertCreditScoreSchema.parse({
-        sender: Sender,
-        date: date,
-        time: time,
-        message: Message,
-        category: classification.category,
-        subcategory: classification.subcategory,
-        isFinancial: classification.isFinancial,
-        creditScore: classification.score,
-        extractedData: JSON.stringify(classification.extractedData)
-      });
-      
-      console.log(`Credit scoring data received - Sender: ${validatedData.sender}, Date: ${validatedData.date}, Time: ${validatedData.time}`);
-      console.log(`📊 Extracted data:`, classification.extractedData);
-      
-      // Save credit scoring data to database
-      const creditScore = await storage.createCreditScore(validatedData);
-      
       // Extract amount from classification data
       const extractedAmount = classification.extractedData.amount 
         ? parseInt(classification.extractedData.amount.replace(/[^\d]/g, '')) || 0
@@ -612,6 +593,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       };
 
+      // Validate request body using schema
+      const validatedData = insertCreditScoreSchema.parse({
+        sender: Sender,
+        date: date,
+        time: time,
+        message: Message,
+        type: getTransactionType(classification.category),
+        amount: extractedAmount,
+        category: classification.category,
+        subcategory: classification.subcategory,
+        isFinancial: classification.isFinancial,
+        creditScore: classification.score,
+        extractedData: JSON.stringify(classification.extractedData)
+      });
+      
+      console.log(`Credit scoring data received - Sender: ${validatedData.sender}, Date: ${validatedData.date}, Time: ${validatedData.time}`);
+      console.log(`📊 Extracted data:`, classification.extractedData);
+      
+      // Save credit scoring data to database
+      const creditScore = await storage.createCreditScore(validatedData);
+
       res.json({
         success: true,
         message: `Credit scoring data received from ${Sender}`,
@@ -622,8 +624,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           time: creditScore.time,
           message: creditScore.message,
           created_at: typeof creditScore.createdAt === 'string' ? creditScore.createdAt : creditScore.createdAt.toISOString(),
-          type: getTransactionType(classification.category),
-          amount: extractedAmount
+          type: creditScore.type,
+          amount: creditScore.amount
         },
         classification: {
           category: classification.category,

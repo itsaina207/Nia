@@ -124,6 +124,8 @@ export const creditScores = pgTable("credit_scores", {
   date: text("date").notNull(),
   time: text("time").notNull(),
   message: text("message").notNull(),
+  type: text("type"), // INCOMING, OUTGOING, MERCHANT, etc.
+  amount: integer("amount").default(0), // Transaction amount
   // Classification fields
   category: text("category"), // P2P Incoming, P2P Outgoing, Bank to Wallet, etc.
   subcategory: text("subcategory"), // Transfer to Contact, International Transfer, etc.
@@ -138,6 +140,8 @@ export const insertCreditScoreSchema = createInsertSchema(creditScores).pick({
   date: true,
   time: true,
   message: true,
+  type: true,
+  amount: true,
   category: true,
   subcategory: true,
   isFinancial: true,

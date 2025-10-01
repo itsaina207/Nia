@@ -6,20 +6,28 @@ This is a Hedera DApp (Decentralized Application) built with React and TypeScrip
 
 Preferred communication style: Simple, everyday language.
 
-# Recent Changes (September 23, 2025)
+# Recent Changes (October 1, 2025)
 
-## Implementation Status: COMPLETED
+## Latest Updates: COMPLETED
+- ✅ Translated all admin pages to English (Token Management, Mobile Money Logs, Withdrawal Requests)
+- ✅ Simplified Credit Score functionality to display raw data entries without automatic processing
+- ✅ Added `type` and `amount` fields to credit score database schema
+- ✅ Removed complex transaction classification UI components
+- ✅ Implemented simple card-based display for each credit score entry
+
+## Credit Score Simplification
+- **Previous**: Complex automated classification with multiple UI components for different transaction types
+- **Current**: Simple raw data display showing each SMS entry as a card with type and amount badges
+- **Data Structure**: API returns `type` (INCOMING, OUTGOING, MERCHANT, etc.) and `amount` fields for each entry
+- **Benefits**: Cleaner interface, easier to understand, no complex processing logic
+
+## Previous Changes (September 23, 2025)
 - ✅ Resolved MetaMask connection timeout issues with improved error handling
 - ✅ Removed placeholder token data and implemented real token creation using Hedera SDK
 - ✅ Created backend service using direct Hedera SDK with user's testnet credentials
 - ✅ Developed API endpoints for token creation, minting, and burning operations
 - ✅ Simplified frontend interface to use backend API calls instead of wallet connections
 - ✅ Successfully deployed MGA stablecoin management DApp with real token operations
-
-## Architecture Migration
-- **Previous**: Wallet-based token operations with placeholder data
-- **Current**: Direct Hedera SDK backend service with real token creation and management
-- **Benefits**: More reliable operations, real token IDs, simplified user experience
 
 # System Architecture
 
