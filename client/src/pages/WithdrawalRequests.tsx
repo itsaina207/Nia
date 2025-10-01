@@ -41,8 +41,8 @@ export default function WithdrawalRequests() {
       setWithdrawalRequests(requests);
     } catch (error: any) {
       toast({
-        title: "Erreur",
-        description: "Impossible de récupérer les demandes de retrait",
+        title: "Error",
+        description: "Failed to fetch withdrawal requests",
         variant: "destructive",
       });
     } finally {
@@ -62,15 +62,15 @@ export default function WithdrawalRequests() {
       }
 
       toast({
-        title: "Retrait Complété",
-        description: "La demande de retrait a été marquée comme complétée",
+        title: "Withdrawal Completed",
+        description: "The withdrawal request has been marked as completed",
       });
 
       await fetchWithdrawalRequests();
     } catch (error: any) {
       toast({
-        title: "Erreur",
-        description: error.message || "Impossible de compléter la demande de retrait",
+        title: "Error",
+        description: error.message || "Failed to complete withdrawal request",
         variant: "destructive",
       });
     } finally {
@@ -92,10 +92,10 @@ export default function WithdrawalRequests() {
         <div className="text-center space-y-4">
           <div className="flex items-center justify-center gap-2">
             <ArrowDownToLine className="w-8 h-8 text-primary" />
-            <h1 className="text-3xl font-bold">Demandes de Retrait</h1>
+            <h1 className="text-3xl font-bold">Withdrawal Requests</h1>
           </div>
           <p className="text-muted-foreground">
-            Gérez les demandes de conversion des tokens MGA en mobile money
+            Manage MGA token to mobile money conversion requests
           </p>
         </div>
 
@@ -111,7 +111,7 @@ export default function WithdrawalRequests() {
           </Card>
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground">En attente</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Pending</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-yellow-600">{pendingRequests.length}</div>
@@ -119,7 +119,7 @@ export default function WithdrawalRequests() {
           </Card>
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Complétées</CardTitle>
+              <CardTitle className="text-sm font-medium text-muted-foreground">Completed</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">{completedRequests.length}</div>
@@ -133,7 +133,7 @@ export default function WithdrawalRequests() {
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <span>Demandes en Attente</span>
+                  <span>Pending Requests</span>
                   <Badge variant="secondary">{pendingRequests.length}</Badge>
                 </div>
                 <Button
@@ -153,8 +153,8 @@ export default function WithdrawalRequests() {
                   <TableRow>
                     <TableHead>Date</TableHead>
                     <TableHead>Wallet</TableHead>
-                    <TableHead>Téléphone</TableHead>
-                    <TableHead>Montant</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead>Amount</TableHead>
                     <TableHead>Transaction ID</TableHead>
                     <TableHead>Action</TableHead>
                   </TableRow>
@@ -201,10 +201,10 @@ export default function WithdrawalRequests() {
                           {completingWithdrawal === request.id ? (
                             <>
                               <RefreshCw className="w-3 h-3 mr-2 animate-spin" />
-                              Traitement...
+                              Processing...
                             </>
                           ) : (
-                            "Marquer comme Complété"
+                            "Mark as Completed"
                           )}
                         </Button>
                       </TableCell>
@@ -220,7 +220,7 @@ export default function WithdrawalRequests() {
         <Card className="w-full max-w-6xl">
           <CardHeader>
             <CardTitle className="flex items-center justify-between">
-              <span>Historique Complet</span>
+              <span>Complete History</span>
               <Button
                 size="icon"
                 variant="ghost"
@@ -239,7 +239,7 @@ export default function WithdrawalRequests() {
               </div>
             ) : withdrawalRequests.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
-                Aucune demande de retrait
+                No withdrawal requests
               </div>
             ) : (
               <Table data-testid="table-withdrawals-all">
@@ -247,11 +247,11 @@ export default function WithdrawalRequests() {
                   <TableRow>
                     <TableHead>Date</TableHead>
                     <TableHead>Wallet</TableHead>
-                    <TableHead>Téléphone</TableHead>
-                    <TableHead>Montant</TableHead>
+                    <TableHead>Phone</TableHead>
+                    <TableHead>Amount</TableHead>
                     <TableHead>Transaction ID</TableHead>
-                    <TableHead>Statut</TableHead>
-                    <TableHead>Complété le</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Completed On</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -290,7 +290,7 @@ export default function WithdrawalRequests() {
                         <Badge 
                           variant={request.status === 'completed' ? 'default' : 'secondary'}
                         >
-                          {request.status === 'completed' ? 'Complété' : 'En attente'}
+                          {request.status === 'completed' ? 'Completed' : 'Pending'}
                         </Badge>
                       </TableCell>
                       <TableCell data-testid={`text-completed-${request.id}`}>
