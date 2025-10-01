@@ -43,8 +43,8 @@ export default function MobileMoneyLogs() {
       }
     } catch (error: any) {
       toast({
-        title: "Erreur",
-        description: error.message || "Impossible de charger les logs",
+        title: "Error",
+        description: error.message || "Failed to load logs",
         variant: "destructive",
       });
     } finally {
@@ -91,14 +91,14 @@ export default function MobileMoneyLogs() {
             data-testid="button-refresh"
           >
             <RefreshCw className={`w-4 h-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
-            Actualiser
+            Refresh
           </Button>
         </div>
 
         {/* Stats Summary */}
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Résumé</CardTitle>
+            <CardTitle className="text-lg">Summary</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -106,19 +106,19 @@ export default function MobileMoneyLogs() {
                 <div className="text-2xl font-bold text-primary" data-testid="text-total-transactions">
                   {logs.length}
                 </div>
-                <div className="text-sm text-muted-foreground">Transactions totales</div>
+                <div className="text-sm text-muted-foreground">Total Transactions</div>
               </div>
               <div className="text-center">
                 <div className="text-2xl font-bold text-green-600" data-testid="text-total-amount">
                   {logs.reduce((sum, log) => sum + log.amount, 0).toLocaleString()}
                 </div>
-                <div className="text-sm text-muted-foreground">Montant total</div>
+                <div className="text-sm text-muted-foreground">Total Amount</div>
               </div>
               <div className="text-center">
                 <div className="text-2xl font-bold text-blue-600" data-testid="text-total-tokens">
                   {logs.reduce((sum, log) => sum + log.tokensMinted, 0).toLocaleString()}
                 </div>
-                <div className="text-sm text-muted-foreground">Tokens MGA créés</div>
+                <div className="text-sm text-muted-foreground">MGA Tokens Created</div>
               </div>
             </div>
           </CardContent>
@@ -129,19 +129,19 @@ export default function MobileMoneyLogs() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Clock className="w-5 h-5" />
-              Historique des paiements
+              Payment History
             </CardTitle>
           </CardHeader>
           <CardContent>
             {isLoading ? (
               <div className="text-center py-8">
                 <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
-                <p className="mt-2 text-muted-foreground">Chargement des logs...</p>
+                <p className="mt-2 text-muted-foreground">Loading logs...</p>
               </div>
             ) : logs.length === 0 ? (
               <div className="text-center py-8">
                 <Smartphone className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-                <p className="text-muted-foreground">Aucun paiement enregistré</p>
+                <p className="text-muted-foreground">No payments recorded</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -159,7 +159,7 @@ export default function MobileMoneyLogs() {
                           <p className="font-medium" data-testid={`text-phone-${log.id}`}>
                             {log.phone}
                           </p>
-                          <p className="text-xs text-muted-foreground">Téléphone</p>
+                          <p className="text-xs text-muted-foreground">Phone</p>
                         </div>
                       </div>
 
@@ -170,7 +170,7 @@ export default function MobileMoneyLogs() {
                           <p className="font-medium text-green-600" data-testid={`text-amount-${log.id}`}>
                             {log.amount.toLocaleString()}
                           </p>
-                          <p className="text-xs text-muted-foreground">Montant</p>
+                          <p className="text-xs text-muted-foreground">Amount</p>
                         </div>
                       </div>
 
@@ -180,7 +180,7 @@ export default function MobileMoneyLogs() {
                           <Badge variant="secondary" data-testid={`text-tokens-${log.id}`}>
                             {log.tokensMinted.toLocaleString()} MGA
                           </Badge>
-                          <p className="text-xs text-muted-foreground mt-1">Tokens créés</p>
+                          <p className="text-xs text-muted-foreground mt-1">Tokens Created</p>
                         </div>
                       </div>
 
@@ -206,7 +206,7 @@ export default function MobileMoneyLogs() {
                             data-testid={`button-explorer-${log.id}`}
                             className="h-8 text-xs"
                           >
-                            Voir Preuve
+                            View Proof
                           </Button>
                           <p className="text-xs text-muted-foreground mt-1">Transaction</p>
                         </div>
