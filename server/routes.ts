@@ -583,6 +583,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Save credit scoring data to database
       const creditScore = await storage.createCreditScore(validatedData);
       
+      // Extract amount from classification data
+      const extractedAmount = classification.extractedData.amount 
+        ? parseInt(classification.extractedData.amount.replace(/[^\d]/g, '')) || 0
+        : 0;
+
+      // Determine type based on category
+      const getTransactionType = (category: string): string => {
+        switch (category) {
+          case "P2P Incoming":
+            return "INCOMING";
+          case "P2P Outgoing":
+            return "OUTGOING";
+          case "Merchant Payment":
+            return "MERCHANT";
+          case "Bank to Wallet":
+            return "B2W";
+          case "Cash In":
+            return "CASH_IN";
+          case "Airtime/Data":
+            return "AIRTIME";
+          case "Transaction Failed":
+            return "FAILED";
+          case "Authentication":
+            return "AUTH";
+          default:
+            return "UNKNOWN";
+        }
+      };
+
       res.json({
         success: true,
         message: `Credit scoring data received from ${Sender}`,
@@ -592,7 +621,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           date: creditScore.date,
           time: creditScore.time,
           message: creditScore.message,
-          created_at: typeof creditScore.createdAt === 'string' ? creditScore.createdAt : creditScore.createdAt.toISOString()
+          created_at: typeof creditScore.createdAt === 'string' ? creditScore.createdAt : creditScore.createdAt.toISOString(),
+          type: getTransactionType(classification.category),
+          amount: extractedAmount
         },
         classification: {
           category: classification.category,
